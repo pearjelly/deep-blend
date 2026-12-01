@@ -1112,3 +1112,8 @@ npm 首包写入后即时读回为 404。确认首包的公开版本和归档后
 北京时间 04:41:38 从主线 `bf0ef160` 发布。格栅垫实装验证了打开尺寸编辑即可沿用细节机位，并在 Blender 重开可编辑工程。新版 DSH 确认两个 DeepBlend 预设均可选。[版本说明](releases/0.35.0.md)
 
 本机 60 套验收，集成和主线各 6 项 CI，三套 DSH 各 18 项正式包检查均通过。13 件 GitHub 附件、7 个 npm 包和 3 条公开安装路线已验证。社区条目已提交本版更新。上游审核中。公开目录回读为 0.31.0。 [发布证据](validation/release-0.35.0.json) · [社区条目](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/20441)
+
+
+### 2026-12-02 · 0.36.0 整灯斜面摆放
+
+北京时间 07:01:27 从主线 `82d3d59c` 发布。单组 23 部件台灯从点击保存到显示新版本的时间由 106.4 秒降至 13.3 秒。正式包和三条公开安装路线已校验。社区条目已提交。[0.36.0 社区条目](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/20445) [版本说明](releases/0.36.0.md)
