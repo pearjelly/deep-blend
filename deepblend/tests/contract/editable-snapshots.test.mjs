@@ -104,6 +104,52 @@ test('freezes one explicit revision, original metadata and native bytes; retry/d
   await resumed.dispose()
 })
 
+test('bundles the explicitly selected saved preview without a render job and pins it on retry', async t => {
+  const f = await fixture(t)
+  const png = await readFile(new URL('../fixtures/glazed-cup-v1/preview.png', import.meta.url))
+  const preview = { path: 'revisions/r0001/previews/camera-main.png', sha256: hash(png) }
+  const artifact = { ...preview, kind: 'preview', mime: 'image/png', bytes: png.length,
+    frame: f.spec.project.frameStart, cameraId: f.spec.cameras[0].id, width: png.readUInt32BE(16), height: png.readUInt32BE(20) }
+  const { manifest } = await f.writeRevision('r0001')
+  // An older manifest without explicit source fields still owns its own preview.
+  await put(f.root, 'revisions/r0001/revision-manifest.json', { ...manifest, previews: [artifact] })
+  await put(f.root, preview.path, png)
+  await f.writeRevision('r0002')
+  await put(f.root, 'project.json', { ...f.store.readRecord('demo'), currentRevision: 'r0002', revisionCount: 2 })
+
+  const request = { projectId: 'demo', requestId: 'saved-preview', revision: 'r0001', preview }
+  const status = await settle(f.service, await f.service.create(request))
+  assert.equal(status.state, 'ready', JSON.stringify(status))
+  assert.deepEqual(status.preview, preview)
+  const files = await unpack(join(f.root, 'exports', status.exportId, 'snapshot.zip'))
+  assert.deepEqual(files.get(preview.path), png)
+  assert.deepEqual(files.get('revisions/r0001/scene.blend'), f.native)
+  const copy = JSON.parse(files.get('snapshot-manifest.json'))
+  assert.deepEqual(copy.selectedPreview, { ...preview, bytes: png.length, sourceRevision: 'r0001', cameraId: artifact.cameraId,
+    frame: artifact.frame, width: artifact.width, height: artifact.height })
+  assert.deepEqual(copy.selectedImages, [])
+  assert.equal(files.has('delivery-summary.json'), false)
+  assert.ok(files.get('README.md').toString().includes(preview.path))
+  assert.equal(JSON.parse(files.get('file-manifest.json')).files.find(file => file.path === preview.path).sha256, preview.sha256)
+  assert.equal(f.store.readRecord('demo').currentRevision, 'r0002')
+  assert.equal((await readdir(f.root)).includes('renders'), false)
+  await assert.rejects(f.service.create({ ...request, preview: { ...preview, sha256: '0'.repeat(64) } }), code('SNAPSHOT_REQUEST_CONFLICT'))
+
+  await rejectsPreparation(f.service, { ...request, requestId: 'stale-preview', preview: { ...preview, sha256: '0'.repeat(64) } }, 'SNAPSHOT_PREVIEW_CONFLICT')
+  await assert.rejects(f.service.create({ ...request, requestId: 'wrong-preview-revision', revision: 'r0002' }), code('SNAPSHOT_REQUEST_INVALID'))
+  await assert.rejects(f.service.create({ ...request, requestId: 'unsafe-preview-path', preview: { ...preview, path: 'revisions/r0001/previews/../camera-main.png' } }), code('SNAPSHOT_REQUEST_INVALID'))
+  await put(f.root, 'revisions/r0001/revision-manifest.json', { ...manifest, previews: [{ ...artifact, sourceRevision: 'r0002' }] })
+  await rejectsPreparation(f.service, { ...request, requestId: 'foreign-preview-source' }, 'SNAPSHOT_PREVIEW_CONFLICT')
+  await put(f.root, 'revisions/r0001/revision-manifest.json', { ...manifest, previews: [artifact] })
+  const changed = Buffer.from(png); changed[changed.length - 1] ^= 1
+  await put(f.root, preview.path, changed)
+  await rejectsPreparation(f.service, { ...request, requestId: 'substituted-preview-bytes' }, 'SNAPSHOT_SOURCE_CHANGED')
+  const restarted = new EditableSnapshots(f.store)
+  t.after(() => restarted.dispose())
+  assert.equal((await restarted.create(request)).archive.sha256, status.archive.sha256)
+  assert.deepEqual((await restarted.get(status)).preview, preview)
+})
+
 test('uses the selected asset versions, excludes only absent observation files and retains shared texture aliases', async t => {
   const f = await fixture(t), texture = Buffer.from('texture-original'), old = Buffer.from('old-unused-declaration')
   f.spec.assets = [

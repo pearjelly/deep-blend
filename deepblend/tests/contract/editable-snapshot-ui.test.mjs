@@ -34,10 +34,12 @@ function fixture(options = {}) {
     editableSnapshotProtocol: options.protocol === undefined ? 1 : options.protocol,
     editableSnapshotAvailability: options.availability ?? { available: true },
     snapshotImagesSupported: Boolean(options.images),
+    snapshotPreviewsSupported: options.snapshotPreviewsSupported ?? Boolean(options.previewRows),
     projects: [{ projectId: 'demo' }, { projectId: 'other' }], selected: { project: { projectId: project, title: 'Test' }, currentRevision: revision,
       revisions: [{ revision: 'r0001', isCurrent: revision === 'r0001' }, { revision: 'r0002', isCurrent: revision === 'r0002' }], jobs, unfinishedJobs: [] } })
   const snapshot = (body, resultState = 'preparing') => {
-    const handle = { requestId: body.requestId, exportId: exportId(body.requestId), projectId: project, revision: body.revision, videoJobId: body.videoJobId || null, ...(body.imageJobIds?.length ? { imageJobIds: body.imageJobIds } : {}), storeIdentity: body.expectedStoreIdentity }
+    const handle = { requestId: body.requestId, exportId: exportId(body.requestId), projectId: project, revision: body.revision, videoJobId: body.videoJobId || null,
+      ...(body.imageJobIds?.length ? { imageJobIds: body.imageJobIds } : {}), ...(body.preview ? { preview: body.preview } : {}), storeIdentity: body.expectedStoreIdentity }
     const value = { ...handle, state: resultState, phase: 'copying', writtenBytes: 30, totalBytes: 100 }
     if (resultState === 'ready') Object.assign(value, { downloadUrl: `/deepblend/projects/${encodeURIComponent(project)}/editable-snapshots/${handle.exportId}/download?storeIdentity=${handle.storeIdentity}`, archive: { bytes: 100, sha256: 'd'.repeat(64) } })
     return value
@@ -66,6 +68,70 @@ function fixture(options = {}) {
     async start() { store.start(); try { await until(() => store.getState().status === 'ok', 'initial load'); return store } catch (error) { store.stop(); throw error } } }
 }
 const snapshotCalls = f => f.calls.filter(call => call.url.includes('/editable-snapshots'))
+
+test('the visible preview opens an editable copy for its historical revision and pins the image on reload', async t => {
+  const digest = 'e'.repeat(64)
+  const preview = { path: 'revisions/r0001/previews/detail.png', sha256: 'f'.repeat(64) }
+  const artifact = { ...preview, kind: 'preview', mime: 'image/png', bytes: 100, width: 720, height: 540,
+    cameraId: 'detail', frame: 2, sourceRevision: 'r0001', sourceDigest: digest }
+  const previewRows = [{ revision: 'r0001', digest, previews: [artifact] }]
+  const f = fixture({ previewRows })
+  const store = await f.start(); t.after(() => store.stop())
+  await until(() => store.getState().previews?.revisions?.length === 1)
+  store.actions.setSnapshotVideo('current-movie')
+  store.actions.setView('preview')
+  store.actions.selectLighttableResult('r0001')
+  const button = nodes(core.buildWorkbenchView(store.getState(), store.actions)).find(node => node.props?.['data-action'] === 'snapshot-include-preview')
+  assert.ok(button)
+  button.props.onClick()
+  assert.equal(store.getState().view, 'revisions')
+  assert.equal(selectedEntry(store).revision, 'r0001')
+  assert.equal(selectedEntry(store).videoJobId, null)
+  assert.deepEqual(json(selectedEntry(store).preview), preview)
+  assert.equal(snapshotCalls(f).length, 0)
+  await store.actions.prepareEditableSnapshot()
+  const request = snapshotCalls(f)[0].body, ready = f.snapshot(request, 'ready')
+  assert.deepEqual(request.preview, preview)
+  assert.equal(request.revision, 'r0001')
+  store.stop()
+
+  const resumed = fixture({ previewRows, storage: f.storage, handler: ({ method }) => method === 'GET' ? response({ ok: true, snapshot: ready }) : null })
+  const restored = await resumed.start(); t.after(() => restored.stop())
+  await until(() => selectedEntry(restored)?.result?.state === 'ready')
+  assert.deepEqual(json(selectedEntry(restored).preview), preview)
+  assert.equal(selectedEntry(restored).revision, 'r0001')
+  assert.ok(action(restored, 'snapshot-download'))
+  const picker = nodes(render(restored)).find(node => node.props?.['data-field'] === 'snapshot-preview')
+  picker.props.onChange({ target: { value: '' } })
+  assert.equal(selectedEntry(restored).preview, null)
+  assert.equal(action(restored, 'snapshot-download'), undefined)
+})
+
+test('a stale preview selection cannot prepare a different saved PNG', async t => {
+  const digest = 'e'.repeat(64)
+  const path = 'revisions/r0002/previews/hero.png'
+  const artifact = { path, sha256: 'f'.repeat(64), kind: 'preview', mime: 'image/png', bytes: 100,
+    width: 720, height: 540, cameraId: 'hero', frame: 2, sourceRevision: 'r0002', sourceDigest: digest }
+  const previewRows = [{ revision: 'r0002', digest, previews: [artifact] }]
+  const f = fixture({ previewRows, handler: ({ body, snapshot }) => body?.requestId
+    ? response({ ok: true, snapshot: { ...snapshot(body, 'ready'), preview: { path, sha256: '1'.repeat(64) } } }) : null })
+  const store = await f.start(); t.after(() => store.stop())
+  await until(() => store.getState().previews?.revisions?.length === 1)
+  const picker = () => nodes(render(store)).find(node => node.props?.['data-field'] === 'snapshot-preview')
+  picker().props.onChange({ target: { value: JSON.stringify([path, artifact.sha256]) } })
+  const replacement = { ...artifact, sha256: '0'.repeat(64) }
+  previewRows[0] = { ...previewRows[0], previews: [replacement] }
+  store.actions.reload()
+  await until(() => store.getState().previews?.revisions[0]?.previews[0].sha256 === replacement.sha256)
+  await store.actions.prepareEditableSnapshot()
+  assert.equal(snapshotCalls(f).length, 0)
+  assert.equal(selectedEntry(store).issue.code, 'UI_SNAPSHOT_MISMATCH')
+  picker().props.onChange({ target: { value: JSON.stringify([path, replacement.sha256]) } })
+  await store.actions.prepareEditableSnapshot()
+  assert.deepEqual(snapshotCalls(f)[0].body.preview, { path, sha256: replacement.sha256 })
+  assert.equal(selectedEntry(store).issue.code, 'UI_SNAPSHOT_MISMATCH')
+  assert.equal(action(store, 'snapshot-download'), undefined)
+})
 
 test('image selection is revision-scoped and cannot expose a stale ready archive', async t => {
   const image = (jobId, revisionId) => ({ jobId, revisionId, status: 'completed', cameraId: 'hero', delivery: { kind: 'still', verified: true, image: { frame: 7, width: 2560, height: 1440, sha256: 'c'.repeat(64) } } })
