@@ -2015,6 +2015,61 @@ window.__ModuleLoader__.load({
       if (params === undefined) return raw
       return raw.replace(/\{(\w+)\}/g, (whole, name) => (name in params ? String(params[name]) : whole))
     }
+
+    const BUILT_IN_RECIPE_IDS = new Set([
+      'deepblend.glass-ceramic', 'deepblend.glazed-cup', 'deepblend.metal-lamp',
+      'deepblend.modular-speaker', 'deepblend.walnut-trivet',
+    ])
+    // Key translations by the authored wording so recipe locks and custom wording remain authoritative.
+    const BUILT_IN_RECIPE_ENGLISH = new Map([
+      ['玻璃空瓶与青釉托盘', 'Glass bottle and celadon tray'],
+      ['带厚底、内壁和圆润瓶肩的透明空瓶，搭配独立瓶盖与有脚圈的青釉托盘。只调整青釉颜色、粗糙度和摄影曝光，玻璃厚壁保持不变。', 'A clear bottle with a thick base, an inner wall and rounded shoulders, with a separate cap and a footed celadon tray. Customize the glaze color, roughness and exposure. The thick glass walls stay fixed.'],
+      ['同步调整陶瓷托盘和瓶盖饰片的釉色。', 'Change the glaze color on the ceramic tray and the cap insert together.'],
+      ['青釉带把手杯', 'Glazed handled cup'],
+      ['用高度、杯口外径和壁厚三个毫米参数创建带把手陶瓷杯，杯身与把手连接同步调整；保留釉色、可继续编辑的几何、原生保存和细节预览。', 'Set the height, outer rim diameter and wall thickness of a ceramic handled cup. The cup and handle joints adjust together. Inspect a detail preview and continue editing the saved Blender project.'],
+      ['杯身高度（毫米）', 'Cup height (mm)'],
+      ['杯身高度，联动把手上下连接位置与默认摄影构图。', 'Change the cup height. Both handle joints and the default framing follow.'],
+      ['杯口外径（毫米）', 'Outer rim diameter (mm)'],
+      ['杯口外径，联动把手截面、杯身连接尺寸与默认摄影中心。', 'Change the outer rim diameter. The handle section, body connection and default framing center follow.'],
+      ['杯壁厚度（毫米）', 'Wall thickness (mm)'],
+      ['杯壁厚度，保留原底厚和圆角。', 'Change the wall thickness and keep the original base thickness and corner radii.'],
+      ['陶瓷釉色', 'Glaze color'],
+      ['调整杯体与把手的统一釉色。', 'Change the glaze color on the body and handle together.'],
+      ['调整陶瓷釉面的光泽；数值越小，表面越亮。', 'Set the gloss of the ceramic glaze. Lower values give a shinier finish.'],
+      ['香槟金属桌灯', 'Champagne metal lamp'],
+      ['连续旋压灯罩、沿曲面延伸的金属细纹、珐琅内衬、曲线弯臂与贴地线缆。分别调整旋压件和拉丝件的粗糙度，同步调整金属颜色与摄影曝光；灯罩外径联动金属壁与内衬，颈口保持，提供独立内衬检查相机。', 'A spun-metal shade with fine grain, an enamel liner, a curved arm and a cable resting on the floor. Adjust the spun and brushed finishes independently, and set the metal color and render exposure. The shade and liner resize together while keeping the neck in place. A detail camera shows the liner and rim.'],
+      ['灯罩外径（毫米）', 'Shade diameter (mm)'],
+      ['调整实际灯罩外径，联动金属壁和内衬；超过230毫米时后移立柱与关节并调整弯臂起段，保持颈口和灯泡。', 'Set the outer shade diameter. The metal shade and liner resize together. Above 230 mm, the upright and joint move back and the first section of the arm adjusts. The neck and bulb stay in place.'],
+      ['主金属颜色', 'Metal color'],
+      ['同步调整旋压件和拉丝件的金属色调。', 'Set the metal color for the spun and brushed parts together.'],
+      ['旋压件粗糙度', 'Spun metal roughness'],
+      ['灯罩、底座和旋钮的光泽。数值越小，反光越集中。', 'Set the finish on the shade, base and knobs. Lower values give tighter reflections.'],
+      ['拉丝件粗糙度', 'Brushed metal roughness'],
+      ['支架与弯臂的光泽。数值越小，反光越集中。', 'Set the finish on the support and curved arm. Lower values give tighter reflections.'],
+      ['编织格栅桌面音箱', 'Woven-grille desktop speaker'],
+      ['编织格栅桌面音箱，平滑经线弯折并保留真实编织间隙，带旋钮、输入键、散热开口与背面接线。通过三个毫米尺寸参数联动箱体、内腔和装配部件，保留按钮动画，并可调整外壳颜色、粗糙度和摄影曝光。', 'A desktop speaker with a woven grille, knobs, input buttons, vents and rear connectors. Three dimensions update the cabinet, cavity and fitted parts together. The button motion is kept, and the case color, roughness and exposure can be adjusted.'],
+      ['箱体宽度（mm）', 'Cabinet width (mm)'],
+      ['联动外壳、内腔、前后开口与盖板；格栅、控制模块和脚垫随装配边缘移动，零件自身尺寸保持不变。', 'Resize the case, cavity, front and rear openings and covers. The grille, controls and feet move with the edges and retain their own dimensions.'],
+      ['箱体深度（mm）', 'Cabinet depth (mm)'],
+      ['保持内腔与外壳的深度差，前后装配面、接线和脚垫一起移动。', 'Keep the depth difference between the cavity and case. The front and rear mounts, connectors and feet move together.'],
+      ['箱体高度（mm）', 'Cabinet height (mm)'],
+      ['底面高度不变；联动内腔、开口、盖板及正面组件，并将顶部按钮的按压动画整体移到新顶面。', 'Keep the cabinet bottom in place while resizing the cavity, openings, covers and front assembly. The button animation moves to the new top.'],
+      ['外壳颜色', 'Case color'],
+      ['调整音箱外壳的颜色。', 'Change the color of the speaker case.'],
+      ['调整音箱外壳的光泽；数值越大，表面越柔和。', 'Set the gloss of the speaker case. Higher values give a softer finish.'],
+      ['主表面粗糙度', 'Surface roughness'],
+      ['摄影曝光', 'Exposure'],
+      ['调整整体画面的明暗，预览和成品同步生效。', 'Adjust the brightness of previews and final renders together.'],
+      ['胡桃木格栅垫 · Walnut trivet', 'Walnut trivet'],
+      ['创建240毫米见方的胡桃木格栅垫，设置居中的横条间距和0–1毫米边缘倒角；0保留锐边。 Create a 240 mm walnut trivet with centered slats and adjustable 0–1 mm edge bevels; 0 keeps sharp edges.', 'Create a 240 mm square walnut trivet with centered slats and adjustable edge bevels from 0 to 1 mm. Set the bevel to 0 for sharp edges.'],
+      ['木色 · Wood tone', 'Wood tone'],
+      ['表面粗糙度 · Finish roughness', 'Finish roughness'],
+      ['横条间距（mm） · Slat spacing (mm)', 'Slat spacing (mm)'],
+      ['边缘倒角（mm） · Edge width (mm)', 'Edge width (mm)'],
+      ['0保留锐边。保存后可继续修改。 0 keeps sharp edges. Continue editing after saving.', 'Set to 0 for sharp edges. You can adjust the bevel after saving.'],
+    ])
+    const recipeText = (id, authored) => readLocale() === 'en' && BUILT_IN_RECIPE_IDS.has(id)
+      ? BUILT_IN_RECIPE_ENGLISH.get(authored) ?? authored : authored
     // #endregion strings
 
     function jobProvenanceText(job) {
@@ -6533,17 +6588,18 @@ window.__ModuleLoader__.load({
         el('p', { className: 'db-muted' }, t('recipes.previewNote')),
         !recipeSelectionCurrent(state) ? el('p', { role: 'alert', className: 'db-error' }, t('recipes.stale')) : null,
         catalog.errors.length ? el('p', { className: 'db-error' }, t('recipes.unavailable')) : null,
-        Disclosure({ state, actions }, 'new:recipe-gallery', selected?.title || t('recipes.heading'), { className: 'db-recipe-picker', defaultOpen: true },
+        Disclosure({ state, actions }, 'new:recipe-gallery', selected ? recipeText(selected.id, selected.title) : t('recipes.heading'), { className: 'db-recipe-picker', defaultOpen: true },
         Button({ action: 'recipe-blank',
           onClick: () => actions.selectRecipe(null), children: t('recipes.blank') }),
         el('div', { className: 'db-recipe-grid' },
           catalog.recipes.map(recipe => {
             const chosen = selected?.id === recipe.id && selected?.version === recipe.version && selected?.digest === recipe.digest
+            const title = recipeText(recipe.id, recipe.title)
             return el('article', { key: `${recipe.id}@${recipe.version}`, 'data-recipe': recipe.id, className: 'db-recipe', 'data-selected': String(chosen) },
-              el('img', { src: recipe.previewUrl, alt: recipe.title, loading: 'lazy' }),
-              el('h5', null, recipe.title),
+              el('img', { src: recipe.previewUrl, alt: title, loading: 'lazy' }),
+              el('h5', null, title),
               Disclosure({ state, actions }, `new:recipe-about:${recipe.id}@${recipe.version}`, t('recipes.about'), { className: 'db-recipe-about' },
-                el('p', { className: 'db-muted db-recipe-description' }, recipe.description),
+                el('p', { className: 'db-muted db-recipe-description' }, recipeText(recipe.id, recipe.description)),
                 el('p', { className: 'db-muted db-recipe-license' }, `${t('recipes.license')}: ${recipe.author.name} · ${recipe.license} · v${recipe.version}`)),
               Button({ action: `select-recipe:${recipe.id}@${recipe.version}`, tone: chosen ? 'primary' : undefined,
                 onClick: () => actions.selectRecipe(recipe), children: chosen ? t('recipes.selected') : t('recipes.select') }),
@@ -6552,18 +6608,20 @@ window.__ModuleLoader__.load({
         selected ? el('fieldset', { className: 'db-recipe-parameters' },
           el('legend', null, t('recipes.parameters')),
           Button({ action: 'reset-recipe', onClick: actions.resetRecipe, children: t('recipes.reset') }),
-          el('div', { className: 'db-inline', style: { flexWrap: 'wrap' } }, selected.parameters.map(parameter =>
-            el('label', { key: parameter.id, style: { display: 'flex', flexDirection: 'column', gap: '5px' } },
-              parameter.title,
-              parameter.description ? el('span', { className: 'db-muted', style: { maxWidth: '260px' } }, parameter.description) : null,
+          el('div', { className: 'db-inline', style: { flexWrap: 'wrap' } }, selected.parameters.map(parameter => {
+            const title = recipeText(selected.id, parameter.title)
+            return el('label', { key: parameter.id, style: { display: 'flex', flexDirection: 'column', gap: '5px' } },
+              title,
+              parameter.description ? el('span', { className: 'db-muted', style: { maxWidth: '260px' } }, recipeText(selected.id, parameter.description)) : null,
               parameter.type !== 'color' ? el('span', { className: 'db-muted' }, t('recipes.range', { min: parameter.minimum, max: parameter.maximum })) : null,
               !recipeValuesValid({ parameters: [parameter] }, state.forms.recipeParameters) ? el('span', { className: 'db-error', role: 'alert' }, t('recipes.invalid')) : null,
-              parameter.type === 'color' ? el('input', { type: 'color', 'data-field': `recipe-${parameter.id}`, 'aria-label': parameter.title,
+              parameter.type === 'color' ? el('input', { type: 'color', 'data-field': `recipe-${parameter.id}`, 'aria-label': title,
                 value: recipeColorHex(state.forms.recipeParameters[parameter.id]), onChange: event => actions.setRecipeParameter(parameter.id, recipeColorLinear(event.target.value)) })
                 : el('input', { className: 'db-input', type: 'number', step: 'any', min: parameter.minimum, max: parameter.maximum,
-                  'data-field': `recipe-${parameter.id}`, 'aria-label': parameter.title, value: state.forms.recipeParameters[parameter.id],
+                  'data-field': `recipe-${parameter.id}`, 'aria-label': title, value: state.forms.recipeParameters[parameter.id],
                   onChange: event => actions.setRecipeParameter(parameter.id, event.target.value === '' ? '' : Number(event.target.value)) }),
-            ))),
+            )
+          })),
         ) : null,
       )
     }
@@ -6706,7 +6764,7 @@ window.__ModuleLoader__.load({
         stale ? el('div', { className: 'db-error' }, t('assembly.stale')) : null,
         otherDirty ? el('div', { className: 'db-muted' }, t('assembly.otherDraft')) : null,
         el('div', { className: 'db-grid' }, draft.parameters.map(parameter => el('label', { key: parameter.id },
-          parameter.title, el('input', { type: 'number', className: 'db-input', 'data-field': `assembly-${parameter.id}`,
+          recipeText(source.recipe?.id, parameter.title), el('input', { type: 'number', className: 'db-input', 'data-field': `assembly-${parameter.id}`,
             min: parameter.minimum, max: parameter.maximum, step: 'any', value: draft.values[parameter.id],
             disabled: state.busy.assembly || Boolean(draft.attempt), onInput: event => actions.setAssemblyValue(parameter.id, event.currentTarget.value) }))),
           PreviewCameraField({ state, source, field: 'assembly-preview-camera', value: draft.previewCameraId,

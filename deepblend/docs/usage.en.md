@@ -4,6 +4,8 @@
 
 DeepBlend runs inside DeepSeek Harness (DSH). Start with the [quick start](quick-start.md), then use the workbench or ask the DeepBlend Studio agent to create and refine a scene. The workbench follows DSH's language setting; English and Chinese are already supported. Theme selection is independent of language and is saved in this browser.
 
+Starting in 0.39.0, the English workbench shows the built-in recipe names, descriptions, and control labels in English, including the dimension controls in saved projects.
+
 ## Create, inspect, refine, deliver
 
 1. Open the workbench's Projects page, choose a recipe, adjust its exposed colors, roughness and exposure, enter a title, and create with a preview. Recipe thumbnails show the defaults; changing a control does not rerender the thumbnail.
