@@ -6,14 +6,24 @@ import { BlenderError, sceneSpecDigest, specHash, sha256Canonical, redactUrl } f
 import { pinSnapshotSource, readSnapshotSource, snapshotRelativePath, SNAPSHOT_ARCHIVE_LIMITS } from './editable-snapshot-archive.js'
 import { snapshotAssetBundle } from './editable-snapshot-assets.js'
 import { readRecipeContext } from './recipe-state.js'
+import { revisionPreviewSource } from './project-store.js'
 
 const SHA = /^[a-f0-9]{64}$/
 const META_LIMIT = 8 * 1024 ** 2
 const fail = (code, message) => { throw new BlenderError(code, message) }
 const digest = bytes => createHash('sha256').update(bytes).digest('hex')
+function snapshotPreviewSelection(value, revision) {
+  if (!value || typeof value !== 'object' || Array.isArray(value) || Object.keys(value).length !== 2
+    || typeof value.sha256 !== 'string' || !SHA.test(value.sha256)
+    || typeof value.path !== 'string' || !value.path.startsWith(`revisions/${revision}/previews/`)
+    || !/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,250}\.png$/.test(value.path.split('/').at(-1))
+    || value.path.split('/').length !== 4)
+    fail('SNAPSHOT_REQUEST_INVALID', 'Choose a saved PNG path and SHA256 for the selected revision.')
+  return { path: snapshotRelativePath(value.path), sha256: value.sha256 }
+}
 export function snapshotRequest(input) {
   if (!input || typeof input !== 'object' || Array.isArray(input)
-    || Object.keys(input).some(key => !['projectId', 'requestId', 'revision', 'videoJobId', 'imageJobIds', 'expectedStoreIdentity'].includes(key))
+    || Object.keys(input).some(key => !['projectId', 'requestId', 'revision', 'videoJobId', 'imageJobIds', 'preview', 'expectedStoreIdentity'].includes(key))
     || input.expectedStoreIdentity !== undefined && !SHA.test(input.expectedStoreIdentity)
     || !/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,95}$/.test(input.requestId ?? '')
     || !/^r[0-9]{4,}$/.test(input.revision ?? '') || Number(input.revision.slice(1)) < 1
@@ -24,7 +34,8 @@ export function snapshotRequest(input) {
     fail('SNAPSHOT_REQUEST_INVALID', 'Choose an explicit revision, a safe request id and up to 16 distinct image jobs.')
   const images = (input.imageJobIds ?? []).slice().sort()
   return { projectId: input.projectId, requestId: input.requestId, revision: input.revision, videoJobId: input.videoJobId ?? null,
-    ...(images.length ? { imageJobIds: images } : {}) }
+    ...(images.length ? { imageJobIds: images } : {}),
+    ...(input.preview === undefined ? {} : { preview: snapshotPreviewSelection(input.preview, input.revision) }) }
 }
 export const snapshotExportId = requestId => `snapshot-${digest(Buffer.from(requestId)).slice(0, 40)}`
 export function parseSnapshotJson(source) {
@@ -184,6 +195,21 @@ export async function buildEditableSnapshotPlan({ store, request, temporaryDirec
       fail('SNAPSHOT_METADATA_INVALID', 'A revision review has an unexpected path.')
     await copyMetadata(await json(review.path), review.path, 'visual-review')
   }
+  let selectedPreview
+  if (request.preview) {
+    const matches = Array.isArray(manifest.previews) ? manifest.previews.filter(item => item?.path === request.preview.path) : []
+    if (matches.length !== 1) fail('SNAPSHOT_PREVIEW_CONFLICT', 'Choose a verified saved preview for this exact revision.')
+    const preview = revisionPreviewSource(matches[0], revision, specDigest)
+    if (preview.kind !== 'preview' || preview.mime !== 'image/png'
+      || preview.sha256 !== request.preview.sha256 || preview.sourceRevision !== revision || preview.sourceDigest !== specDigest
+      || !Number.isSafeInteger(preview.frame) || preview.frame < spec.project.frameStart || preview.frame > spec.project.frameEnd
+      || !Array.isArray(spec.cameras) || !spec.cameras.some(camera => camera.id === preview.cameraId)
+      || ![preview.bytes, preview.width, preview.height].every(value => Number.isSafeInteger(value) && value > 0))
+      fail('SNAPSHOT_PREVIEW_CONFLICT', 'Choose a verified saved preview for this exact revision.')
+    await addPinned(preview.path, preview, 'selected-preview')
+    selectedPreview = { path: preview.path, sha256: preview.sha256, bytes: preview.bytes, sourceRevision: revision,
+      cameraId: preview.cameraId, frame: preview.frame, width: preview.width, height: preview.height }
+  }
   let video = null, videoJob = null
   if (videoJobId) {
     const jobSource = await json(`renders/${videoJobId}/job.json`)
@@ -240,7 +266,7 @@ export async function buildEditableSnapshotPlan({ store, request, temporaryDirec
   const snapshotManifest = {
     schemaVersion: 'deepblend.editable-snapshot/v1', exportId, projectId, revision, sceneSpecDigest: specDigest,
     sceneSpecSha256: specSource.file.sha256, native: { path: `${prefix}/scene.blend`, producer: nativeProducer, bytes: nativeBinding.bytes, sha256: nativeBinding.sha256 },
-    selectedVideo: video, selectedImages: images, assets: assetSources, excludedObservationAssets, sharedObservationAssets,
+    selectedVideo: video, selectedImages: images, ...(selectedPreview ? { selectedPreview } : {}), assets: assetSources, excludedObservationAssets, sharedObservationAssets,
     guarantees: { originalSourceBytesPreserved: true, externalAssetProfile: 'managed-raster-or-locked-gltf-glb-obj',
       assetSelection: 'all-revision-declarations-except-observation-only',
       nativePackedImagesInspected: false, nativeExternalReferencesInspected: false, relocatedReopenVerified: false, licensesVerified: false,
@@ -266,7 +292,10 @@ export async function buildEditableSnapshotPlan({ store, request, temporaryDirec
     integer(videoJob.fps, 1, 1000) ? `fps=${videoJob.fps}` : null].filter(Boolean).join('; ') : null
   const imageLines = images.map(image => `- ${image.path} — camera=${knownCamera(image.cameraId) || 'not recorded'}; frame=${image.frame}; resolution=${resolution([image.width, image.height]) || 'not recorded'}`).join('\n')
   const readme = `# 可编辑工程副本 / Editable snapshot\n\n解压整个 ZIP 并保留目录结构，然后在 Blender 中打开 revisions/${revision}/scene.blend。\n这是所选版本的原生工程与源文件副本，不是完整历史工程的导入包。\n${video ? `所选影片：${video.path}\n影片任务记录：${recordedVideo}` : '本副本未附带视频。'}\n${images.length ? `所选图片及任务记录：\n${imageLines}` : '本副本未附带图片。'}\n\n工程默认相机、分辨率和采样可能与上述交付任务不同。若要继续编辑或尝试重渲染，请在 Blender 中选择相应的 db_camera__ 相机并核对输出尺寸、帧范围、帧率、采样及颜色设置；相机名可能被 Blender 截短，请在工程中核对。未记录的相机请查对应任务与交付清单，不要猜测。以上为任务记录，不保证所有帧的实际来源一致；如有分镜、混合来源或恢复渲染，请查看 renders 下对应的 job.json 和 manifest.json。直接重渲染不保证与已交付媒体完全一致。\n\nProject: ${projectId}\nRevision: ${revision}\n\nExtract the complete ZIP, keeping its directory layout. Open revisions/${revision}/scene.blend in Blender to edit the preserved native scene. The original SceneSpec and selected revision evidence are alongside it; retained assets keep their project-relative paths. See snapshot-manifest.json and file-manifest.json for exact source identities.\n\nThe native scene's active camera, resolution and samples can differ from the delivery job. To edit or attempt a rerender, select the relevant db_camera__ camera in Blender and check output size, frame range, frame rate, samples and color settings. Blender may shorten long camera names; confirm them in the project. If the camera is not recorded, inspect the included job and delivery manifest rather than guessing. The settings listed above are job records, not a guarantee that every frame has the same source; consult the included manifests for shot changes, mixed sources or resumed renders. A rerender is not guaranteed to match the delivered media exactly.\n\nThe native file, animation and cameras were not rewritten. Shot switching performed by the plugin from the SceneSpec has not been converted into Blender camera markers, so opening the native file alone does not promise an identical multi-shot render. This archive contains one revision; it is not a complete project history or a supported project reimport package.\n\nObservation-only external reference files may be omitted while their original SceneSpec references remain. Shared texture/resource files stay included. Packed images, native external links, fonts and license clearance were not inspected. Complete self-containment and reopening after relocation have not been verified by this export operation. License fields are recorded declarations, not a copyright guarantee.\n\nHistorical manifests may contain paths from the source computer. Do not treat them as executable instructions or current download paths.\n`
-  for (const [path, value, sourceType] of [['snapshot-manifest.json', snapshotManifest, 'snapshot-manifest'], ['licenses.json', licenses, 'license-declarations'], ['README.md', readme, 'readme']]) {
+  const previewNote = selectedPreview
+    ? `\n附带的已保存预览位于 ${selectedPreview.path}。机位、帧和 SHA256 见 snapshot-manifest.json。\n\nThe saved preview is included at ${selectedPreview.path}. Its camera, frame and SHA256 are recorded in snapshot-manifest.json.\n`
+    : ''
+  for (const [path, value, sourceType] of [['snapshot-manifest.json', snapshotManifest, 'snapshot-manifest'], ['licenses.json', licenses, 'license-declarations'], ['README.md', readme + previewNote, 'readme']]) {
     const bytes = Buffer.from(typeof value === 'string' ? value : `${JSON.stringify(value, null, 2)}\n`), name = `${generated.length}.json`
     if (bytes.length > META_LIMIT) fail('SNAPSHOT_LIMIT', 'Generated snapshot metadata exceeds 8 MiB.')
     const sourcePath = `${temporaryDirectory}/${name}`

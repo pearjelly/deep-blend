@@ -99,7 +99,7 @@ import {
 
 import { RecipeCatalog } from './recipe-catalog.js'
 import { withCreationRequest } from './creation-request.js'
-import { ProjectStore, GENESIS_REVISION, parseRevisionId } from './project-store.js'
+import { ProjectStore, GENESIS_REVISION, parseRevisionId, revisionPreviewSource } from './project-store.js'
 import { RenderJobStore, UNFINISHED_STATUSES } from './render-job-store.js'
 import { RevisionTransaction } from './revision-transaction.js'
 import { inspectFrameSample, readFrameLedger, sampleFrame } from './frame-ledger.js'
@@ -673,6 +673,7 @@ export default class BlenderStudio extends Service {
   get videoDeliveryPresetSupported() { return true }
   get stillImageDeliverySupported() { return true }
   get snapshotImagesSupported() { return true }
+  get snapshotPreviewsSupported() { return true }
 
   async _createProject(request, creationRequest) {
     const source = request.recipe ? this.recipes.instantiate(request.recipe) : null
@@ -3708,18 +3709,7 @@ export default class BlenderStudio extends Service {
     const record = this.store.readRecord(projectId)
     const revisions = this.store.listRevisions(projectId).map(revision => {
       const manifest = this.store.readRevisionManifest(projectId, revision)
-      // Legacy artifacts can identify their source by their own revision path.
-      // A copied path or an explicit source remains authoritative; reading this
-      // projection never rewrites the historical manifest or invents a time.
-      const sourceOf = artifact => {
-        const ownPath = typeof artifact.path === 'string'
-          && [`revisions/${revision}/previews/`, `revisions/${revision}/contact-sheets/`].some(prefix => artifact.path.startsWith(prefix))
-          && !artifact.path.split('/').some(part => part === '..' || part === '.')
-        const sourceRevision = Object.hasOwn(artifact, 'sourceRevision') ? artifact.sourceRevision : ownPath ? revision : null
-        return { ...artifact, sourceRevision,
-          sourceDigest: Object.hasOwn(artifact, 'sourceDigest') ? artifact.sourceDigest
-            : sourceRevision === revision ? manifest?.digest ?? null : null }
-      }
+      const sourceOf = artifact => revisionPreviewSource(artifact, revision, manifest?.digest ?? null)
       return {
         revision,
         isCurrent: revision === record.currentRevision,

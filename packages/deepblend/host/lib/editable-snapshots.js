@@ -90,6 +90,7 @@ const statusBase = plan => ({ exportId: plan.exportId, projectId: plan.request.p
   planFrozen: plan.schemaVersion === 'deepblend.snapshot-plan/v1',
   videoJobId: plan.request.videoJobId, requestId: plan.request.requestId, createdAt: plan.createdAt,
   ...(plan.request.imageJobIds?.length ? { imageJobIds: plan.request.imageJobIds } : {}),
+  ...(plan.request.preview ? { preview: plan.request.preview } : {}),
   totalBytes: plan.files.reduce((sum, file) => sum + file.bytes, 0) })
 
 export class EditableSnapshots {
@@ -157,6 +158,8 @@ export class EditableSnapshots {
       fail('SNAPSHOT_METADATA_INVALID', 'The saved preparation status does not match its fixed plan.')
     if (receipt && JSON.stringify(receipt.imageJobIds ?? []) !== JSON.stringify(plan.request.imageJobIds ?? []))
       fail('SNAPSHOT_METADATA_INVALID', 'The saved image selection does not match its fixed plan.')
+    if (receipt && JSON.stringify(receipt.preview) !== JSON.stringify(plan.request.preview))
+      fail('SNAPSHOT_METADATA_INVALID', 'The saved preview selection does not match its fixed plan.')
     const progress = receipt ? { phase: receipt.phase, writtenBytes: receipt.writtenBytes, verifiedBytes: receipt.verifiedBytes,
       ...(receipt.failureDirectory ? { failureDirectory: receipt.failureDirectory, partialPayloadRemoved: receipt.partialPayloadRemoved === true } : {}) } : {}
     const ownership = projectWriterState(join(root, requestPath(exportId)), this.store.workspaceRoot)
@@ -181,7 +184,7 @@ export class EditableSnapshots {
     }
     const plan = await planning.get(key)
     if (this.disposed) fail('SNAPSHOT_CANCELLED', 'The snapshot Host stopped before preparation could start.')
-    if (JSON.stringify(plan.request) !== JSON.stringify(request)) fail('SNAPSHOT_REQUEST_CONFLICT', 'This request id already names a different fixed revision or video selection.')
+    if (JSON.stringify(plan.request) !== JSON.stringify(request)) fail('SNAPSHOT_REQUEST_CONFLICT', 'This request id already names a different revision or media selection.')
     const ready = await this.ready(root, plan)
     if (ready) return ready
     if (!active.has(key)) this.launch(root, plan)

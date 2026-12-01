@@ -955,6 +955,11 @@ window.__ModuleLoader__.load({
       "snapshot.images": "附带已完成图片（最多 16 张）",
       "snapshot.noImages": "该版本没有可附带的图片任务。",
       "snapshot.missingImage": "{jobId} 不再可用；取消勾选或刷新后重试。",
+      "snapshot.includePreview": "将预览加入可编辑副本",
+      "snapshot.preview": "附带已保存的预览",
+      "snapshot.noPreview": "不附带预览",
+      "snapshot.savedPreview": "{camera} · 第 {frame} 帧 · {width}×{height}",
+      "snapshot.missingPreview": "所选预览当前不可用。可取消勾选，或刷新后重新选择。",
       "snapshot.prepare": "准备下载",
       "snapshot.preparing": "正在准备副本…",
       "snapshot.checking": "正在检查已有副本…",
@@ -1893,6 +1898,11 @@ window.__ModuleLoader__.load({
       "snapshot.images": "Include completed images (up to 16)",
       "snapshot.noImages": "No completed image jobs for this revision.",
       "snapshot.missingImage": "{jobId} is no longer available; deselect it or refresh and retry.",
+      "snapshot.includePreview": "Include preview in editable copy",
+      "snapshot.preview": "Include saved preview",
+      "snapshot.noPreview": "No preview",
+      "snapshot.savedPreview": "{camera} · frame {frame} · {width}×{height}",
+      "snapshot.missingPreview": "The selected preview is unavailable. You can deselect it or refresh and choose again.",
       "snapshot.prepare": "Prepare download",
       "snapshot.preparing": "Preparing the copy…",
       "snapshot.checking": "Checking the existing copy…",
@@ -3926,6 +3936,31 @@ window.__ModuleLoader__.load({
       && /^[a-f0-9]{64}$/.test(job.delivery.image?.sha256 || '') && /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,95}$/.test(job.jobId || '')
     const snapshotVideos = (state, revision) => (state.jobs || []).filter(job => job.revisionId === revision && snapshotVideoJob(job))
     const snapshotImages = (state, revision) => (state.jobs || []).filter(job => job.revisionId === revision && snapshotImageJob(job))
+    function validSnapshotPreview(selection, revision) {
+      if (!selection || typeof selection !== 'object' || Array.isArray(selection) || Object.keys(selection).length !== 2
+        || typeof selection.sha256 !== 'string' || !/^[a-f0-9]{64}$/.test(selection.sha256) || typeof selection.path !== 'string') return false
+      const prefix = `revisions/${revision}/previews/`
+      return selection.path.startsWith(prefix) && /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,250}\.png$/.test(selection.path.slice(prefix.length))
+    }
+    function sameSnapshotPreview(left, right) {
+      if (left == null || right == null) return left == null && right == null
+      return left.path === right.path && left.sha256 === right.sha256
+    }
+    const snapshotPreviewSelection = artifact => ({ path: artifact.path, sha256: artifact.sha256 })
+    const snapshotPreviewKey = preview => preview ? JSON.stringify([preview.path, preview.sha256]) : ''
+    function snapshotPreviewArtifacts(state, revision) {
+      if (!state.snapshotPreviewsSupported || !state.activeProjectId || state.previews?.projectId !== state.activeProjectId
+        || !Array.isArray(state.previews.revisions)) return []
+      const entry = state.previews.revisions.find(item => item.revision === revision)
+      if (!Array.isArray(entry?.previews) || !/^[a-f0-9]{64}$/.test(entry.digest || '')) return []
+      return entry.previews.filter(artifact => artifact?.kind === 'preview' && artifact.mime === 'image/png'
+        && artifact.sourceRevision === revision && artifact.sourceDigest === entry.digest
+        && Number.isSafeInteger(artifact.frame) && [artifact.bytes, artifact.width, artifact.height].every(value => Number.isSafeInteger(value) && value > 0)
+        && validSnapshotPreview(snapshotPreviewSelection(artifact), revision))
+    }
+    function snapshotPreviewArtifact(state, revision, selection) {
+      return snapshotPreviewArtifacts(state, revision).find(artifact => sameSnapshotPreview(artifact, selection)) || null
+    }
     const snapshotSupported = state => state.editableSnapshotProtocol === 1 && /^[a-f0-9]{64}$/.test(state.storeIdentity || '')
       && state.editableSnapshotAvailability?.available === true
     const snapshotWorking = entry => entry?.result?.state === 'preparing' || Object.values(entry?.busy || {}).some(Boolean)
@@ -3946,11 +3981,13 @@ window.__ModuleLoader__.load({
           revision: job.revisionId,
           videoJobId: image ? (sameRevision ? entry.videoJobId || null : null) : job.jobId,
           imageJobIds: image && !full ? [...new Set([...imageJobIds, job.jobId])].sort() : imageJobIds,
+          preview: sameRevision ? entry.preview || null : null,
         },
       }
     }
     const snapshotSameSelection = entry => entry?.handle && entry.revision === entry.handle.revision && entry.videoJobId === entry.handle.videoJobId
       && JSON.stringify(entry.imageJobIds || []) === JSON.stringify(entry.handle.imageJobIds || [])
+      && sameSnapshotPreview(entry.preview, entry.handle.preview)
     const snapshotBytes = value => value >= 1048576 ? `${(value / 1048576).toFixed(1)} MiB` : value >= 1024 ? `${(value / 1024).toFixed(1)} KiB` : `${value} B`
     const snapshotExportId = async requestId => `snapshot-${(await imageByteHash(Uint8Array.from(requestId, char => char.charCodeAt(0)), undefined, true)).slice(0, 40)}`
     function validSnapshotHandle(handle) {
@@ -3958,6 +3995,7 @@ window.__ModuleLoader__.load({
         && /^snapshot-[a-f0-9]{40}$/.test(handle.exportId || '') && /^[a-f0-9]{64}$/.test(handle.storeIdentity || '')
         && typeof handle.projectId === 'string' && handle.projectId.length > 0 && handle.projectId.length <= 200
         && /^r[0-9]+$/.test(handle.revision || '') && (handle.videoJobId === null || typeof handle.videoJobId === 'string' && handle.videoJobId.length > 0 && handle.videoJobId.length <= 200)
+        && (handle.preview === undefined || validSnapshotPreview(handle.preview, handle.revision))
         && (handle.imageJobIds === undefined || Array.isArray(handle.imageJobIds) && handle.imageJobIds.length > 0 && handle.imageJobIds.length <= 16
           && handle.imageJobIds.every(id => typeof id === 'string' && /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,95}$/.test(id))
           && JSON.stringify([...new Set(handle.imageJobIds)].sort()) === JSON.stringify(handle.imageJobIds))
@@ -3965,6 +4003,8 @@ window.__ModuleLoader__.load({
     function validSnapshotReply(value, handle) {
       if (!value || !['preparing', 'ready', 'failed', 'cancelled'].includes(value.state)
         || ['requestId', 'exportId', 'storeIdentity', 'projectId', 'revision', 'videoJobId'].some(key => value[key] !== handle[key])
+        || value.preview !== undefined && !validSnapshotPreview(value.preview, handle.revision)
+        || !sameSnapshotPreview(value.preview, handle.preview)
         || JSON.stringify(value.imageJobIds || []) !== JSON.stringify(handle.imageJobIds || [])) return false
       if (value.state === 'ready') {
         const expected = projectRoute(handle.projectId, `/editable-snapshots/${handle.exportId}/download?storeIdentity=${handle.storeIdentity}`)
@@ -3988,6 +4028,7 @@ window.__ModuleLoader__.load({
         editableSnapshotProtocol: null,
         editableSnapshotAvailability: null,
         snapshotImagesSupported: false,
+        snapshotPreviewsSupported: false,
         renderVideoDownloadSupported: false,
         renderFrameDownloadSupported: false,
         stillDeliveryPresetSupported: false,
@@ -4353,6 +4394,7 @@ window.__ModuleLoader__.load({
           editableSnapshotProtocol: payload.editableSnapshotProtocol ?? null,
           editableSnapshotAvailability: payload.editableSnapshotAvailability ?? null,
           snapshotImagesSupported: payload.snapshotImagesSupported === true,
+          snapshotPreviewsSupported: payload.snapshotPreviewsSupported === true,
           renderVideoDownloadSupported: payload.renderVideoDownloadSupported === true,
           renderFrameDownloadSupported: payload.renderFrameDownloadSupported === true,
           stillDeliveryPresetSupported: payload.stillDeliveryPresetSupported === true,
@@ -4540,7 +4582,7 @@ window.__ModuleLoader__.load({
           try { handle = storedSnapshots().find(record => record.key === key)?.handle || null } catch { storageUnavailable = true }
           if (handle && (handle.storeIdentity !== data.storeIdentity || handle.projectId !== data.activeProjectId)) handle = null
           entry = { revision: handle?.revision || data.currentRevision, followCurrentRevision: !handle,
-            videoJobId: handle?.videoJobId || null, imageJobIds: handle?.imageJobIds || [], handle,
+            videoJobId: handle?.videoJobId || null, imageJobIds: handle?.imageJobIds || [], preview: handle?.preview || null, handle,
             result: null, issue: null, busy: {}, attempt: 0, storageUnavailable }
         }
         changeSnapshot(key, { ...entry, busy: {} })
@@ -4555,7 +4597,8 @@ window.__ModuleLoader__.load({
       async function snapshotControl(handle, kind, signal) {
         const suffix = kind === 'prepare' ? '' : `/${handle.exportId}${kind === 'cancel' ? '/cancel' : ''}`
         const body = kind === 'prepare' ? { requestId: handle.requestId, revision: handle.revision, ...(handle.videoJobId ? { videoJobId: handle.videoJobId } : {}),
-          ...(handle.imageJobIds?.length ? { imageJobIds: handle.imageJobIds } : {}), expectedStoreIdentity: handle.storeIdentity }
+          ...(handle.imageJobIds?.length ? { imageJobIds: handle.imageJobIds } : {}),
+          ...(handle.preview ? { preview: handle.preview } : {}), expectedStoreIdentity: handle.storeIdentity }
           : kind === 'cancel' ? { expectedStoreIdentity: handle.storeIdentity } : null
         const response = await fetchImpl(projectRoute(handle.projectId, `/editable-snapshots${suffix}`), {
           method: body ? 'POST' : 'GET', cache: 'no-store', headers: { accept: 'application/json', ...(body ? { 'content-type': 'application/json' } : {}) },
@@ -4586,10 +4629,12 @@ window.__ModuleLoader__.load({
           if (kind === 'prepare' && !snapshotSameSelection(entry)) {
             if (!(data.selected?.revisions || []).some(item => item.revision === entry.revision)
               || entry.videoJobId && !snapshotVideos(data, entry.revision).some(job => job.jobId === entry.videoJobId)
+              || entry.preview && !snapshotPreviewArtifact(data, entry.revision, entry.preview)
               || entry.imageJobIds?.length && (!data.snapshotImagesSupported || entry.imageJobIds.some(id => !snapshotImages(data, entry.revision).some(job => job.jobId === id)))) throw Object.assign(new Error('Saved source unavailable'), { code: 'UI_SNAPSHOT_MISMATCH' })
             const requestId = newCreationKey().replace(/^create-/, 'copy-')
             handle = { requestId, exportId: await snapshotExportId(requestId), projectId: data.activeProjectId,
-              revision: entry.revision, videoJobId: entry.videoJobId, ...(entry.imageJobIds?.length ? { imageJobIds: [...entry.imageJobIds] } : {}), storeIdentity: data.storeIdentity }
+              revision: entry.revision, videoJobId: entry.videoJobId, ...(entry.imageJobIds?.length ? { imageJobIds: [...entry.imageJobIds] } : {}),
+              ...(entry.preview ? { preview: entry.preview } : {}), storeIdentity: data.storeIdentity }
             if (!stillCurrent()) return
             changeSnapshot(key, { handle, result: null })
             rememberSnapshot(key, handle)
@@ -4626,7 +4671,7 @@ window.__ModuleLoader__.load({
         if (field === 'revision' && !(data.selected?.revisions || []).some(item => item.revision === value)) return
         if (field === 'videoJobId' && value && !snapshotVideos(data, entry.revision).some(job => job.jobId === value)) return
         changeSnapshot(key, { [field]: value || null, followCurrentRevision: false,
-          ...(field === 'revision' ? { videoJobId: null, imageJobIds: [] } : {}) })
+          ...(field === 'revision' ? { videoJobId: null, imageJobIds: [], preview: null } : {}) })
       }
       function setSnapshotImage(id, selected) {
         const key = snapshotContextKey(data), entry = data.editableSnapshots[key]
@@ -5015,6 +5060,21 @@ window.__ModuleLoader__.load({
         setSnapshotRevision: value => setSnapshotSelection('revision', value),
         setSnapshotVideo: value => setSnapshotSelection('videoJobId', value),
         setSnapshotImage,
+        setSnapshotPreview: (revision, preview, context) => {
+          if (!context || context !== snapshotContextKey(data) || snapshotEntry(data)?.revision !== revision
+            || preview && !snapshotPreviewArtifact(data, revision, preview)) return
+          setSnapshotSelection('preview', preview)
+        },
+        includePreviewInSnapshot: (revision, preview, context) => {
+          if (data.view !== 'preview' || !context || context !== snapshotContextKey(data) || !snapshotSupported(data)) return
+          const entry = snapshotEntry(data), result = lighttableResult(data)
+          if (!entry || snapshotWorking(entry) || result.revision !== revision || !sameSnapshotPreview(result.artifact, preview)
+            || !snapshotPreviewArtifact(data, revision, preview)) return
+          changeSnapshot(context, { revision, preview, followCurrentRevision: false,
+            ...(entry.revision === revision ? {} : { videoJobId: null, imageJobIds: [] }) })
+          actions.setView('revisions')
+          return true
+        },
         includeDeliveryInSnapshot: (jobId, revision, context) => {
           if (!context || context !== snapshotContextKey(data)) return
           const job = data.jobs.find(item => item.jobId === jobId && item.revisionId === revision)
@@ -8181,6 +8241,8 @@ window.__ModuleLoader__.load({
       const enabled = snapshotSupported(state), working = Object.values(busy).some(Boolean), preparing = result?.state === 'preparing'
       const same = snapshotSameSelection(entry), videos = snapshotVideos(state, entry?.revision), images = snapshotImages(state, entry?.revision)
       const missingImages = (entry?.imageJobIds || []).filter(id => !images.some(job => job.jobId === id))
+      const previews = snapshotPreviewArtifacts(state, entry?.revision)
+      const missingPreview = entry?.preview && !previews.some(artifact => sameSnapshotPreview(artifact, entry.preview))
       const revisions = state.selected?.revisions || []
       const phases = { writing: t('snapshot.copying'), verifying: t('snapshot.verifying'), publishing: t('snapshot.publishing') }
       const done = result?.phase === 'verifying' ? result.verifiedBytes : result?.writtenBytes
@@ -8198,6 +8260,17 @@ window.__ModuleLoader__.load({
             entry?.videoJobId && !videos.some(job => job.jobId === entry.videoJobId) ? el('option', { value: entry.videoJobId }, entry.videoJobId) : null,
             videos.map(job => el('option', { key: job.jobId, value: job.jobId }, job.jobId))))),
         revisions.length === 0 ? el('p', { className: 'db-muted' }, t('snapshot.noRevision')) : null,
+        previews.length || entry?.preview ? el('label', { className: 'db-field', style: { marginTop: '12px', maxWidth: '360px' } },
+          t('snapshot.preview'),
+          el('select', { className: 'db-input', 'data-field': 'snapshot-preview', value: snapshotPreviewKey(entry?.preview),
+            disabled: !enabled || working || preparing, onChange: event => {
+              const key = event.target.value, artifact = previews.find(item => snapshotPreviewKey(item) === key)
+              if (!key || artifact) actions.setSnapshotPreview(entry.revision, artifact ? snapshotPreviewSelection(artifact) : null, snapshotContextKey(state))
+            } },
+          el('option', { value: '' }, t('snapshot.noPreview')),
+          missingPreview ? el('option', { value: snapshotPreviewKey(entry.preview) }, t('snapshot.missingPreview')) : null,
+          previews.map(artifact => el('option', { key: snapshotPreviewKey(artifact), value: snapshotPreviewKey(artifact) },
+            t('snapshot.savedPreview', { camera: artifact.cameraId, frame: artifact.frame, width: artifact.width, height: artifact.height }))))) : null,
         state.snapshotImagesSupported ? el('fieldset', { className: 'db-field', style: { marginTop: '12px' }, 'data-snapshot-images': true, disabled: !enabled || working || preparing },
           el('legend', null, t('snapshot.images')),
           images.map(job => el('label', { className: 'db-inline', key: job.jobId },
@@ -8296,6 +8369,9 @@ window.__ModuleLoader__.load({
 
     function LighttableStage({ state, actions }, { compact = false } = {}) {
       const result = lighttableResult(state), artifact = result.artifact
+      const selection = artifact ? snapshotPreviewSelection(artifact) : null
+      const includePreview = state.view === 'preview' && snapshotSupported(state)
+        && snapshotPreviewArtifact(state, result.revision, selection)
       const dimensions = Number.isSafeInteger(artifact?.width) && artifact.width > 0
         && Number.isSafeInteger(artifact?.height) && artifact.height > 0 ? { width: artifact.width, height: artifact.height } : {}
       const recent = [...(state.previews?.revisions || [])].reverse().slice(0, 6)
@@ -8322,7 +8398,14 @@ window.__ModuleLoader__.load({
             state.previewReadStatus === 'loading' ? null : el('p', null, t('lighttable.noImageHint')))),
         compact ? null : el('div', { className: 'db-result-caption' },
           el('span', { className: 'db-muted' }, artifact?.sourceRevision ? t('lighttable.imageSource', { revision: artifact.sourceRevision }) : t('lighttable.sourceUnknown')),
-          ImageDownload({ state, actions, artifact })),
+          el('div', { className: 'db-inline' }, ImageDownload({ state, actions, artifact }),
+            includePreview ? Button({ action: 'snapshot-include-preview', disabled: snapshotWorking(snapshotEntry(state)),
+              onClick: event => {
+                const mount = event?.currentTarget?.closest('.db-root')?.parentElement
+                if (actions.includePreviewInSnapshot(result.revision, selection, snapshotContextKey(state))) {
+                  mount?.ownerDocument.defaultView?.requestAnimationFrame(() => mount.querySelector('[data-editable-snapshot]')?.focus())
+                }
+              }, children: t('snapshot.includePreview') }) : null)),
         artifact && !compact ? Disclosure({ state, actions }, `image-details:${result.revision}`, t('lighttable.details'), { className: 'db-image-details' }, PreviewSettings(artifact),
           el('code', null, artifact.sha256 || '—')) : null,
         compact ? null : el('div', { className: 'db-filmstrip-heading' }, el('h3', null, t('lighttable.recent')),

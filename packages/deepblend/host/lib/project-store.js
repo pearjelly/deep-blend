@@ -100,6 +100,16 @@ export function parseRevisionId(value) {
 /** The revision id used before any revision exists. Never a real revision. */
 export const GENESIS_REVISION = 'r0000'
 
+/** An unlabelled legacy artifact may only inherit the source of its own path. */
+export function revisionPreviewSource(artifact, revision, digest) {
+  const ownPath = typeof artifact.path === 'string'
+    && [`revisions/${revision}/previews/`, `revisions/${revision}/contact-sheets/`].some(prefix => artifact.path.startsWith(prefix))
+    && !artifact.path.split('/').some(part => part === '..' || part === '.')
+  const sourceRevision = Object.hasOwn(artifact, 'sourceRevision') ? artifact.sourceRevision : ownPath ? revision : null
+  return { ...artifact, sourceRevision,
+    sourceDigest: Object.hasOwn(artifact, 'sourceDigest') ? artifact.sourceDigest : sourceRevision === revision ? digest : null }
+}
+
 /** Compute the sha256 that keys an idempotency record. */
 function idempotencyRecordFor(projectId, key) {
   return {
