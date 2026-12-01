@@ -1,8 +1,8 @@
 {
   "schemaVersion": "deepblend.photography-docs/v1",
-  "at": "2026-12-01T20:20:19.936216+00:00",
+  "at": "2026-12-01T20:48:57.500089+00:00",
   "sourceBase": "d68f6d452b476c8c0b4c8fb6739b13c7ef59112f",
-  "uiSha256": "7aa78398a41866aea5e364caae8ff7c8e37dc7aec3386b0ef6a6c5390f9774a4",
+  "uiSha256": "9d9ca8c2bae69f66d5ffaa3570c7f5f5573c2107b4d42af74d915c4aea28e555",
   "nativeSource": ".tmp-photography-reuse-1022-v1",
   "nativeChecks": 36,
   "viewed": true,
@@ -11,22 +11,22 @@
     {
       "file": "draft.png",
       "original": "photography-desktop.jpg",
-      "sha256": "e76b76156fc3c37bfbaacb0037e85be15d262a0b9596454afe67e42ecc9a5cbb",
-      "bytes": 402054,
+      "sha256": "27f86ada1b6fb39abc82744d8f927df6cac6f9bd5aeeeb44abc8d5ed2c472224",
+      "bytes": 402085,
       "width": 1440,
       "height": 1013,
       "postProcessed": false,
       "encodingConversion": {
         "sourceFile": "photography-desktop.jpg",
         "sourceFormat": "JPEG",
-        "sourceSha256": "247db68196b2ff8254c8095f186b85f9cd29f632cf674c45270ea5eae11e44bc",
-        "decodedPixelsSha256": "7d775165e19c4eb2a470254a702ce53141caacabed3d4de35eb02ad2fa56d3f0",
+        "sourceSha256": "5d28e04c179e427b4bdbc0bd58b844aaba4967dd67e86f8c1d65b373bf5e4f93",
+        "decodedPixelsSha256": "41c93c9a3fbc4e431a7cae1be8e360ba4a57d679b7043e370a6c26d1f1873b58",
         "pixelMode": "RGB",
         "decodedPixelsIdentical": true,
         "cropped": false,
         "resized": false,
         "colorAdjusted": false,
-        "pngSha256": "e76b76156fc3c37bfbaacb0037e85be15d262a0b9596454afe67e42ecc9a5cbb"
+        "pngSha256": "27f86ada1b6fb39abc82744d8f927df6cac6f9bd5aeeeb44abc8d5ed2c472224"
       },
       "metadataOnlyOriginEmbedded": true
     },
@@ -74,14 +74,14 @@
   },
   "capture": {
     "interaction": "cdp-browser-ui",
-    "source": ".tmp-saved-preview-037-tests/photography-final",
+    "source": ".tmp-recipe-039-checks/photography-final",
     "report": "capture-report.json",
-    "reportSha256": "822171fe66b51722c3abde5c9fc9514093c9706cc2fa89a9b429abccd0cad5c4",
-    "uiSha256": "7aa78398a41866aea5e364caae8ff7c8e37dc7aec3386b0ef6a6c5390f9774a4",
+    "reportSha256": "9146917d85096615431a9242939dc66e7e797f21b96aef492885b1b6c7f0ba54",
+    "uiSha256": "9d9ca8c2bae69f66d5ffaa3570c7f5f5573c2107b4d42af74d915c4aea28e555",
     "nativeRegressionRerun": false,
     "scope": "Actual current-client saved-source photography draft capture, with an existing target preview. No save or model request during capture; historical native regression remains separately pinned.",
     "encodingNote": "Actual CDP JPEG screenshots converted at the same dimensions and RGB mode with every decoded pixel identical; source metadata embedded separately.",
-    "at": "2026-12-01T20:20:19.936216+00:00"
+    "at": "2026-12-01T20:48:57.500089+00:00"
   },
-  "viewedAt": "2026-12-01T20:20:19.936216+00:00"
+  "viewedAt": "2026-12-01T20:48:57.500089+00:00"
 }
