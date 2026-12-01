@@ -21,7 +21,7 @@ Start with a product recipe or your own model. Shape the scene. Compare real ren
 
 [Quick start](#quick-start) · [See the workbench](#see-the-workbench) · [Documentation](deepblend/docs/README.md) · [Latest release](https://github.com/pearjelly/deep-blend/releases/latest) · [Contribute](CONTRIBUTING.md)
 
-**0.33.0 is published on GitHub and npm.** Save a recipe or revised dimensions with a preview from a named camera. See the [release record](deepblend/docs/releases/0.33.0.md).
+**0.34.0 is published on GitHub and npm.** Choose the preview camera directly in the workbench and save an editable copy of the current revision. See the [release record](deepblend/docs/releases/0.34.0.md).
 
 The [independent-creation candidate](deepblend/docs/first-product-creation.md) adds motion preview, direct image/video delivery and explicit review inputs. Those candidate changes are not a public release or a claim of independent artistic acceptance.
 
