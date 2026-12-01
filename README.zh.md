@@ -21,7 +21,7 @@
 
 [安装并开始](#安装并开始) · [看看工作台](#看看工作台) · [文档导航](deepblend/docs/README.md) · [最新版本](https://github.com/pearjelly/deep-blend/releases/latest) · [参与贡献](CONTRIBUTING.md)
 
-**0.32.0 已在 GitHub 和 npm 发布。** 从已完成的图片或影片直接打开对应修订，下载可编辑 Blender 工程。见[发布记录](deepblend/docs/releases/0.32.0.md)。
+**0.33.0 已在 GitHub 和 npm 发布。** 创建配方或修改装配尺寸时，可直接保存指定机位的预览。见[发布记录](deepblend/docs/releases/0.33.0.md)。
 
 [独立创作候选](deepblend/docs/first-product-creation.md)新增运动预览、直接图片／影片交付及指定机位评审；这些候选改动尚未公开发布，也不代表已经通过独立用户或美术验收。
 

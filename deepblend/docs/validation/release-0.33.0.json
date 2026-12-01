@@ -1,0 +1,399 @@
+{
+  "schemaVersion": 1,
+  "status": "published",
+  "releaseLabel": "v0.33.0",
+  "releaseUrl": "https://github.com/pearjelly/deep-blend/releases/tag/v0.33.0",
+  "publishedAt": "2026-12-01T14:21:21Z",
+  "sourcePullRequest": "https://github.com/pearjelly/deep-blend/pull/102",
+  "mergedSourceCommit": "6f99762ecd07fdde294d932fb281dfb62ec609f0",
+  "sourceTree": "23567ac53014e16c885009083fc514db09a16470",
+  "packageTree": "d9ccb8181e07df62be0f49d9565b7d142669d432",
+  "acceptedSourceCommit": "4dd495d780137e9f250b47560b361fe113137777",
+  "localAcceptance": {
+    "suitesPassed": 60,
+    "sourceUnchanged": true,
+    "logSha256": "88a6e443e0182e2ae0879aceec86e5d3d0bd5e0d77de34b5fd8ae644e094c1fe"
+  },
+  "integrationCI": "https://github.com/pearjelly/deep-blend/actions/runs/46649434581",
+  "mainCI": "https://github.com/pearjelly/deep-blend/actions/runs/46658880747",
+  "mainJobs": [
+    {
+      "name": "Unit + contract (no Blender)",
+      "url": "https://github.com/pearjelly/deep-blend/actions/runs/46658880747/job/142682672990",
+      "conclusion": "success"
+    },
+    {
+      "name": "Linux delivery + editing + resource bundle upload",
+      "url": "https://github.com/pearjelly/deep-blend/actions/runs/46658880747/job/142682673526",
+      "conclusion": "success"
+    },
+    {
+      "name": "DSH 0.2.1-rc.1 preset and native delivery compatibility",
+      "url": "https://github.com/pearjelly/deep-blend/actions/runs/46658880747/job/142682673527",
+      "conclusion": "success"
+    },
+    {
+      "name": "Linux Blender + Agent + browser inspections",
+      "url": "https://github.com/pearjelly/deep-blend/actions/runs/46658880747/job/142682673550",
+      "conclusion": "success"
+    },
+    {
+      "name": "Linux cup parameter boundaries",
+      "url": "https://github.com/pearjelly/deep-blend/actions/runs/46658880747/job/142682673555",
+      "conclusion": "success"
+    }
+  ],
+  "installedRuntimes": {
+    "modern": {
+      "dsh": "0.2.1-rc.1",
+      "checks": [
+        "catalog discovers both saved camera IDs",
+        "an invalid named camera is rejected before creating a project",
+        "saved sizing controls discover the camera and width without a SceneSpec read",
+        "the same create key plays back the committed view",
+        "resize replays the same file and a different camera cannot use that key",
+        "both commits have exactly one real detail PNG and the native pixels changed",
+        "the original files and both revisions’ camera, light and material data remain unchanged",
+        "independent Blender reopening confirms both spacings, seven closed timber parts and twelve joints"
+      ],
+      "previews": [
+        {
+          "revision": "r0001",
+          "path": "revisions/r0001/previews/detail.png",
+          "frame": 2,
+          "width": 720,
+          "height": 540,
+          "samples": 24,
+          "sha256": "2d9def1fa37de1161c79d4dfb5f83a1dd52dae0e78b2581853045506a14f82e3"
+        },
+        {
+          "revision": "r0002",
+          "path": "revisions/r0002/previews/detail.png",
+          "frame": 2,
+          "width": 720,
+          "height": 540,
+          "samples": 24,
+          "sha256": "5f33a587535abe1d47e4d62aec5f4d459a8a81e967acb1a57bcca4c24c385824"
+        }
+      ]
+    },
+    "legacy": {
+      "dsh": "0.1.5-rc.2",
+      "checks": [
+        "catalog discovers both saved camera IDs",
+        "an invalid named camera is rejected before creating a project",
+        "saved sizing controls discover the camera and width without a SceneSpec read",
+        "the same create key plays back the committed view",
+        "resize replays the same file and a different camera cannot use that key",
+        "both commits have exactly one real detail PNG and the native pixels changed",
+        "the original files and both revisions’ camera, light and material data remain unchanged",
+        "independent Blender reopening confirms both spacings, seven closed timber parts and twelve joints"
+      ],
+      "previews": [
+        {
+          "revision": "r0001",
+          "path": "revisions/r0001/previews/detail.png",
+          "frame": 2,
+          "width": 720,
+          "height": 540,
+          "samples": 24,
+          "sha256": "a50e12375becbb4c643621608301c54e4a45fd919cb5709742aacbea3b817147"
+        },
+        {
+          "revision": "r0002",
+          "path": "revisions/r0002/previews/detail.png",
+          "frame": 2,
+          "width": 720,
+          "height": 540,
+          "samples": 24,
+          "sha256": "c78aabcfc2fe15d015c281c5f7f3cd1c05a2aa274e62bf315477dc3a2f6acbef"
+        }
+      ]
+    }
+  },
+  "previewEvidence": [
+    {
+      "name": "trivet-detail-created.png",
+      "sha256": "d502cdb81dbc4d1f0ecf09a8a029554ffdf13e1c6f9844c6ef9a86d51bb234c9",
+      "bytes": 441762,
+      "camera": "detail",
+      "frame": 2,
+      "resolution": [
+        720,
+        540
+      ],
+      "revision": "r0001",
+      "spacingMm": 70,
+      "sampleCount": 24,
+      "previewPath": "revisions/r0001/previews/detail.png",
+      "independentReopen": {
+        "bevelMm": 0.75,
+        "closedComponents": {
+          "longitudinal-slats": 4,
+          "cross-slats": 3
+        },
+        "crossings": 12
+      }
+    },
+    {
+      "name": "trivet-detail-spacing-64mm.png",
+      "sha256": "2724f078b8d3c291c311a5ba9b8e24c93e5f55e2e62714c0578a621a7aab315d",
+      "bytes": 442866,
+      "camera": "detail",
+      "frame": 2,
+      "resolution": [
+        720,
+        540
+      ],
+      "revision": "r0002",
+      "spacingMm": 64,
+      "sampleCount": 24,
+      "previewPath": "revisions/r0002/previews/detail.png",
+      "independentReopen": {
+        "bevelMm": 0.75,
+        "closedComponents": {
+          "longitudinal-slats": 4,
+          "cross-slats": 3
+        },
+        "crossings": 12
+      }
+    }
+  ],
+  "github": {
+    "tagName": "v0.33.0",
+    "targetCommitish": "6f99762ecd07fdde294d932fb281dfb62ec609f0",
+    "url": "https://github.com/pearjelly/deep-blend/releases/tag/v0.33.0",
+    "publishedAt": "2026-12-01T14:21:21Z",
+    "assets": [
+      {
+        "name": "deepblend-bundle.tgz",
+        "size": 73204631,
+        "sha256": "51f3d97ea8492b8a9fa12961087fd5f24d7dc0d6980bb72d90dc670fb5de4c82",
+        "url": "https://github.com/pearjelly/deep-blend/releases/download/v0.33.0/deepblend-bundle.tgz",
+        "anonymousDownloadMatches": true
+      },
+      {
+        "name": "native-payload-verification.json",
+        "size": 8003,
+        "sha256": "4f3ba23cd2a1ccf2b93c1ec6498149054cbed9cb506fa426e93787ca5ab259e7",
+        "url": "https://github.com/pearjelly/deep-blend/releases/download/v0.33.0/native-payload-verification.json",
+        "anonymousDownloadMatches": true
+      },
+      {
+        "name": "own-package-copy-verification.json",
+        "size": 1199,
+        "sha256": "77528f7585ea19685eb197070c5e3253204d76e71d42c6055765f5815367ad21",
+        "url": "https://github.com/pearjelly/deep-blend/releases/download/v0.33.0/own-package-copy-verification.json",
+        "anonymousDownloadMatches": true
+      },
+      {
+        "name": "runtime-acceptance.json",
+        "size": 5713,
+        "sha256": "4767baea1ea1e9a8b015c2f09125ac397f2e53a6aa68122cd8b5ec6fd0976230",
+        "url": "https://github.com/pearjelly/deep-blend/releases/download/v0.33.0/runtime-acceptance.json",
+        "anonymousDownloadMatches": true
+      },
+      {
+        "name": "SHA256SUMS",
+        "size": 747,
+        "sha256": "7e3ae27b4e57f62888debe13b3cf3c2f085003bec425cfdabcadc676cae108df",
+        "url": "https://github.com/pearjelly/deep-blend/releases/download/v0.33.0/SHA256SUMS",
+        "anonymousDownloadMatches": true
+      },
+      {
+        "name": "software-acceptance.json",
+        "size": 1607,
+        "sha256": "c173afe814101e9f9a5c7594d20d4f54b10ab1a6c6677e4bedc5ab3af186c821",
+        "url": "https://github.com/pearjelly/deep-blend/releases/download/v0.33.0/software-acceptance.json",
+        "anonymousDownloadMatches": true
+      },
+      {
+        "name": "source-equivalence.json",
+        "size": 534,
+        "sha256": "cb198d0245ca785901f17c8b8d750a11fe5d21f82ba366311dba90cd2179a949",
+        "url": "https://github.com/pearjelly/deep-blend/releases/download/v0.33.0/source-equivalence.json",
+        "anonymousDownloadMatches": true
+      },
+      {
+        "name": "trivet-detail-created.png",
+        "size": 441762,
+        "sha256": "d502cdb81dbc4d1f0ecf09a8a029554ffdf13e1c6f9844c6ef9a86d51bb234c9",
+        "url": "https://github.com/pearjelly/deep-blend/releases/download/v0.33.0/trivet-detail-created.png",
+        "anonymousDownloadMatches": true
+      },
+      {
+        "name": "trivet-detail-spacing-64mm.png",
+        "size": 442866,
+        "sha256": "2724f078b8d3c291c311a5ba9b8e24c93e5f55e2e62714c0578a621a7aab315d",
+        "url": "https://github.com/pearjelly/deep-blend/releases/download/v0.33.0/trivet-detail-spacing-64mm.png",
+        "anonymousDownloadMatches": true
+      }
+    ],
+    "notesVerified": true,
+    "checkedAt": "2026-12-01T14:23:08.803849+00:00"
+  },
+  "npm": {
+    "source": "6f99762ecd07fdde294d932fb281dfb62ec609f0",
+    "version": "0.33.0",
+    "acceptedCandidate": "4dd495d780137e9f250b47560b361fe113137777",
+    "archiveBaselineSource": "6f99762ecd07fdde294d932fb281dfb62ec609f0",
+    "packageTree": "d9ccb8181e07df62be0f49d9565b7d142669d432",
+    "checkedAt": "2026-12-01T14:37:17.703Z",
+    "transport": "anonymous registry metadata and previously downloaded matching public archive digests",
+    "receipts": [
+      {
+        "name": "@deepblend/dsh-blender-contracts",
+        "version": "0.33.0",
+        "latest": "0.33.0",
+        "tarball": "https://registry.npmjs.org/@deepblend/dsh-blender-contracts/-/dsh-blender-contracts-0.33.0.tgz",
+        "bytes": 193769,
+        "integrity": "sha512-83q9wUD2SoeFbG5hVU464ZxpQ6CEzaIqLgsYbGus5uEWORr/6zgswdvfmbiaKcOBVZRzZZNZOO99rB3Kn2elHA==",
+        "files": 47,
+        "allBytesAndModesMatchPreparedSource": true,
+        "allNonManifestBytesAndModesMatchActualReleaseSource": true
+      },
+      {
+        "name": "@deepblend/dsh-blender-host",
+        "version": "0.33.0",
+        "latest": "0.33.0",
+        "tarball": "https://registry.npmjs.org/@deepblend/dsh-blender-host/-/dsh-blender-host-0.33.0.tgz",
+        "bytes": 3420179,
+        "integrity": "sha512-7DoBbdcnF8lqy8FwwF3sRZ0QL+KC9h7FSYH+omQqb/vpNxMQKIAx8eggjqNrwxqYx1wLOPWsETQR1Djuy9hy2A==",
+        "files": 68,
+        "allBytesAndModesMatchPreparedSource": true,
+        "allNonManifestBytesAndModesMatchActualReleaseSource": true
+      },
+      {
+        "name": "@deepblend/dsh-blender-preset",
+        "version": "0.33.0",
+        "latest": "0.33.0",
+        "tarball": "https://registry.npmjs.org/@deepblend/dsh-blender-preset/-/dsh-blender-preset-0.33.0.tgz",
+        "bytes": 36977,
+        "integrity": "sha512-zQxyI9n5DrJBcpg6p6/Zx+xXHFPa8Oaq+4PB/s1+Oou14y7UfEonL3dvfBCwc3bBs1KOU01/QVK5ZvOncE7Hqw==",
+        "files": 9,
+        "allBytesAndModesMatchPreparedSource": true,
+        "allNonManifestBytesAndModesMatchActualReleaseSource": true
+      },
+      {
+        "name": "@deepblend/dsh-blender-provider-local",
+        "version": "0.33.0",
+        "latest": "0.33.0",
+        "tarball": "https://registry.npmjs.org/@deepblend/dsh-blender-provider-local/-/dsh-blender-provider-local-0.33.0.tgz",
+        "bytes": 198758,
+        "integrity": "sha512-maH/Vs/lnktjtUpNNnME6jeJtCpgcgZJaswds24f55uZDk06Nwd/1q34nhJ0Hy3tqgaJc0gxGXpX59OeVLHexg==",
+        "files": 44,
+        "allBytesAndModesMatchPreparedSource": true,
+        "allNonManifestBytesAndModesMatchActualReleaseSource": true
+      },
+      {
+        "name": "@deepblend/dsh-blender-tool",
+        "version": "0.33.0",
+        "latest": "0.33.0",
+        "tarball": "https://registry.npmjs.org/@deepblend/dsh-blender-tool/-/dsh-blender-tool-0.33.0.tgz",
+        "bytes": 63889,
+        "integrity": "sha512-ingHJu7OHxIMO3q17UepdC03DO2/ZVZ7MLNLw77oy6+IEL5XFxBgdz+E+g3b83IogZSGT2Hh3fTKl5NrzAjBXQ==",
+        "files": 14,
+        "allBytesAndModesMatchPreparedSource": true,
+        "allNonManifestBytesAndModesMatchActualReleaseSource": true
+      },
+      {
+        "name": "@deepblend/dsh-blender-ui",
+        "version": "0.33.0",
+        "latest": "0.33.0",
+        "tarball": "https://registry.npmjs.org/@deepblend/dsh-blender-ui/-/dsh-blender-ui-0.33.0.tgz",
+        "bytes": 184005,
+        "integrity": "sha512-jDFmiKkLH5GC52EGD5KLabWgOz6nSVUYJDyzV3e4XKZjLM1cbXyeI479dun1BHYKOBaRrx94HbCk6SmXICscBw==",
+        "files": 3,
+        "allBytesAndModesMatchPreparedSource": true,
+        "allNonManifestBytesAndModesMatchActualReleaseSource": true
+      },
+      {
+        "name": "@deepblend/dsh-blender-bundle",
+        "version": "0.33.0",
+        "latest": "0.33.0",
+        "tarball": "https://registry.npmjs.org/@deepblend/dsh-blender-bundle/-/dsh-blender-bundle-0.33.0.tgz",
+        "bytes": 481520,
+        "integrity": "sha512-h/A1P/pz+Z7nUn+Lf9DVHFWLEYklNL1mdCbOrZlhBc3+4/8HIgqXSlJGCSglSUtxwprKqwgnwRkIPMqywRy19Q==",
+        "files": 27,
+        "allBytesAndModesMatchPreparedSource": true,
+        "allNonManifestBytesAndModesMatchActualReleaseSource": true
+      }
+    ]
+  },
+  "npmPublicationLedgerSha256": "c898179eb64c1e0c25656f3a51558494b4f47e8198b762880b8f222c99b15d34",
+  "installationRoutes": [
+    {
+      "id": "source",
+      "spec": "github:pearjelly/deep-blend#path:/packages/deepblend/bundle",
+      "startedAt": "2026-12-01T14:25:13.440Z",
+      "anonymousCapabilitiesHttp": 401,
+      "version": "@deepblend/dsh-blender-bundle@0.33.0",
+      "workbench": "HTTP 200, text/html; charset=utf-8, reserves #deepblend-workbench=true, imports its own client bundle=true",
+      "fetched": "19",
+      "presets": "[\"deepblend\",\"deepblend-dev\"]",
+      "verdict": "the spec installs, serves DeepBlend and delivers both presets — github:pearjelly/deep-blend#path:/packages/deepblend/bundle",
+      "logSha256": "d3fa6d816ac797ad95ee55fb43ea431aa65e5e3d8cafe3f00906bb3ff17a88ec"
+    },
+    {
+      "id": "npm",
+      "spec": "@deepblend/dsh-blender-bundle",
+      "startedAt": "2026-12-01T14:37:11.138Z",
+      "anonymousCapabilitiesHttp": 401,
+      "version": "@deepblend/dsh-blender-bundle@0.33.0",
+      "workbench": "HTTP 200, text/html; charset=utf-8, reserves #deepblend-workbench=true, imports its own client bundle=true",
+      "fetched": "19",
+      "presets": "[\"deepblend\",\"deepblend-dev\"]",
+      "verdict": "the spec installs, serves DeepBlend and delivers both presets — @deepblend/dsh-blender-bundle",
+      "logSha256": "aa43d4687b75e2222d3477722cdd2ae825bb4ff954254600024b4f79edbe009d"
+    },
+    {
+      "id": "tarball",
+      "spec": "https://github.com/pearjelly/deep-blend/releases/latest/download/deepblend-bundle.tgz",
+      "startedAt": "2026-12-01T14:25:12.501Z",
+      "anonymousCapabilitiesHttp": 401,
+      "version": "@deepblend/dsh-blender-bundle@0.33.0",
+      "workbench": "HTTP 200, text/html; charset=utf-8, reserves #deepblend-workbench=true, imports its own client bundle=true",
+      "fetched": "1",
+      "presets": "[\"deepblend\",\"deepblend-dev\"]",
+      "verdict": "the spec installs, serves DeepBlend and delivers both presets — https://github.com/pearjelly/deep-blend/releases/latest/download/deepblend-bundle.tgz",
+      "logSha256": "376e8d7e2df87698b436d18b8c46d85f607b246809575ecb517612269517e475"
+    }
+  ],
+  "community": {
+    "pullRequestUrl": "https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/20385",
+    "number": 20385,
+    "state": "OPEN",
+    "head": "9c55ad482e1227a8164c8f5dd01e362f05dcc6c6",
+    "mode": "updated-open-predecessor",
+    "source": "6f99762ecd07fdde294d932fb281dfb62ec609f0",
+    "changedKeys": [
+      "description.en",
+      "description.zh"
+    ],
+    "submittedAt": "2026-12-01T15:06:45.151434+00:00",
+    "catalogs": [
+      {
+        "url": "https://awesome-dsh-plugin.com/index.json",
+        "name": "@deepblend/dsh-blender-bundle",
+        "version": "0.31.0",
+        "sha256": "b35cee28da5cd4ae0f30ef35ad3083b8a2b5ff5caa3c667d4653ce82478256d9",
+        "at": "2026-12-01T15:06:49.529600+00:00"
+      },
+      {
+        "url": "https://awesome-dsh-plugin.com/plugins.json",
+        "name": "deep-blend#bundle",
+        "version": "0.31.0",
+        "sha256": "d93d677dcf5eb629a2deffa7e3c44f219e25797b4eaff929f78c3163a0e1b105",
+        "at": "2026-12-01T15:06:53.497699+00:00"
+      }
+    ]
+  },
+  "projection": {
+    "upstreamEntry": "data/plugins/pearjelly__deep-blend--packages-deepblend-bundle.yml",
+    "changedKeys": [
+      "description.en",
+      "description.zh"
+    ],
+    "proposedSha256": "f719f9d5a5dbd6a1a8761b2b4776859e418bbe405f22ce7c2c678adea0458b47"
+  }
+}

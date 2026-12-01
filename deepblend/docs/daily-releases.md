@@ -1094,3 +1094,9 @@ npm 首包写入后即时读回为 404。确认首包的公开版本和归档后
 北京时间 19:50:15 从主线 `2cf00525` 发布。已完成的 PNG 或 MP4 可直接打开生成该成品的修订，下载可编辑 Blender 文件和所选成品。实装核对历史版本和当前版本各自的位置，并独立重开了旧工程。[版本说明](releases/0.32.0.md)
 
 连续 60 套本机验收、五项集成和五项主线 CI 均通过。已读回九件 GitHub 附件、七个 npm 包及三条公开安装路线。DeepSeek Harness 社区条目更新已提交审核。 [发布证据](validation/release-0.32.0.json) · [社区条目更新](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/20385)
+
+### 2026-12-01 · 0.33.0 保存配方时预览指定机位
+
+北京时间 22:21:21 从主线 `6f99762e` 发布。创建格栅垫并继续改间距时，两次保存均生成指定细节机位的预览。实装中改尺寸后直接展示保存的 PNG。重开两份 Blender 工程核对了横条间距、0.75 mm 倒角及 12 处搭接。[版本说明](releases/0.33.0.md)
+
+本机 60 套完整验收通过，两套 DSH 各通过 8 项正式包检查。九件 GitHub 附件、七个 npm 包和三条全新安装路线均已核验。沿用 0.32.0 的社区 PR 提交本版条目更新。上游审核中。公开目录回读为 0.31.0。 [发布证据](validation/release-0.33.0.json) · [社区条目](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/20385)
