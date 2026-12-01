@@ -108,7 +108,7 @@ try {
     // The latest Harness hides broken presets in the picker. Its roster also
     // carries the activation problem, which a screenshot cannot show there.
     const method = 'agentPresets/list'
-    const message = { type: 'client-request', rpcId: randomUUID(), method, payload: { args: [] } }
+    const message = { type: 'client-request', rpcId: randomUUID(), method, payload: { args: {} } }
     const result = await page.evaluate(`(async () => {
       const response = await fetch('/api/${method}', {
         method: 'POST', headers: { 'content-type': 'application/json' }, signal: AbortSignal.timeout(15000),
