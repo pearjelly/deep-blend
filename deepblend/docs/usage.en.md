@@ -23,7 +23,7 @@ This is an example request, not a recorded run. In Plan mode, the agent proposes
 In 0.34.0 and later, recipes with multiple cameras let you choose a **Preview camera** when creating a project or saving its assembly dimensions. **Default camera** uses the scene's active camera. Choosing another camera for the preview keeps the scene's active camera for later renders.
 
 1. In **Start**, choose **Walnut trivet**. Set **Slat spacing** to 70 mm and **Edge width** to 0.75 mm, choose the `detail` camera, and click **Create and preview**.
-2. Open **Adjust → Resize the assembly**. Change **Slat spacing** to 64 mm, choose `detail` again, and click **Save assembly dimensions and preview**. The two saved versions show the spacing change from the same angle.
+2. Open **Adjust → Resize the assembly**. Change **Slat spacing** to 64 mm, confirm that the preview camera is `detail`, and click **Save assembly dimensions and preview**. Starting in 0.35.0, the resize form offers the camera used by the current saved preview when that camera is still available. In 0.34.0, choose it again.
 3. Open **Revisions → Save an editable copy**. Check that **Saved version** shows the current version, `r0002`. Click **Prepare download**, then **Download ZIP**. Extract the ZIP and open `revisions/r0002/scene.blend` in Blender.
 
 ## Finding your work

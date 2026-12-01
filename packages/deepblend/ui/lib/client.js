@@ -3690,6 +3690,17 @@ window.__ModuleLoader__.load({
       const raw = draft.values[parameter.id], value = Number(raw)
       return raw === '' || !Number.isFinite(value) || value < parameter.minimum || value > parameter.maximum
     })
+    function savedAssemblyPreviewCamera(state, source) {
+      const history = state.previews, scene = state.selected?.scene
+      const cameras = previewCameraOptions(state, source)
+      if (cameras.length < 2 || history?.projectId !== source.projectId
+          || history.currentRevision !== source.revision || scene?.revision !== source.revision || !scene.digest) return ''
+      const revision = history.revisions.find(entry => entry.revision === source.revision)
+      const cameraId = revision?.previews?.findLast(preview => preview.kind === 'preview'
+        && preview.sourceRevision === source.revision && preview.sourceDigest === scene.digest
+        && preview.path && preview.sha256)?.cameraId
+      return cameras.includes(cameraId) && cameraId !== scene.project.activeCamera ? cameraId : ''
+    }
     function createAssemblyDraft(source, projectsRoot, previewCameraId = '') {
       const values = Object.fromEntries(source.parameters.map(parameter => [parameter.id, parameter.value]))
       return { projectId: source.projectId, projectsRoot, baseRevision: source.revision,
@@ -4430,9 +4441,10 @@ window.__ModuleLoader__.load({
             patch.cameraFitDrafts = { ...data.cameraFitDrafts, [fitKey]: next }
           }
           if (source?.available === true && source.projectId === active && source.revision === patch.selected.scene.revision) {
-            const key = JSON.stringify([patch.projectsRoot, active]), draft = data.assemblyDrafts[key]
+            const key = JSON.stringify([patch.projectsRoot, active])
+            const draft = patch.storeIdentity === data.storeIdentity ? data.assemblyDrafts[key] : undefined
             if ((!draft || !assemblyDirty(draft)) && !data.busy.assembly) {
-              const previewCameraId = draft?.baseRevision === source.revision ? draft.previewCameraId : ''
+              const previewCameraId = draft?.baseRevision === source.revision ? draft.previewCameraId : savedAssemblyPreviewCamera(patch, source)
               patch.assemblyDrafts = { ...data.assemblyDrafts, [key]: createAssemblyDraft(source, patch.projectsRoot, previewCameraId) }
             }
             const placement = data.placementDrafts[key]
@@ -5028,7 +5040,8 @@ window.__ModuleLoader__.load({
         resetAssembly: () => {
           const source = data.selected?.recipeParameters
           if (!source?.available || data.busy.assembly) return
-          set({ assemblyDrafts: { ...data.assemblyDrafts, [assemblyKey(data)]: createAssemblyDraft(source, data.projectsRoot) } })
+          const previewCameraId = savedAssemblyPreviewCamera(data, source)
+          set({ assemblyDrafts: { ...data.assemblyDrafts, [assemblyKey(data)]: createAssemblyDraft(source, data.projectsRoot, previewCameraId) } })
         },
         saveAssembly: async () => {
           const draft = assemblyDraftFor(data), source = data.selected?.recipeParameters

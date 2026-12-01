@@ -32,10 +32,10 @@ const definitions = [
     action: 'Install ffprobe or pass --ffprobe /path/to/ffprobe to verify MP4 delivery. PNG creation remains available.' },
 ]
 
-function nodeSupported(version) {
+function nodeSupported(version, minimumVersion) {
   if (!/^\d+\.\d+\.\d+$/.test(version)) return false
   const actual = version.split('.').map(Number)
-  const minimum = REQUIREMENTS.node.split('.').map(Number)
+  const minimum = minimumVersion.split('.').map(Number)
   for (let i = 0; i < 3; i++) {
     if (actual[i] !== minimum[i]) return actual[i] > minimum[i]
   }
@@ -44,12 +44,7 @@ function nodeSupported(version) {
 
 /** Availability only: passing does not prove a profile or plugin is installed. */
 export function inspectEnvironment({ nodeVersion = process.versions.node, commands = {}, probe = probeExecutable } = {}) {
-  const checks = [{
-    id: 'node', label: 'Node.js', status: nodeSupported(nodeVersion) ? 'pass' : 'fail',
-    required: true, version: nodeVersion, expected: `>=${REQUIREMENTS.node}`,
-    reason: nodeSupported(nodeVersion) ? null : 'version',
-    action: nodeSupported(nodeVersion) ? null : `Use Node.js ${REQUIREMENTS.node} or newer for the supported DSH CLI.`,
-  }]
+  const checks = []
   for (const definition of definitions) {
     const result = probe(commands[definition.id] ?? definition.id, definition.args)
     const version = result.ok ? result.output.match(definition.pattern)?.[1] ?? null : null
@@ -63,6 +58,15 @@ export function inspectEnvironment({ nodeVersion = process.versions.node, comman
         : reason ? definition.action : null,
     })
   }
+  const dsh = checks.find(check => check.id === 'dsh')
+  const minimumNode = REQUIREMENTS.nodeByDsh?.[dsh.version] ?? REQUIREMENTS.node
+  const validNode = nodeSupported(nodeVersion, minimumNode)
+  checks.unshift({
+    id: 'node', label: 'Node.js', status: validNode ? 'pass' : 'fail',
+    required: true, version: nodeVersion, expected: `>=${minimumNode}`,
+    reason: validNode ? null : 'version',
+    action: validNode ? null : `Use Node.js ${minimumNode} or newer for the supported DSH CLI.`,
+  })
   const passed = id => checks.find(check => check.id === id)?.status === 'pass'
   const images = ['node', 'dsh', 'blender'].every(passed)
   return {

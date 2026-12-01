@@ -445,9 +445,14 @@ test('modern Harness has a separate locked runtime and exercises real preset sel
   assert.doesNotMatch(modern.split('    steps:')[0], /DEEPBLEND_SDK_TOOLCHAIN_ROOT:/, 'a nonexistent explicit SDK root prevents the managed installer from creating it')
   assert.match(modern, /node deepblend\/tools\/install-modern-compatibility\.mjs/)
   const installer = readFileSync(join(ROOT, 'deepblend/tools/install-modern-compatibility.mjs'), 'utf8')
-  assert.ok(installer.includes('deepblend/development/compatibility/dsh-0.2.1-rc.1'))
+  assert.match(modern, /DEEPBLEND_DSH_COMPAT_VERSION: \$\{\{ matrix\.version \}\}/)
+  for (const [version, target] of [['0.2.1-rc.1', 'dsh-021'], ['0.2.2-rc.5', 'dsh-022']]) {
+    assert.ok(modern.includes(`version: '${version}'`))
+    assert.ok(installer.includes(`['${version}', '${target}']`))
+    assert.ok(existsSync(join(ROOT, 'deepblend/development/compatibility', `dsh-${version}`, 'package-lock.json')))
+  }
   assert.ok(installer.includes("['ci', '--prefix'"))
-  for (const suite of ['composition/tool-plane.e2e.mjs', 'composition/tool-plane-m2.e2e.mjs', 'composition/tool-plane-m3.e2e.mjs', 'e2e/inspection-ui.e2e.mjs']) assert.ok(modern.includes(suite), `missing actual modern-host exercise ${suite}`)
+  for (const suite of ['composition/tool-plane.e2e.mjs', 'composition/tool-plane-m2.e2e.mjs', 'composition/tool-plane-m3.e2e.mjs', 'e2e/inspection-ui.e2e.mjs', 'e2e/trivet-spacing-ui.e2e.mjs', 'e2e/http-access.e2e.mjs']) assert.ok(modern.includes(suite), `missing actual modern-host exercise ${suite}`)
   assert.match(modern, /if: always\(\)/)
-  assert.match(modern, /harness-021-\$\{\{ github.run_id/)
+  assert.match(modern, /harness-\$\{\{ matrix\.evidence \}\}-\$\{\{ github.run_id/)
 })

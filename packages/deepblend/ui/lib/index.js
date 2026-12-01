@@ -279,12 +279,14 @@ export default class BlenderUiHost extends Service {
   /** Use DSH's own authority/session checks before any Host, body or byte access. */
   _allowHttp(request, response, page) {
     let rejection = 503
+    let peer
     try {
       const connection = this.ctx.get('connection')
       if (typeof connection?.admit === 'function') {
         const admission = connection.admit(request)
+        peer = admission?.peer
         rejection = admission?.rejection !== undefined ? admission.rejection
-          : admission?.peer?.principal?.kind === 'owner' ? undefined : 403
+          : peer?.principal?.kind === 'owner' ? undefined : 403
       } else if (typeof connection?.requestRejection === 'function') {
         // The supported legacy host admits only its signed owner-browser cookie.
         rejection = connection.requestRejection(request)
@@ -303,7 +305,7 @@ export default class BlenderUiHost extends Service {
       // Authentication failures must not disclose provider messages or credentials.
       rejection = 503
     }
-    if (rejection === undefined) return true
+    if (rejection === undefined) return { peer }
     if (response.headersSent || response.writableEnded) { response.destroy?.(); return false }
     const errors = {
       401: ['UI_HTTP_AUTH_REQUIRED', 'Open the authenticated DSH launch URL in this browser before opening DeepBlend.'],
@@ -329,7 +331,8 @@ export default class BlenderUiHost extends Service {
   async _handle(request, response) {
     const url = new URL(request.url ?? '/', 'http://localhost')
     const method = request.method ?? 'GET'
-    if (!this._allowHttp(request, response, method === 'GET' && url.pathname === WORKBENCH_PAGE_ROUTE)) return
+    const access = this._allowHttp(request, response, method === 'GET' && url.pathname === WORKBENCH_PAGE_ROUTE)
+    if (!access) return
 
     const matched = matchUiRoute(method, url.pathname)
     if (matched === null) {
@@ -390,7 +393,7 @@ export default class BlenderUiHost extends Service {
       // document: the standalone workbench. It reads nothing from the request —
       // no query, no body, no parameter — so there is no input here to validate.
       if (matched.route.id === 'workbench.page') {
-        this._sendWorkbenchPage(request, response)
+        this._sendWorkbenchPage(request, response, access.peer)
         return
       }
       const cancellable = ['project.assets.upload', 'project.assets.preview', 'project.preview',
@@ -478,12 +481,12 @@ export default class BlenderUiHost extends Service {
    * @param {import('node:http').IncomingMessage} request
    * @param {import('node:http').ServerResponse} response
    */
-  _sendWorkbenchPage(request, response) {
+  _sendWorkbenchPage(request, response, peer) {
     const language = workbenchLanguage(request.headers?.['accept-language'])
     const document = workbenchPageDocument(WORKBENCH_PAGE_ROOT_ID, { language })
     const server = this._webServer
     const rendered = server !== null && typeof server.renderIndex === 'function'
-      ? server.renderIndex(document)
+      ? server.renderIndex(document, peer)
       : document
     // The host's module graph now uses relative URLs. Set the base before its
     // injected scripts execute, including when this route is proxy-prefixed.

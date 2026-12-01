@@ -88,9 +88,14 @@ try {
     if (!index) await chooseCamera('recipe-preview-camera', 'detail')
     await click('[data-action="create-project"]')
     const manifest = await saved(id, 'r0001', spacing, edgeWidth)
-    if (!index) check('the selected creation camera supplies the committed preview without changing the scene camera',
-      manifest.previews.at(-1).cameraId === 'detail' && read(file(id, 'r0001', 'scene-spec.json')).project.activeCamera === 'hero'
-      && await page.evaluate(`window.__writes.some(row => row.url.endsWith('/projects') && row.body.previewCameraId === 'detail')`))
+    if (!index) {
+      check('the selected creation camera supplies the committed preview without changing the scene camera',
+        manifest.previews.at(-1).cameraId === 'detail' && read(file(id, 'r0001', 'scene-spec.json')).project.activeCamera === 'hero'
+        && await page.evaluate(`window.__writes.some(row => row.url.endsWith('/projects') && row.body.previewCameraId === 'detail')`))
+      await controls('r0001')
+      check('the first resize offers the camera used by this project’s saved preview',
+        await page.evaluate(`document.querySelector('${field('assembly-preview-camera')}').value === 'detail'`))
+    }
     const lock = read(file(id, 'r0001', 'recipe-lock.json'))
     check(`${spacing} mm: creation locks the selected version, input bytes and spacing`, lock.version === '1.2.0'
       && lock.values['slat-spacing'] === spacing && lock.values['edge-width'] === edgeWidth && sha256(lock.sceneSource) === lock.inputSha256)
@@ -100,11 +105,17 @@ try {
   protectedFiles = Object.fromEntries(['revisions/r0001/scene-spec.json', 'revisions/r0001/scene.blend',
     'revisions/r0001/recipe-lock.json', 'revisions/r0001/revision-manifest.json', first.previews.at(-1).path]
     .map(path => [path, sha256(readFileSync(join(project(id), path)))]))
-  let revision = 'r0001'
+  let revision = 'r0001', writesBeforeReload = []
   for (const [index, spacing] of [92, 78, 64].entries()) {
     const edgeWidth = [1,0,.5][index]
+    if (index === 1) {
+      writesBeforeReload = await page.evaluate('window.__writes')
+      await page.reload()
+    }
     await controls(revision)
     if (!index) {
+      check('another project’s detail preview does not change this project’s default camera',
+        await page.evaluate(`document.querySelector('${field('assembly-preview-camera')}').value === ''`))
       await chooseCamera('assembly-preview-camera', 'detail')
       check('selecting a preview camera alone does not enable a geometry save',
         await page.evaluate(`document.querySelector('[data-action="assembly-save"]').disabled`))
@@ -113,6 +124,11 @@ try {
       await page.fill(field('assembly-slat-spacing'),'92')
       await page.fill(field('assembly-edge-width'),'1.1')
       check('out-of-range saved edge width blocks a write',await page.evaluate(`document.querySelector('[data-action="assembly-save"]').disabled && window.__writes.filter(row=>row.url.endsWith('/recipe-parameters')).length === 0`))
+    } else if (index === 1) {
+      check('reloading restores the last saved detail camera without a second selection',
+        await page.evaluate(`document.querySelector('${field('assembly-preview-camera')}').value === 'detail'`))
+    } else {
+      await chooseCamera('assembly-preview-camera', '')
     }
     await page.fill(field('assembly-slat-spacing'), String(spacing))
     await page.fill(field('assembly-edge-width'), String(edgeWidth))
@@ -120,17 +136,19 @@ try {
     revision = `r000${index + 2}`
     const manifest = await saved(id, revision, spacing, edgeWidth), state = read(file(id, revision, 'recipe-parameters.json'))
     check(`${revision}: the saved preview uses the selected or default camera and keeps the scene camera`,
-      manifest.previews.at(-1).cameraId === (index ? 'hero' : 'detail')
+      manifest.previews.at(-1).cameraId === (index === 2 ? 'hero' : 'detail')
       && read(file(id, revision, 'scene-spec.json')).project.activeCamera === 'hero'
       && await page.evaluate(`window.__writes.filter(row => row.url.endsWith('/recipe-parameters')).at(-1)?.body.previewCameraId`)
-        === (index ? undefined : 'detail'))
+        === (index === 2 ? undefined : 'detail'))
     check(`${revision}: spacing is saved on the existing project with its original source lock`,
       state.values['slat-spacing'] === spacing && state.values['edge-width'] === edgeWidth && state.originRevision === 'r0001' && Boolean(manifest.recipeParameters))
   }
   assert.deepEqual(read(file(id, revision, 'scene-spec.json')), read(file(id, 'r0001', 'scene-spec.json')))
   check('returning to 64 mm has no cumulative geometry drift', true)
-  const creationAndEditRequests = await page.evaluate('window.__writes')
+  const creationAndEditRequests = [...writesBeforeReload, ...await page.evaluate('window.__writes')]
   await page.reload(); await controls(revision)
+  check('saving with Default camera restores Default camera on reload',
+    await page.evaluate(`document.querySelector('${field('assembly-preview-camera')}').value === ''`))
   check('refresh reads the actual saved spacing', Number(await page.evaluate(`document.querySelector(${JSON.stringify(field('assembly-slat-spacing'))}).value`)) === 64)
   check('refresh reads the actual saved edge width',Number(await page.evaluate(`document.querySelector(${JSON.stringify(field('assembly-edge-width'))}).value`))===.5)
   await page.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: false })

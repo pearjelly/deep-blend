@@ -31,7 +31,7 @@ bash deepblend/tests/run-all.sh   # 完整验收；需要 Blender，耗时取决
 `ERR_MODULE_NOT_FOUND`——2026-09-14 profile 重装后就发生过一次，16 个绿色套件变成了
 16 个 import 错误。详见 `deepblend/docs/milestone-status.md` §14。
 
-已验收的 DSH 锚点为 `0.1.5-rc.2` 与 `0.2.1-rc.1`；旧开发锁保留前者，新宿主使用 `deepblend/development/compatibility/dsh-0.2.1-rc.1/` 独立锁。适配和隔离实测说明见 `deepblend/docs/deepseek-1017.md`。
+基准开发锁使用 DSH `0.1.5-rc.2`。兼容性验收使用 `0.2.1-rc.1` 和 `0.2.2-rc.5` 的独立依赖锁，位于 `deepblend/development/compatibility/`。后者需要 Node.js 24.9.0 或更高版本。适配记录见 `deepblend/docs/deepseek-1017.md`。
 `npm install -g @deepseek-ai/dsh@0.1.5-rc.2`。
 
 新版隔离运行时使用 `deepblend/tools/install-modern-compatibility.mjs`：设定

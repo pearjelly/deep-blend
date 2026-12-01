@@ -1,0 +1,9 @@
+{
+  "name": "deepblend-dsh-022-compatibility",
+  "private": true,
+  "dependencies": {
+    "@deepseek-ai/dsh": "0.2.2-rc.5",
+    "yauzl": "3.4.0",
+    "yazl": "3.3.1"
+  }
+}

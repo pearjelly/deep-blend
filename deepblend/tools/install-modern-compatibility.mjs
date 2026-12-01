@@ -4,9 +4,16 @@ import { appendFileSync, copyFileSync, existsSync, mkdirSync, readFileSync } fro
 import { execFileSync } from 'node:child_process'
 import { join, resolve } from 'node:path'
 const root = resolve(import.meta.dirname, '../..')
-const target = join(root, '.tools/dsh-021')
-if (resolve(process.env.DEEPBLEND_DSH_ROOT ?? '') !== target) throw Error('Modern compatibility install requires the isolated .tools/dsh-021 target')
-const lockSource = join(root, 'deepblend/development/compatibility/dsh-0.2.1-rc.1')
+const version = process.env.DEEPBLEND_DSH_COMPAT_VERSION ?? '0.2.1-rc.1'
+const targets = new Map([
+  ['0.2.1-rc.1', 'dsh-021'],
+  ['0.2.2-rc.5', 'dsh-022'],
+])
+const directory = targets.get(version)
+if (!directory) throw Error(`No independent runtime lock for DSH ${version}`)
+const target = join(root, '.tools', directory)
+if (resolve(process.env.DEEPBLEND_DSH_ROOT ?? '') !== target) throw Error(`Compatibility install requires the isolated .tools/${directory} target`)
+const lockSource = join(root, 'deepblend', 'development', 'compatibility', `dsh-${version}`)
 if (process.argv.includes('--check')) {
   if (!existsSync(join(target, 'node_modules'))) {
     console.log('Modern compatibility runtime is not installed; run npm run compatibility:setup with the isolated DEEPBLEND_DSH_ROOT.')
@@ -22,6 +29,6 @@ if (process.argv.includes('--check')) {
   process.exit(correct ? 0 : 1)
 }
 mkdirSync(target, { recursive: true })
-for (const file of ['package.json', 'package-lock.json']) copyFileSync(join(root, 'deepblend/development/compatibility/dsh-0.2.1-rc.1', file), join(target, file))
+for (const file of ['package.json', 'package-lock.json']) copyFileSync(join(lockSource, file), join(target, file))
 execFileSync('npm', ['ci', '--prefix', target, '--ignore-scripts', '--no-audit', '--no-fund', '--registry', 'https://registry.npmjs.org/'], { cwd: root, stdio: 'inherit' })
 if (process.env.GITHUB_PATH) appendFileSync(process.env.GITHUB_PATH, `${join(target, 'node_modules/.bin')}\n`)

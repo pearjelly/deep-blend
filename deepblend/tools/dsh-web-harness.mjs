@@ -21,16 +21,25 @@
 
 import { spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
-import { initProfile, PROFILE_TEMPLATES } from '@deepseek-ai/dsh-app-boot'
+import * as profileBoot from '@deepseek-ai/dsh-app-boot'
 import { cpSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { createRequire } from 'node:module'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 
 import { buildStoreOverride } from './operator-layer.mjs'
 import { localPackages } from './workspace-layout.mjs'
 import { registerWebOwnerSession, forgetWebOwnerSession, fetchFromWebServer } from './web-owner-session.mjs'
 export { authenticateWebPage, fetchFromWebServer } from './web-owner-session.mjs'
+
+const { initProfile } = profileBoot
+let { PROFILE_TEMPLATES } = profileBoot
+if (!PROFILE_TEMPLATES) {
+  const requireFromBoot = createRequire(import.meta.resolve('@deepseek-ai/dsh-app-boot'))
+  const officialBundles = await import(pathToFileURL(requireFromBoot.resolve('@deepseek-ai/dsh-official-bundles')))
+  PROFILE_TEMPLATES = officialBundles.PROFILE_TEMPLATES
+}
 
 /** Repository root, for locating the shipped bundle patch. */
 export const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..')
