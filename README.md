@@ -21,9 +21,9 @@ Start with a product recipe or your own model. Shape the scene. Compare real ren
 
 [Quick start](#quick-start) · [See the workbench](#see-the-workbench) · [Documentation](deepblend/docs/README.md) · [Latest release](https://github.com/pearjelly/deep-blend/releases/latest) · [Contribute](CONTRIBUTING.md)
 
-**0.35.0 is published on GitHub and npm.** Resume assembly edits from the saved preview camera. DeepBlend Studio also supports DSH 0.2.2-rc.5. See the [release record](deepblend/docs/releases/0.35.0.md).
+**0.36.0 is published on GitHub and npm.** Place a complete lamp on a sloped surface, then keep editing it at its saved position. See the [release record](deepblend/docs/releases/0.36.0.md).
 
-The [independent-creation candidate](deepblend/docs/first-product-creation.md) adds motion preview, direct image/video delivery and explicit review inputs. Those candidate changes are not a public release or a claim of independent artistic acceptance.
+The [lamp walkthrough](deepblend/docs/first-product-creation.md) shows how to preview camera motion, choose a saved camera and frame for review, and deliver images, video, and an editable Blender project.
 
 Use **Save an editable copy** on the Revisions page to download a saved version as a ZIP, optionally with a verified completed video. Preparation supports cancellation, retry and recovery after a reload. [How to use it](deepblend/docs/usage.en.md#editable-snapshot).
 
@@ -125,7 +125,7 @@ Or start with your own glTF, GLB or OBJ model and its external textures.
 **Keep a setup you like:** [reuse photography from a saved work and version](deepblend/docs/photography-editor.en.md#reuse-saved-photography), apply its camera settings and lights to a draft, then inspect and save. Models and materials stay with the destination work.
 
 **Start with a product:** create the champagne metal lamp, then continue editing the same saved work.
-The [candidate lamp walkthrough](deepblend/docs/first-product-creation.md) covers three images, a real six-second film and an editable ZIP; it identifies controls that are not yet published. The [cup walkthrough](deepblend/docs/creator-tutorial.md) remains a geometry exercise with a known handle-root bulge, rather than the recommended first creation.
+The [lamp walkthrough](deepblend/docs/first-product-creation.md) covers three images, a six-second film, and an editable ZIP from the same revision. The [cup walkthrough](deepblend/docs/creator-tutorial.md) is a geometry exercise with a known handle-root bulge.
 
 ## Choose how you work
 
@@ -199,7 +199,7 @@ The contact sheet combines animation sample frames with additional inspection vi
 | I want to… | Start here |
 | --- | --- |
 | Install, configure Blender, or update the plugin | [Quick start](deepblend/docs/quick-start.md) · [Installation](deepblend/docs/install.md) |
-| Complete my first creation | [Lamp walkthrough (candidate)](deepblend/docs/first-product-creation.md) |
+| Complete my first creation | [Lamp walkthrough](deepblend/docs/first-product-creation.md) |
 | Import my own model, textures or environment | [Asset library](deepblend/docs/assets.md) |
 | Tune the shape or photography | [Modeling](deepblend/docs/modeling.en.md) · [Camera and light editing](deepblend/docs/photography-editor.en.md) |
 | Compare versions and investigate a rough result | [Fixed-view inspections](deepblend/docs/inspection.md) · [References](deepblend/docs/reference-images.md) |

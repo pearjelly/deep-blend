@@ -1,0 +1,371 @@
+{
+  "release": {
+    "tagName": "v0.36.0",
+    "targetCommitish": "82d3d59c20e9cd2abfa9863c494f50f486ae038b",
+    "url": "https://github.com/pearjelly/deep-blend/releases/tag/v0.36.0",
+    "publishedAt": "2026-12-01T23:01:27Z",
+    "assets": [
+      {
+        "name": "SHA256SUMS",
+        "size": 755,
+        "sha256": "8aef6f2ed5046fba01f000a91b9dc438999878190242d5ec2d9665cb544fa64d",
+        "url": "https://github.com/pearjelly/deep-blend/releases/download/v0.36.0/SHA256SUMS",
+        "anonymousDownloadMatches": true
+      },
+      {
+        "name": "deepblend-bundle.tgz",
+        "size": 71072010,
+        "sha256": "3f947501a85b669519f5e1416943935a449055bbd69f935fed3e6c50b48457b4",
+        "url": "https://github.com/pearjelly/deep-blend/releases/download/v0.36.0/deepblend-bundle.tgz",
+        "anonymousDownloadMatches": true
+      },
+      {
+        "name": "native-payload-verification.json",
+        "size": 8003,
+        "sha256": "f2767812961a7a4a2fe9ac2a1b27e77a889356c81e21c3bbec83fa579b04506b",
+        "url": "https://github.com/pearjelly/deep-blend/releases/download/v0.36.0/native-payload-verification.json",
+        "anonymousDownloadMatches": true
+      },
+      {
+        "name": "own-package-copy-verification.json",
+        "size": 1199,
+        "sha256": "b25263f795029ec599600b681382b03c3cc7526b67ff3f40e156c53ab9063aaa",
+        "url": "https://github.com/pearjelly/deep-blend/releases/download/v0.36.0/own-package-copy-verification.json",
+        "anonymousDownloadMatches": true
+      },
+      {
+        "name": "runtime-acceptance.json",
+        "size": 4452,
+        "sha256": "8298ce3dc488a4e3d94ec7893cc936550414b7439499e1b807064e8772ac72f8",
+        "url": "https://github.com/pearjelly/deep-blend/releases/download/v0.36.0/runtime-acceptance.json",
+        "anonymousDownloadMatches": true
+      },
+      {
+        "name": "sloped-lamp-editable-example.blend",
+        "size": 6286088,
+        "sha256": "f7a30f9806b9c07aecf03997560c7aa93204ec0e663856b9ab1f904203dd90dd",
+        "url": "https://github.com/pearjelly/deep-blend/releases/download/v0.36.0/sloped-lamp-editable-example.blend",
+        "anonymousDownloadMatches": true
+      },
+      {
+        "name": "sloped-lamp-saved-preview.png",
+        "size": 396615,
+        "sha256": "29194daada8f6f4c2210e3aa2fb824081f2e01c38a6574cb3ab0b90cda29840d",
+        "url": "https://github.com/pearjelly/deep-blend/releases/download/v0.36.0/sloped-lamp-saved-preview.png",
+        "anonymousDownloadMatches": true
+      },
+      {
+        "name": "software-acceptance.json",
+        "size": 3339,
+        "sha256": "88b209a8e7049174e1649f17f2e85d9fe407ad6f2721018d61a000ff34934ff0",
+        "url": "https://github.com/pearjelly/deep-blend/releases/download/v0.36.0/software-acceptance.json",
+        "anonymousDownloadMatches": true
+      },
+      {
+        "name": "source-equivalence.json",
+        "size": 577,
+        "sha256": "e94b8ff2d834229810701a1b3ec45b06be4436206ffbb2438f7f63a0bb433a05",
+        "url": "https://github.com/pearjelly/deep-blend/releases/download/v0.36.0/source-equivalence.json",
+        "anonymousDownloadMatches": true
+      }
+    ],
+    "notesVerified": true,
+    "checkedAt": "2026-12-01T23:02:04.098651+00:00"
+  },
+  "registry": {
+    "source": "82d3d59c20e9cd2abfa9863c494f50f486ae038b",
+    "version": "0.36.0",
+    "acceptedCandidate": "e81fccc5b0c8887130736c31fbd731c78816a476",
+    "archiveBaselineSource": "82d3d59c20e9cd2abfa9863c494f50f486ae038b",
+    "packageTree": "2ff7569fb9e79b28404a020b49faa5952251d14a",
+    "checkedAt": "2026-12-01T23:15:08.582Z",
+    "transport": "anonymous registry metadata and previously downloaded matching public archive digests",
+    "receipts": [
+      {
+        "name": "@deepblend/dsh-blender-contracts",
+        "version": "0.36.0",
+        "latest": "0.36.0",
+        "tarball": "https://registry.npmjs.org/@deepblend/dsh-blender-contracts/-/dsh-blender-contracts-0.36.0.tgz",
+        "bytes": 193769,
+        "integrity": "sha512-1xNssYbdB3b4edXshxCSlfpS8PMpUeqjE831gYCtpjqQmeqlfOWSTvsK9gmmQxkZ8iSWEobx2lHZc/pj6Kyo1A==",
+        "files": 47,
+        "allBytesAndModesMatchPreparedSource": true,
+        "allNonManifestBytesAndModesMatchActualReleaseSource": true
+      },
+      {
+        "name": "@deepblend/dsh-blender-host",
+        "version": "0.36.0",
+        "latest": "0.36.0",
+        "tarball": "https://registry.npmjs.org/@deepblend/dsh-blender-host/-/dsh-blender-host-0.36.0.tgz",
+        "bytes": 3420179,
+        "integrity": "sha512-WWZgMeLJMaqmvu16ppuLT7J77hWKJLHB5w3Q3VXoc+3x4nIcpu+bnMvBdJqs4YZ+Oq/ok45RUTCRNfDAZEacdQ==",
+        "files": 68,
+        "allBytesAndModesMatchPreparedSource": true,
+        "allNonManifestBytesAndModesMatchActualReleaseSource": true
+      },
+      {
+        "name": "@deepblend/dsh-blender-preset",
+        "version": "0.36.0",
+        "latest": "0.36.0",
+        "tarball": "https://registry.npmjs.org/@deepblend/dsh-blender-preset/-/dsh-blender-preset-0.36.0.tgz",
+        "bytes": 37253,
+        "integrity": "sha512-SqikW0QEu4lKZ9RTpp5rBUAf2sf3p1O7ty+Mdve6EWr1weoZvTBE4oWuIiAXKOS4ltQT1TE9qmu2TZDxpD8FUQ==",
+        "files": 9,
+        "allBytesAndModesMatchPreparedSource": true,
+        "allNonManifestBytesAndModesMatchActualReleaseSource": true
+      },
+      {
+        "name": "@deepblend/dsh-blender-provider-local",
+        "version": "0.36.0",
+        "latest": "0.36.0",
+        "tarball": "https://registry.npmjs.org/@deepblend/dsh-blender-provider-local/-/dsh-blender-provider-local-0.36.0.tgz",
+        "bytes": 199296,
+        "integrity": "sha512-TGiAWkphbuVQ5eU/x8z7Q0vtKb7blTMFTaTbUfHvdXm2VCw99IXNkwYR1biTC4Myy7q0Sl8y3Dqbhfo1F465bw==",
+        "files": 44,
+        "allBytesAndModesMatchPreparedSource": true,
+        "allNonManifestBytesAndModesMatchActualReleaseSource": true
+      },
+      {
+        "name": "@deepblend/dsh-blender-tool",
+        "version": "0.36.0",
+        "latest": "0.36.0",
+        "tarball": "https://registry.npmjs.org/@deepblend/dsh-blender-tool/-/dsh-blender-tool-0.36.0.tgz",
+        "bytes": 63893,
+        "integrity": "sha512-OUkEYwBe06bq8NIpcPTrFIju/Ar4T8E8tqc1J+BfFoJOGbA1ytFH/JSkM3cFQ21iitsCl3ytdVSvERe2S8UVPg==",
+        "files": 14,
+        "allBytesAndModesMatchPreparedSource": true,
+        "allNonManifestBytesAndModesMatchActualReleaseSource": true
+      },
+      {
+        "name": "@deepblend/dsh-blender-ui",
+        "version": "0.36.0",
+        "latest": "0.36.0",
+        "tarball": "https://registry.npmjs.org/@deepblend/dsh-blender-ui/-/dsh-blender-ui-0.36.0.tgz",
+        "bytes": 185328,
+        "integrity": "sha512-VKpiLPWFx0ypZ55ydXmNaZQDzY+YL/2cH6kyNAFF64GJRSlJP7a+xup2oPY/uAHB4jHlPpVGJmJxMBrOeJGDxQ==",
+        "files": 3,
+        "allBytesAndModesMatchPreparedSource": true,
+        "allNonManifestBytesAndModesMatchActualReleaseSource": true
+      },
+      {
+        "name": "@deepblend/dsh-blender-bundle",
+        "version": "0.36.0",
+        "latest": "0.36.0",
+        "tarball": "https://registry.npmjs.org/@deepblend/dsh-blender-bundle/-/dsh-blender-bundle-0.36.0.tgz",
+        "bytes": 482623,
+        "integrity": "sha512-Ag76/3shvM+TYLWloR7n0pYSqEg5uElX+k+nc4WeUwMfbbBeZsPs4JOkA6GmTCeH2vhoH2v522jdi5xkayLVwg==",
+        "files": 27,
+        "allBytesAndModesMatchPreparedSource": true,
+        "allNonManifestBytesAndModesMatchActualReleaseSource": true
+      }
+    ]
+  },
+  "publicInstalls": {
+    "source": "82d3d59c20e9cd2abfa9863c494f50f486ae038b",
+    "expected": "0.36.0",
+    "checkedAt": "2026-12-01T23:18:14.395Z",
+    "readings": [
+      {
+        "id": "source",
+        "spec": "github:pearjelly/deep-blend#path:/packages/deepblend/bundle",
+        "startedAt": "2026-12-01T23:15:47.807Z",
+        "anonymousCapabilitiesHttp": 401,
+        "version": "@deepblend/dsh-blender-bundle@0.36.0",
+        "workbench": "HTTP 200, text/html; charset=utf-8, reserves #deepblend-workbench=true, imports its own client bundle=true",
+        "fetched": "19",
+        "presets": "[\"deepblend\",\"deepblend-dev\"]",
+        "verdict": "the spec installs, serves DeepBlend and delivers both presets — github:pearjelly/deep-blend#path:/packages/deepblend/bundle",
+        "logSha256": "91d55376ebac485cf8f9a1aea855802e8bf88d5baa24bac3900e0c75f678db06"
+      },
+      {
+        "id": "npm",
+        "spec": "@deepblend/dsh-blender-bundle",
+        "startedAt": "2026-12-01T23:15:08.722Z",
+        "anonymousCapabilitiesHttp": 401,
+        "version": "@deepblend/dsh-blender-bundle@0.36.0",
+        "workbench": "HTTP 200, text/html; charset=utf-8, reserves #deepblend-workbench=true, imports its own client bundle=true",
+        "fetched": "19",
+        "presets": "[\"deepblend\",\"deepblend-dev\"]",
+        "verdict": "the spec installs, serves DeepBlend and delivers both presets — @deepblend/dsh-blender-bundle",
+        "logSha256": "0b70bb01039ccc6bc22bb9f2d8c4cb82949f99b74252ed2579dab565bc273144"
+      },
+      {
+        "id": "tarball",
+        "spec": "https://github.com/pearjelly/deep-blend/releases/latest/download/deepblend-bundle.tgz",
+        "startedAt": "2026-12-01T23:15:23.421Z",
+        "anonymousCapabilitiesHttp": 401,
+        "version": "@deepblend/dsh-blender-bundle@0.36.0",
+        "workbench": "HTTP 200, text/html; charset=utf-8, reserves #deepblend-workbench=true, imports its own client bundle=true",
+        "fetched": "1",
+        "presets": "[\"deepblend\",\"deepblend-dev\"]",
+        "verdict": "the spec installs, serves DeepBlend and delivers both presets — https://github.com/pearjelly/deep-blend/releases/latest/download/deepblend-bundle.tgz",
+        "logSha256": "62585567b706583c8422dd746cd9ef3460c3f55d06b8deaa60514d17dcd97385"
+      }
+    ],
+    "comparison": {
+      "lines": [
+        "source installed: @deepblend/dsh-blender-bundle@0.36.0",
+        "npm installed: @deepblend/dsh-blender-bundle@0.36.0",
+        "tarball installed: @deepblend/dsh-blender-bundle@0.36.0",
+        "all three serve: @deepblend/dsh-blender-bundle@0.36.0",
+        "and the repository says: 0.36.0",
+        "source workbench route: HTTP 200",
+        "npm workbench route: HTTP 200",
+        "tarball workbench route: HTTP 200",
+        "all three deployed presets: [\"deepblend\",\"deepblend-dev\"]",
+        "source packages pnpm fetched: 19",
+        "npm packages pnpm fetched: 19",
+        "tarball packages pnpm fetched: 1"
+      ],
+      "problems": []
+    },
+    "exitCode": 0
+  },
+  "sourceCI": "https://github.com/pearjelly/deep-blend/actions/runs/46760795465",
+  "integrationCI": "https://github.com/pearjelly/deep-blend/actions/runs/46752145147",
+  "runtime": {
+    "source": "82d3d59c20e9cd2abfa9863c494f50f486ae038b",
+    "archiveSha256": "3f947501a85b669519f5e1416943935a449055bbd69f935fed3e6c50b48457b4",
+    "installedRuntimes": {
+      "legacy": {
+        "source": "82d3d59c20e9cd2abfa9863c494f50f486ae038b",
+        "archiveSha256": "3f947501a85b669519f5e1416943935a449055bbd69f935fed3e6c50b48457b4",
+        "dsh": "0.1.5-rc.2",
+        "installedFilesVerified": 474,
+        "placementChecks": 28,
+        "editableCopyChecks": 10,
+        "nativeMembers": 23,
+        "nativeGapMm": 1.4999985694885247,
+        "editableRevision": "r0005",
+        "editableZipSha256": "d7b75690339c06d8596e26b085a17ad65525d64a7e502c6e336139a17b3f6119",
+        "sameRevisionPreviewSha256": "84d06af641704e77a3692cb6080f68a39439734a2f244355642a2bf3fce41584",
+        "presets": [
+          "deepblend",
+          "deepblend-dev"
+        ],
+        "serverChecks": {
+          "placement": {
+            "workbenchHttp": 200,
+            "anonymousHttp": 401,
+            "clientSha256": "84e54956c6f29ab7a2571b8ab6f48e33dd7fbed1a2912e84e589b5eca599570a",
+            "servedBatchSha256": "c58b60d254fa54cfa621c98505c30c209fcc3bd38571f013735c8b519a906970",
+            "cleanShutdown": true
+          },
+          "editableCopy": {
+            "workbenchHttp": 200,
+            "anonymousHttp": 401,
+            "clientSha256": "84e54956c6f29ab7a2571b8ab6f48e33dd7fbed1a2912e84e589b5eca599570a",
+            "servedBatchSha256": "c58b60d254fa54cfa621c98505c30c209fcc3bd38571f013735c8b519a906970",
+            "cleanShutdown": true
+          }
+        },
+        "placementSummarySha256": "93c3c93d7ec808b24f2e0959cb7a7b883b4eedc12f728766c1f39515ab762766",
+        "editableSummarySha256": "c8756eb9b4b5bc36840f4d1b1c8a9bb631198d3e44e5614aefbeb15fcb3b34bd",
+        "verifiedAt": "2026-12-01T22:44:13.766763+00:00"
+      },
+      "modern": {
+        "source": "82d3d59c20e9cd2abfa9863c494f50f486ae038b",
+        "archiveSha256": "3f947501a85b669519f5e1416943935a449055bbd69f935fed3e6c50b48457b4",
+        "dsh": "0.2.1-rc.1",
+        "installedFilesVerified": 474,
+        "placementChecks": 28,
+        "editableCopyChecks": 10,
+        "nativeMembers": 23,
+        "nativeGapMm": 1.4999985694885247,
+        "editableRevision": "r0005",
+        "editableZipSha256": "394838dade9a88c09571976b4a74b0b939592a694763336add592ffe495cf2fb",
+        "sameRevisionPreviewSha256": "2c09396f705acffe7cd8068dab4cb050b19085e4ec5c1619fd3b53ec993e9818",
+        "presets": [
+          "deepblend",
+          "deepblend-dev"
+        ],
+        "serverChecks": {
+          "placement": {
+            "workbenchHttp": 200,
+            "anonymousHttp": 401,
+            "clientSha256": "84e54956c6f29ab7a2571b8ab6f48e33dd7fbed1a2912e84e589b5eca599570a",
+            "servedBatchSha256": "2c67f67d5569f761547aa6668af80f243a5db0ff85dd56c7a4e72dca59669762",
+            "cleanShutdown": true
+          },
+          "editableCopy": {
+            "workbenchHttp": 200,
+            "anonymousHttp": 401,
+            "clientSha256": "84e54956c6f29ab7a2571b8ab6f48e33dd7fbed1a2912e84e589b5eca599570a",
+            "servedBatchSha256": "a3772160428be568be419f687c5a4f5c9f579627ac7cab21d72b3634dead62b7",
+            "cleanShutdown": true
+          }
+        },
+        "placementSummarySha256": "ab4c3dcd719a6bdcc559ce5a33abf7b1edfee84cbae9d26b5922827e30cace7e",
+        "editableSummarySha256": "3fa8d07cabfc7bf2171b50b049501a2ce59f33918d2491ca3ac5f955ec088523",
+        "verifiedAt": "2026-12-01T22:49:36.805038+00:00"
+      }
+    },
+    "verifiedAt": "2026-12-01T22:49:36.834204+00:00",
+    "exactMergedTarballSha256": "3f947501a85b669519f5e1416943935a449055bbd69f935fed3e6c50b48457b4",
+    "currentHarnessSourceCI": {
+      "dsh": "0.2.2-rc.5",
+      "source": "82d3d59c20e9cd2abfa9863c494f50f486ae038b",
+      "url": "https://github.com/pearjelly/deep-blend/actions/runs/46760795465/job/143048522464",
+      "conclusion": "success"
+    },
+    "illustrativeSample": {
+      "source": "66a0b0662e8756c67e33d7f1967af3625fd06e11",
+      "packageTree": "2ff7569fb9e79b28404a020b49faa5952251d14a",
+      "files": {
+        "sloped-lamp-editable-example.blend": {
+          "bytes": 6286088,
+          "sha256": "f7a30f9806b9c07aecf03997560c7aa93204ec0e663856b9ab1f904203dd90dd"
+        },
+        "sloped-lamp-saved-preview.png": {
+          "bytes": 396615,
+          "sha256": "29194daada8f6f4c2210e3aa2fb824081f2e01c38a6574cb3ab0b90cda29840d"
+        }
+      },
+      "nativeMembers": 23,
+      "nativeGapMm": 1.4999985694885247,
+      "sampleProducedWithArchiveSha256": "aa648fd83aca7029d893e5f71128d5038f32aada88b666cce1298c8f5ad4608f"
+    }
+  },
+  "community": {
+    "pullRequestUrl": "https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/20445",
+    "number": 20445,
+    "head": "343f0367a2e0b079a034c88e5389db2ef1f3f01e",
+    "source": "82d3d59c20e9cd2abfa9863c494f50f486ae038b",
+    "state": "OPEN",
+    "changedKeys": [
+      "description.en",
+      "description.zh"
+    ],
+    "submittedAt": "2026-12-01T23:19:11.532381+00:00",
+    "catalogs": [
+      {
+        "url": "https://awesome-dsh-plugin.com/index.json",
+        "name": "@deepblend/dsh-blender-bundle",
+        "version": "0.31.0",
+        "sha256": "0057781cb43d3bf8a32748923f4956fe1b8f6e2cb9303071be24251b56500e47",
+        "checkedAt": "2026-12-01T23:19:14.138383+00:00"
+      },
+      {
+        "url": "https://awesome-dsh-plugin.com/plugins.json",
+        "name": "deep-blend#bundle",
+        "version": "0.31.0",
+        "sha256": "f0ad0bb802d3e69becb2e8e75d34bb8898a8bb0bb4bc149ec8b289fb3c1df55a",
+        "checkedAt": "2026-12-01T23:19:17.313800+00:00"
+      }
+    ]
+  },
+  "onboardingGuide": "89b88af152316b3f805a4e114b33b50d98a90026",
+  "nextDeliveryEvidence": {
+    "version": "0.37.0",
+    "matchedRevision": "r0005",
+    "pointerActions": [
+      4,
+      3
+    ],
+    "downloads": [
+      2,
+      1
+    ],
+    "sameSourceFiles": true
+  }
+}
