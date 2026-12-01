@@ -386,7 +386,7 @@ M3 与前面三个里程碑的区别是**时间**。M0–M2 的每个工具都�
 
 ### 3.1.1 `blender_recipe_list`
 
-无参数。返回 `data.recipes`（版本、摘要、作者、许可、预览地址、参数定义）与
+无参数。返回 `data.recipes`（版本、摘要、作者、许可、预览地址、参数定义、`previewCameraIds` 可选机位）与
 `data.errors`（无法载入的本地配方）。只发现内置及 Host `recipeDirectories` 已注册的目录。
 将所选配方的 `id`、`version`、`digest` 和参数值传给 `blender_project_create.recipe`；
 模型不传文件路径或脚本。目录读取失败使用 `RECIPE_LIST_FAILED`，单包失败保留在 errors 中。
@@ -403,6 +403,7 @@ M3 与前面三个里程碑的区别是**时间**。M0–M2 的每个工具都�
 | `idempotencyKey` | string | 否 | 每次新保存使用新标识；仅同一次失败重试复用 |
 | `saveCheckpoint` | boolean | 否 | 默认 true，保存实际 Blender 文件 |
 | `renderPreview` | boolean | 否 | 默认 true，渲染实际预览 |
+| `previewCameraId` | string | 否 | 从读取返回的 `previewCameraIds` 选择预览相机，保存时启用预览才可指定 |
 
 先读取 `available`、`parameters` 和保存值。仅有声明几何绑定的配方开放整体参数；
 旧配方或普通项目返回 `available:false`。保存创建原项目的新版本，保留独立材质、倒角、
@@ -432,6 +433,7 @@ M3 与前面三个里程碑的区别是**时间**。M0–M2 的每个工具都�
 | `projectId` | string | 否 | 显式 id；冲突时自动加数字后缀而非报错 |
 | `saveCheckpoint` | boolean | 否 | 默认 `true`，编译并保存 `<revision>/scene.blend` |
 | `renderPreview` | boolean | 否 | 默认 `false` |
+| `previewCameraId` | string | 否 | 从配方的 `previewCameraIds` 或输入场景选择首版预览相机，须启用预览 |
 | `creationKey` | string | 否 | 同一次创建的稳定标识；相同输入重试可恢复已有项目，不重复创建/编译/渲染，返回当前保存版本。新项目须使用新标识；详见[创建恢复](creation-recovery.md) |
 
 **副作用**：创建 `<projectsRoot>/<id>/` 骨架，提交 **r0001**（`kind: project_create`）。

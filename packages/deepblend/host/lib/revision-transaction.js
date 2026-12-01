@@ -133,6 +133,14 @@ export function resolveIdempotencyKey(patch) {
   return { key: deriveIdempotencyKey(patch), derived: true }
 }
 
+function verifyPreviewCamera(spec, previewCameraId, renderPreview, invalidRequestCode) {
+  if (previewCameraId === undefined) return
+  if (renderPreview !== true) throw new BlenderError(invalidRequestCode, 'Enable rendering to select a preview camera.')
+  if (!(spec.cameras ?? []).some(camera => camera.id === previewCameraId)) {
+    throw new BlenderError(BlenderErrorCode.SCENE_CAMERA_MISSING, 'Choose a preview camera from this scene.')
+  }
+}
+
 /**
  * The revision transaction runner.
  *
@@ -194,6 +202,7 @@ export class RevisionTransaction {
    * @param {string} [input.projectId] - an explicit id; derived from the title otherwise.
    * @param {boolean} [input.saveCheckpoint]
    * @param {boolean} [input.renderPreview]
+   * @param {string} [input.previewCameraId]
    * @param {string} [input.jobId]
    * @param {AbortSignal} [input.signal]
    * @returns {Promise<{ projectId: string, record: object, revision: object, job: object, warnings: object[] }>}
@@ -243,6 +252,7 @@ export class RevisionTransaction {
     // Resolving is idempotent (it only materialises documented defaults and aims
     // targeted cameras), so a spec that already went through it is unaffected.
     const compiled = compileSceneSpec(identified)
+    verifyPreviewCamera(compiled.spec, input.previewCameraId, input.renderPreview, 'RECIPE_REQUEST_INVALID')
 
     this.store.ensureRoot()
     this.store.createSkeleton(projectId)
@@ -278,6 +288,8 @@ export class RevisionTransaction {
       notices: [...validation.notices, ...compiled.notices],
       saveCheckpoint: input.saveCheckpoint !== false,
       renderPreview: input.renderPreview === true,
+      cameraId: input.previewCameraId,
+      requireCameraMatch: input.previewCameraId !== undefined,
       jobId: input.jobId,
       signal: input.signal,
     })
@@ -310,6 +322,7 @@ export class RevisionTransaction {
       const context = readRecipeContext(this.store, request.projectId, request.baseRevision)
       if (context === null) throw new BlenderError('RECIPE_NOT_FOUND', 'This revision has no saved recipe origin')
       const current = this.store.readRevisionSpec(request.projectId, request.baseRevision)
+      verifyPreviewCamera(current, request.previewCameraId, request.renderPreview, 'RECIPE_PARAMETER_INVALID')
       let planned
       try { planned = planRecipeGeometryEdit(context.lock, current, context.state ?? undefined, request.parameters) }
       catch (error) { throw new BlenderError(error.code ?? 'RECIPE_PARAMETER_INVALID', error.message, { detail: error.details }) }
@@ -321,16 +334,20 @@ export class RevisionTransaction {
           parameterState: context.state, preservedCameraIds: planned.preservedCameraIds }
       }
       const verifyNativeSource = protectRecipeNativeSource(this.store, request.projectId, request.baseRevision)
+      const recipeIntent = { projectId: request.projectId, baseRevision: request.baseRevision,
+        manifestSha256: context.lock.manifestSha256, valuesSha256: planned.parameterState.valuesSha256 }
+      const recipePreviewIntent = request.previewCameraId === undefined ? undefined : sha256Canonical({
+        ...recipeIntent, previewCameraId: request.previewCameraId, saveCheckpoint: request.saveCheckpoint !== false,
+      })
       const patch = { projectId: request.projectId, baseRevision: request.baseRevision, operations: planned.operations,
         saveCheckpoint: request.saveCheckpoint !== false, renderPreview: request.renderPreview === true,
-        idempotencyKey: request.idempotencyKey ?? `recipe-${sha256Canonical({ projectId: request.projectId,
-          baseRevision: request.baseRevision, manifestSha256: context.lock.manifestSha256,
-          valuesSha256: planned.parameterState.valuesSha256 })}`,
+        idempotencyKey: request.idempotencyKey ?? `recipe-${recipePreviewIntent ?? sha256Canonical(recipeIntent)}`,
         note: 'Update assembled recipe dimensions' }
       const checked = validateScenePatch(patch)
       if (!checked.ok) throw new BlenderError(BlenderErrorCode.SCENE_PATCH_INVALID, checked.summary)
       const state = { ...planned.parameterState, originRevision: context.originRevision }
-      const outcome = await this._applyScenePatch(patch, { ...options, recipeParameters: state, verifyNativeSource, cameraFraming: planned.cameraFraming })
+      const outcome = await this._applyScenePatch(patch, { ...options, recipeParameters: state, verifyNativeSource,
+        cameraFraming: planned.cameraFraming, cameraId: request.previewCameraId, recipePreviewIntent })
       const committed = readRecipeContext(this.store, request.projectId, outcome.revision.revision)
       if (!committed?.state) throw new BlenderError('RECIPE_LOCK_INVALID', 'The recorded outcome has no recipe parameter state')
       return { ...outcome, parameterState: committed.state, preservedCameraIds: planned.preservedCameraIds }
@@ -400,6 +417,9 @@ export class RevisionTransaction {
       }
       if (recorded.kind === 'surface_placement' || options.surfacePlacement) {
         throw new BlenderError(BlenderErrorCode.SCENE_PATCH_REJECTED, 'This idempotency key belongs to a surface-placement request; use that operation to replay its exact intent.')
+      }
+      if (recorded.recipePreviewIntent !== options.recipePreviewIntent) {
+        throw new BlenderError('RECIPE_PARAMETER_CONFLICT', 'This key belongs to a different assembly save or preview camera.')
       }
       if (options.expectedSpecHash !== undefined && recorded.outcome.revision?.specHashAfter !== options.expectedSpecHash) {
         throw new BlenderError(BlenderErrorCode.REVISION_CONFLICT, 'The saved result differs from the inspected draft.')
@@ -542,6 +562,7 @@ export class RevisionTransaction {
       motionCandidate: options.motionCandidate,
       previewFrame: options.previewFrame,
       cameraId: options.cameraId,
+      requireCameraMatch: options.recipePreviewIntent !== undefined,
       summary,
       actor: patch.actor ?? null,
       stage: patch.stage ?? null,
@@ -575,6 +596,7 @@ export class RevisionTransaction {
         sceneSummary: outcome.sceneSummary,
       },
       kind: options.cameraFit ? 'camera_fit' : options.surfacePlacement ? 'surface_placement' : options.motionCandidate ? 'motion_candidate' : 'scene_patch',
+      ...(options.recipePreviewIntent === undefined ? {} : { recipePreviewIntent: options.recipePreviewIntent }),
       ...(options.cameraFit || options.surfacePlacement || options.motionCandidate ? { intentSha256: (options.cameraFit ?? options.surfacePlacement ?? options.motionCandidate).intentSha256 } : {}),
     })
 
@@ -834,6 +856,7 @@ export class RevisionTransaction {
           spec: plan.spec,
           checkpointPath: checkpointStaging,
           cameraId: plan.cameraId,
+          requireCameraMatch: plan.requireCameraMatch,
           ...(plan.previewFrame === undefined ? {} : { frame: plan.previewFrame }),
           ...(plan.surfacePlacement || plan.cameraFit ? { session: false } : {}),
           signal: plan.signal,
@@ -1091,6 +1114,9 @@ export class RevisionTransaction {
       ...(input.session === undefined ? {} : { session: input.session }),
     })
 
+    if (input.requireCameraMatch && run.report?.cameraId !== cameraId) {
+      throw new BlenderError(BlenderErrorCode.SCRIPT_ERROR, 'Blender did not confirm the selected preview camera.')
+    }
     for (const entry of run.envelope.warnings ?? []) input.warnings?.push(entry)
     for (const entry of run.envelope.notices ?? []) {
       input.warnings?.push(warning(BlenderWarningCode.SCENE_COMPILER_DECISION, entry.message, { code: entry.code }))

@@ -51,6 +51,7 @@ export class RecipeCatalog {
     const { id, version, title, description, author, license, source, parameters } = bundle.manifest
     const value = { signature, directory: real, bundle, digest,
       summary: { id, version, title, description, author, license, source, parameters, digest,
+        previewCameraIds: (check.sceneSpec.cameras ?? []).map(camera => camera.id),
         previewUrl: `/deepblend/recipes/${encodeURIComponent(id)}/${encodeURIComponent(version)}/preview?digest=${digest}` } }
     value.byteLength = manifestBytes.length + bundle.sceneBytes.length + bundle.previewBytes.length
     this.cache.delete(real)

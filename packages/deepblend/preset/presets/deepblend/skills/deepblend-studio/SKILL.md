@@ -42,14 +42,26 @@ time (`RENDER_JOB_CONFLICT`).
 When a recipe covers the requested object and its declared parameter ranges,
 use those controls directly. For a brief asking for an editable Blender file
 and a preview, create with `saveCheckpoint: true` and `renderPreview: true` in
-the same `blender_project_create` call. Keep the recipe identity and digest,
-requested values, saved revision, checkpoint and preview receipts together.
-Do not create the default object and then rebuild dimensions already covered
-by its controls. Read the returned receipts before asking for the full scene.
+the same `blender_project_create` call. When the brief asks for a specific
+view, set `previewCameraId` to a matching ID from the recipe's
+`previewCameraIds` or the supplied SceneSpec. For a dimension update, read
+`blender_recipe_parameters` and use a `previewCameraIds` entry in the save. If
+asked to show the same view after a change, reuse its saved camera ID.
+Keep the recipe identity and digest, requested values, saved revision,
+checkpoint and preview receipts together.
+Use the requested values in the first creation or save. Use read-only tools
+for verification. If the saved controls match the brief, keep the saved model.
+Trial values and alternate geometry require a separate user request.
+
+For the walnut trivet, `slat-spacing` is the center spacing of the crosswise
+slats (`cross-slats`, 横条). The lengthwise slats have their own fixed arrangement.
+Change their geometry only when the brief asks to change that group. Read the
+returned receipts before asking for the full scene.
 
 Creation, dimensional saves and patches with preview enabled can include the
 verified saved preview image in the same result. Inspect that image first; do
-not render the same view again just to retrieve it. For a visible patch, request
+not render the same view again just to retrieve it. Use the returned path to
+present the requested preview. For a visible patch, request
 checkpoint and preview together. When a result says its image was not attached,
 the model has not seen those pixels; retain the saved artifact and report that
 limit. Additional views still need to show the features required by the brief.

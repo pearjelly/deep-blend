@@ -151,18 +151,8 @@ export function codeWithoutImports(text) {
   return kept.join('\n')
 }
 
-/**
- * How many times a name appears in CODE anywhere in this repository.
- *
- * The question is deliberately global rather than "outside the defining file", because a BARREL package
- * re-exports names it does not define: `contracts/lib/index.js` is the file the audit sees, the
- * definition lives in a sibling module, and asking "is it used outside index.js" flagged eighteen
- * symbols that siblings call every day (measured). What matters is simpler: is this name mentioned
- * anywhere except the statement that defines it?
- */
-function codeUses(name) {
-  const pattern = new RegExp(`\\b${name.replace(/\$/g, '\\$')}\\b`)
-  let count = 0
+function readCallSiteLines() {
+  const lines = []
   for (const path of repositoryFiles) {
     if (!CODE_FILE.test(path)) continue
     // THE AUDITOR IS NOT A CALLER. This file names the symbols it is about — in its header, in the
@@ -172,13 +162,27 @@ function codeUses(name) {
     if (path === SELF) continue
     for (const line of codeWithoutImports(readFileSync(path, 'utf8')).split('\n')) {
       if (/^\s*(?:\/\/|\*|\/\*)/.test(line)) continue
-      if (pattern.test(line)) count += 1
+      lines.push(line)
     }
   }
-  return count
+  return lines
+}
+
+/**
+ * Look for a second matching line anywhere in the repository.
+ * A barrel can re-export a name defined and used together in another module.
+ */
+function hasCallSite(name, lines) {
+  const pattern = new RegExp(`\\b${name.replace(/\$/g, '\\$')}\\b`)
+  let matchingLines = 0
+  for (const line of lines) {
+    if (pattern.test(line) && ++matchingLines === 2) return true
+  }
+  return false
 }
 
 test('no exported symbol of the five packages is dead', () => {
+  const lines = readCallSiteLines()
   const dead = []
   for (const pkg of PACKAGES) {
     const libDirectory = join(ROOT, 'packages', 'deepblend', pkg, 'lib')
@@ -187,7 +191,7 @@ test('no exported symbol of the five packages is dead', () => {
       for (const name of exportsOf(path)) {
         if (LOADER_CONVENTION.has(name)) continue
         // One mention is the definition itself; anything that is never mentioned again is dead.
-        if (codeUses(name) > 1) continue
+        if (hasCallSite(name, lines)) continue
         const key = `${pkg}/${relative(libDirectory, path)}::${name}`
         if (ACCEPTED_UNUSED[key] !== undefined) continue
         dead.push(key)

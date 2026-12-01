@@ -7,9 +7,14 @@ const MAX_IMAGE_BYTES = 32 * 1024 * 1024
 const PNG_SIGNATURE = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])
 
 /** Attach the receipt's existing preview, with no compile, render or output-time IO. */
-export async function attachCommittedPreview(ctx, exec, resolved, value, { projectId, summary }) {
+export async function attachCommittedPreview(ctx, exec, resolved, value, { projectId, summary, cameraId }) {
+  const previews = summary?.previews ?? []
+  const artifact = cameraId === undefined ? previews[0] : previews.find(preview => preview.cameraId === cameraId)
+  if (cameraId !== undefined && !artifact) {
+    return { ...value, image: null, text: value.text + '\n\nThis saved revision has no preview from the requested camera.' }
+  }
   return attachVerifiedRenderedImage(ctx, exec, resolved, value, { projectId,
-    revision: summary?.revision, digest: summary?.digest, artifact: summary?.previews?.[0], kind: 'preview' })
+    revision: summary?.revision, digest: summary?.digest, artifact, kind: 'preview' })
 }
 
 /** Read the rendered receipt's pixels once; preserve successful rendering if attachment fails. */

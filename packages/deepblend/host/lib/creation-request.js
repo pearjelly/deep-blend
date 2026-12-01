@@ -28,7 +28,8 @@ export function creationIdentity(request) {
   try {
     const inputs = { title: request.title?.trim(), goal: request.goal ?? null,
       recipe: request.recipe ?? null, sceneSpec: request.sceneSpec ?? null, projectId: request.projectId ?? null,
-      saveCheckpoint: request.saveCheckpoint !== false, renderPreview: request.renderPreview === true, actor: request.actor ?? null }
+      saveCheckpoint: request.saveCheckpoint !== false, renderPreview: request.renderPreview === true, actor: request.actor ?? null,
+      ...(request.previewCameraId === undefined ? {} : { previewCameraId: request.previewCameraId }) }
     jsonValue(inputs)
     requestHash = sha256Canonical(inputs)
   } catch (cause) {

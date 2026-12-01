@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
 import BlenderStudio, { StudioConfig } from '@deepblend/dsh-blender-host'
-import { instantiateRecipeLock, sha256, HOST_API_VERSION, CREATION_REQUEST_VERSION } from '@deepblend/dsh-blender-contracts'
+import { instantiateRecipeLock, requiredSceneFeatures, sha256, HOST_API_VERSION, CREATION_REQUEST_VERSION } from '@deepblend/dsh-blender-contracts'
 import { RecipeCatalog, BUILTIN_RECIPES } from '../../../packages/deepblend/host/lib/recipe-catalog.js'
 import { createHandlers, statusForError } from '@deepblend/dsh-blender-ui'
 import { composeToolPlane } from '../lib/tool-plane-harness.mjs'
@@ -333,6 +333,73 @@ test('compiler failure leaves no published recipe revision', async t => {
   await assert.rejects(studio.createProject({ title: 'failed', recipe: request }), /controlled compile failure/)
   assert.equal(existsSync(join(studio.projectsRoot, 'failed', 'revisions', 'r0001', 'recipe-lock.json')), false)
   assert.equal((await studio.listProjects()).projects.length, 0)
+})
+
+test('a named preview is committed once with creation and dimension edits through public routes', async t => {
+  const { studio, request } = setup(t, 'walnut-trivet')
+  const handlers = createHandlers({ blenderStudio: studio })
+  assert.deepEqual((await handlers['recipes.list']()).recipes[0].previewCameraIds, ['hero', 'detail'])
+  const rendered = []
+  let actualCamera
+  studio.transactions.runtime = {
+    getCapabilities: async () => ({ installed: true, sceneFeatures: requiredSceneFeatures(studio.recipes.instantiate(request).sceneSpec) }),
+    compileScene: async input => {
+      const directory = mkdtempSync(join(input.projectRoot, 'compiler-'))
+      try {
+        writeFileSync(join(directory, 'result.blend'), 'controlled compiler fixture')
+        input.onWorkingDirectory({ directory })
+        return { report: { validation: { ok: true }, sceneFingerprint: { totalPolygons: 12 }, objects: [] }, envelope: {} }
+      } finally { rmSync(directory, { recursive: true, force: true }) }
+    },
+    resolveEngineKey: async () => ({ blenderEngine: 'CYCLES', warning: null }),
+    renderPreview: async input => {
+      rendered.push(input.cameraId)
+      writeFileSync(input.outputPath, 'controlled preview fixture')
+      return { report: { cameraId: actualCamera ?? input.cameraId, frame: 2, width: 720, height: 540 }, envelope: {} }
+    },
+  }
+  const body = { title: 'Trivet detail', recipe: { ...request, parameters: { 'slat-spacing': 70, 'edge-width': .75 } },
+    renderPreview: true, previewCameraId: 'detail', creationKey: 'create-trivet-detail' }
+  const create = body => handlers['projects.create']({ body }).then(result => result.project)
+  await assert.rejects(create({ ...body, previewCameraId: '../detail' }), { code: 'SCENE_CAMERA_MISSING' })
+  await assert.rejects(create({ ...body, renderPreview: false }), { code: 'RECIPE_REQUEST_INVALID' })
+  assert.deepEqual(studio.store.listProjectIds(), [])
+  assert.deepEqual(rendered, [])
+
+  const made = await create(body), projectId = made.projectId
+  const controls = await handlers['project.recipeParameters']({ params: { projectId }, query: {} })
+  assert.deepEqual(controls.previewCameraIds, ['hero', 'detail'])
+  assert.equal(made.revision.previews[0].cameraId, 'detail')
+  assert.equal(made.revision.previews[0].sourceRevision, 'r0001')
+  assert.equal((await create(body)).creationReplayed, true)
+  await assert.rejects(create({ ...body, previewCameraId: 'hero' }), { code: 'CREATION_REQUEST_CONFLICT' })
+  const origin = studio.store.revisionDirectory(projectId, 'r0001')
+  const original = ['scene.blend','scene-spec.json','revision-manifest.json','previews/detail.png']
+    .map(name => [name, readFileSync(join(origin,name))])
+  const saveBody = { baseRevision: 'r0001', parameters: { 'slat-spacing': 64 },
+    previewCameraId: 'detail', idempotencyKey: 'resize-trivet-detail' }
+  const save = body => handlers['project.recipeParameters.update']({ params: { projectId }, body }).then(result => result.revision)
+  await assert.rejects(save({ ...saveBody, previewCameraId: 'missing' }), { code: 'SCENE_CAMERA_MISSING' })
+  assert.deepEqual(studio.store.listRevisions(projectId), ['r0001'])
+  const saved = await save(saveBody)
+  assert.equal(saved.revision, 'r0002')
+  assert.equal(saved.previews[0].cameraId, 'detail')
+  assert.equal(saved.previews[0].sourceDigest, saved.digest)
+  assert.equal((await save(saveBody)).idempotentReplay, true)
+  await assert.rejects(save({ ...saveBody, previewCameraId: 'hero' }), { code: 'RECIPE_PARAMETER_CONFLICT' })
+  await assert.rejects(save({ ...saveBody, previewCameraId: undefined }), { code: 'RECIPE_PARAMETER_CONFLICT' })
+  assert.deepEqual(rendered, ['detail','detail'])
+  for (const [name, bytes] of original) assert.deepEqual(readFileSync(join(origin, name)), bytes)
+  assert.deepEqual(studio.store.readRevisionSpec(projectId, 'r0001').cameras, studio.store.readRevisionSpec(projectId, 'r0002').cameras)
+
+  actualCamera = 'hero'
+  await assert.rejects(save({ ...saveBody, baseRevision: 'r0002', parameters: { 'slat-spacing': 78 },
+    idempotencyKey: 'mismatched-preview' }), /Blender did not confirm the selected preview camera/)
+  assert.equal(studio.store.currentRevision(projectId), 'r0002')
+  assert.deepEqual(studio.store.listRevisions(projectId), ['r0001','r0002'])
+  actualCamera = undefined
+  const defaultCreate = await create({ ...body, title: 'Trivet default', creationKey: 'create-trivet-default', previewCameraId: undefined })
+  assert.equal(defaultCreate.revision.previews[0].cameraId, 'hero')
 })
 
 test('initial recipe preview respects the same sample ceiling as later previews', async t => {

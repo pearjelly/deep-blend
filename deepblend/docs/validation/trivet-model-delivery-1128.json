@@ -1,0 +1,173 @@
+{
+  "case": "0.32.0 installed DSH model creates and revises a walnut trivet from two natural-language requests",
+  "source": "07d40ffed9659e52db8ad07210309c43080b5542",
+  "model": "deepseek-v4.1-flash",
+  "reviewedAt": "2026-11-27T19:05:19.388297+00:00",
+  "firstAttempt": {
+    "status": "failed",
+    "providerCode": "TRANSPORT",
+    "modelTools": [
+      "skill"
+    ],
+    "projectWasCreated": false
+  },
+  "comparisonBasis": "Detail images actually registered by the two completed turns, identified in the DSH deliverable events.",
+  "originalValidationIssue": "The initial verifier selected the last registered detail PNG, which was an extra smaller diagnostic. The two registered deliverables both used the original recipe preview settings.",
+  "validatedNative": {
+    "creation": {
+      "boundsMm": [
+        240,
+        240,
+        20
+      ],
+      "closedComponents": {
+        "longitudinal-slats": 4,
+        "cross-slats": 3
+      },
+      "spacingMm": 70,
+      "lower": "cross-slats",
+      "edgeWidthMm": 0.75,
+      "degenerateUvTriangles": 0,
+      "cornerNormalsValid": true,
+      "crossCentersMm": [
+        -70,
+        0,
+        70
+      ],
+      "crossings": 12,
+      "sampledCells": 126,
+      "overlapCells": 0
+    },
+    "revision": {
+      "boundsMm": [
+        240,
+        240,
+        20
+      ],
+      "closedComponents": {
+        "longitudinal-slats": 4,
+        "cross-slats": 3
+      },
+      "spacingMm": 64,
+      "lower": "cross-slats",
+      "edgeWidthMm": 0.75,
+      "degenerateUvTriangles": 0,
+      "cornerNormalsValid": true,
+      "crossCentersMm": [
+        -64,
+        0,
+        64
+      ],
+      "crossings": 12,
+      "sampledCells": 126,
+      "overlapCells": 0
+    }
+  },
+  "turns": [
+    {
+      "revision": "r0001",
+      "turn:index": 1,
+      "elapsedMs": 132160,
+      "toolCalls": 16,
+      "callsByName": {
+        "skill": 1,
+        "read": 1,
+        "blender_recipe_list": 1,
+        "blender_capabilities": 1,
+        "blender_project_create": 1,
+        "blender_recipe_parameters": 1,
+        "blender_preview_render": 2,
+        "blender_scene_get": 3,
+        "blender_project_get": 1,
+        "glob": 2,
+        "blender_visual_review": 1,
+        "present": 1
+      },
+      "directPreviewCalls": 2,
+      "committedHeroPreview": true,
+      "shownDetail": {
+        "relativePath": "revisions/r0001/previews/render_preview-20261127190117-55df2ed9-93ed-4890-baff-74b0f8099d25-frame2-detail.png",
+        "sha256": "51429ee965a1362212c8dc9caf16ff990298ab416a0fbe0ad3e85ad4d6b81e7b",
+        "cameraId": "detail",
+        "frame": 2,
+        "width": 720,
+        "height": 540,
+        "samples": 24
+      },
+      "presentedNativeSha256": "4c9702af9bca509483bba5470a955d691d236c3b3ea85a6b0e560ca4de62cacb"
+    },
+    {
+      "revision": "r0002",
+      "turn:index": 2,
+      "elapsedMs": 62008,
+      "toolCalls": 6,
+      "callsByName": {
+        "blender_recipe_parameters": 1,
+        "blender_preview_render": 2,
+        "blender_scene_get": 1,
+        "grep": 1,
+        "present": 1
+      },
+      "directPreviewCalls": 2,
+      "committedHeroPreview": true,
+      "shownDetail": {
+        "relativePath": "revisions/r0002/previews/render_preview-20261127190327-824e65a9-a40e-49b3-9e87-8df026b3f632-frame2-detail.png",
+        "sha256": "0a4135a5f9f3213fd6f95a76c899271b2bbb55db792ce6731aa52c61ed7720e1",
+        "cameraId": "detail",
+        "frame": 2,
+        "width": 720,
+        "height": 540,
+        "samples": 24
+      },
+      "presentedNativeSha256": "e42ba5b8310e18a4b20c6cdc78e1f7da9bcc41f09d26850664a6251c02540db4"
+    }
+  ],
+  "profileCompatibilitySettingsPrivate": true,
+  "browserDelivery": {
+    "revision": "r0002",
+    "imageSha256": "eab877ec181d70062df0fda4444ded73032a2e7c957437d46165f7019fca6008",
+    "sceneSha256": "e42ba5b8310e18a4b20c6cdc78e1f7da9bcc41f09d26850664a6251c02540db4",
+    "archiveSha256": "057b4de6fc140ed17925f585269097aba3ea8f6eaea10f176491225242bf378d",
+    "jobId": "render-0002",
+    "scope": "Installed browser delivery of a native file produced by the measured DSH model session.",
+    "actions": [
+      "Open rendering jobs",
+      "Enter the first frame",
+      "Enter the final frame",
+      "Set render-profile to preview",
+      "Set render-camera to detail",
+      "Set render-delivery-kind to still",
+      "Start one PNG render",
+      "Include the completed render in the editable copy",
+      "Prepare the ZIP",
+      "Download the ZIP"
+    ],
+    "extractedBlenderReadback": {
+      "boundsMm": [
+        240.0,
+        240.0,
+        20.0
+      ],
+      "closedComponents": {
+        "longitudinal-slats": 4,
+        "cross-slats": 3
+      },
+      "spacingMm": 64.0,
+      "lower": "cross-slats",
+      "edgeWidthMm": 0.75,
+      "degenerateUvTriangles": 0,
+      "cornerNormalsValid": true,
+      "crossCentersMm": [
+        -64.0,
+        0.0,
+        64.0
+      ],
+      "crossings": 12,
+      "sampledCells": 126,
+      "overlapCells": 0
+    },
+    "initialDiagnostic": "The first browser script changed the select element without dispatching both supported input events. It started an MP4. The replay verified the actual still-image request and bound the result by its returned job ID."
+  },
+  "scope": "One maintainer-led task using the 0.32.0 native candidate on DSH 0.2.1-rc.1. Each model turn was submitted once in the successful private profile. Timings cover the reported model turns. Browser delivery used the saved r0002 project.",
+  "schemaVersion": "deepblend.recipe-creation-delivery-baseline/v1"
+}
