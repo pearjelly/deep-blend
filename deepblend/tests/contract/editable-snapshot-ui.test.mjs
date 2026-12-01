@@ -62,7 +62,7 @@ function fixture(options = {}) {
   }
   const store = core.createWorkbenchStore({ fetch, editableSnapshotStorage: storage, preferenceStorage: storage, creationDraftStorage: storage,
     pollLiveMs: 100000, pollIdleMs: 100000, editableSnapshotPollMs: options.pollMs ?? 100000, editableSnapshotTimeoutMs: options.timeoutMs ?? 1000 })
-  return { store, calls, exports, storage, snapshot, jobs, setHandler: value => { handler = value }, switchRoot: (back = false) => { root = back ? '/projects/a' : '/projects/b'; storeIdentity = back ? identityA : identityB }, switchRevision: () => { revision = 'r0001' },
+  return { store, calls, exports, storage, snapshot, jobs, setHandler: value => { handler = value }, switchRoot: (back = false) => { root = back ? '/projects/a' : '/projects/b'; storeIdentity = back ? identityA : identityB }, switchRevision: (next = 'r0001') => { revision = next },
     async start() { store.start(); try { await until(() => store.getState().status === 'ok', 'initial load'); return store } catch (error) { store.stop(); throw error } } }
 }
 const snapshotCalls = f => f.calls.filter(call => call.url.includes('/editable-snapshots'))
@@ -194,11 +194,17 @@ test('single-frame delivery links pin the measured image and do not label unveri
   ]) assert.equal(links({ ...base, ...changed }).length, 0)
 })
 
-test('saved revision and completed same-revision video selection survive refresh and preserve authoring inputs', async t => {
+test('the copy defaults to the current revision until an explicit selection, which survives refresh', async t => {
   const f = fixture(), store = await f.start(); t.after(() => store.stop())
   assert.equal(selectedEntry(store).revision, 'r0002')
+  f.switchRevision(); store.actions.reload()
+  await until(() => store.getState().currentRevision === 'r0001')
+  assert.equal(selectedEntry(store).revision, 'r0001')
   store.actions.setForm('title', 'unsaved title'); store.actions.setForm('patch', '{"unsaved":true}')
   store.actions.setSnapshotRevision('r0001'); store.actions.setSnapshotVideo('running-movie')
+  f.switchRevision('r0002'); store.actions.reload()
+  await until(() => store.getState().currentRevision === 'r0002')
+  assert.equal(selectedEntry(store).revision, 'r0001', 'an explicitly selected revision stays pinned')
   assert.equal(selectedEntry(store).videoJobId, null)
   const options = nodes(render(store)).find(node => node.props?.['data-field'] === 'snapshot-video').children.map(node => node.props.value)
   assert.deepEqual(json(options), ['', 'old-movie'])

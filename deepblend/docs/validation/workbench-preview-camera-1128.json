@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 1,
+  "candidateVersion": "0.34.0",
+  "clientSha256": "8172d41e4e24e70c5065fb1e2662210a4763a82a3086dce73b72ed22b40aed16",
+  "browserAndBlenderChecks": 41,
+  "viewports": [
+    [
+      1440,
+      1100
+    ],
+    [
+      390,
+      844
+    ]
+  ],
+  "previewRequests": [
+    {
+      "operation": "create",
+      "spacingMm": 52,
+      "revision": "r0001",
+      "previewCameraId": "detail",
+      "sceneCameraId": "hero",
+      "previewSha256": "d211ddf3e3f4c0d740f0363f6191798d989b5f1c96d31d4f6de26fb0e26979db",
+      "width": 720,
+      "height": 540
+    },
+    {
+      "operation": "resize",
+      "spacingMm": 92,
+      "revision": "r0002",
+      "previewCameraId": "detail",
+      "sceneCameraId": "hero",
+      "previewSha256": "46b29a173d6e6fb2d5e4f3762c662c5297dccd986996f17e2e5df6f879270629",
+      "width": 720,
+      "height": 540
+    }
+  ],
+  "editableArchive": {
+    "revision": "r0004",
+    "filesVerified": 10,
+    "archiveSha256": "afe241ad04adb6ed33f2c52b5a9f743bc9d7cdcd7260a93936b60241cd054aab"
+  },
+  "scope": "Chrome workbench, local DSH and Blender, two camera-specific saves and a relocated editable archive."
+}

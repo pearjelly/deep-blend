@@ -25,6 +25,16 @@ function check(name, ok, detail) {
 }
 let server, browser, page, failure, shutdown, native, archive, protectedFiles
 const click = selector => clickWorkbenchControl(page, selector)
+async function chooseCamera(name, cameraId) {
+  const selector = field(name)
+  await page.waitFor(`document.querySelector(${JSON.stringify(selector)})`, 30000)
+  await page.evaluate(`(() => {
+    const select = document.querySelector(${JSON.stringify(selector)})
+    select.value = ${JSON.stringify(cameraId)}
+    select.dispatchEvent(new Event('input', { bubbles: true }))
+    select.dispatchEvent(new Event('change', { bubbles: true }))
+  })()`)
+}
 async function saved(id, revision, spacing, edgeWidth) {
   await page.waitFor(`Array.from(document.querySelectorAll('[data-view="preview"] img[data-artifact]')).some(image => image.src.includes('/${id}/revisions/${revision}/'))`, 180000)
   const manifest = read(file(id, revision, 'revision-manifest.json')), preview = manifest.previews.at(-1)
@@ -75,8 +85,12 @@ try {
     await page.fill(field('recipe-edge-width'), String(edgeWidth))
     const id = `trivet-spacing-${spacing}`
     await page.fill(field('project-title'), id)
+    if (!index) await chooseCamera('recipe-preview-camera', 'detail')
     await click('[data-action="create-project"]')
-    await saved(id, 'r0001', spacing, edgeWidth)
+    const manifest = await saved(id, 'r0001', spacing, edgeWidth)
+    if (!index) check('the selected creation camera supplies the committed preview without changing the scene camera',
+      manifest.previews.at(-1).cameraId === 'detail' && read(file(id, 'r0001', 'scene-spec.json')).project.activeCamera === 'hero'
+      && await page.evaluate(`window.__writes.some(row => row.url.endsWith('/projects') && row.body.previewCameraId === 'detail')`))
     const lock = read(file(id, 'r0001', 'recipe-lock.json'))
     check(`${spacing} mm: creation locks the selected version, input bytes and spacing`, lock.version === '1.2.0'
       && lock.values['slat-spacing'] === spacing && lock.values['edge-width'] === edgeWidth && sha256(lock.sceneSource) === lock.inputSha256)
@@ -91,6 +105,9 @@ try {
     const edgeWidth = [1,0,.5][index]
     await controls(revision)
     if (!index) {
+      await chooseCamera('assembly-preview-camera', 'detail')
+      check('selecting a preview camera alone does not enable a geometry save',
+        await page.evaluate(`document.querySelector('[data-action="assembly-save"]').disabled`))
       await page.fill(field('assembly-slat-spacing'), '93')
       check('out-of-range saved spacing blocks a write', await page.evaluate(`document.querySelector('[data-action="assembly-save"]').disabled && window.__writes.filter(row=>row.url.endsWith('/recipe-parameters')).length === 0`))
       await page.fill(field('assembly-slat-spacing'),'92')
@@ -102,11 +119,17 @@ try {
     await click('[data-action="assembly-save"]')
     revision = `r000${index + 2}`
     const manifest = await saved(id, revision, spacing, edgeWidth), state = read(file(id, revision, 'recipe-parameters.json'))
+    check(`${revision}: the saved preview uses the selected or default camera and keeps the scene camera`,
+      manifest.previews.at(-1).cameraId === (index ? 'hero' : 'detail')
+      && read(file(id, revision, 'scene-spec.json')).project.activeCamera === 'hero'
+      && await page.evaluate(`window.__writes.filter(row => row.url.endsWith('/recipe-parameters')).at(-1)?.body.previewCameraId`)
+        === (index ? undefined : 'detail'))
     check(`${revision}: spacing is saved on the existing project with its original source lock`,
       state.values['slat-spacing'] === spacing && state.values['edge-width'] === edgeWidth && state.originRevision === 'r0001' && Boolean(manifest.recipeParameters))
   }
   assert.deepEqual(read(file(id, revision, 'scene-spec.json')), read(file(id, 'r0001', 'scene-spec.json')))
   check('returning to 64 mm has no cumulative geometry drift', true)
+  const creationAndEditRequests = await page.evaluate('window.__writes')
   await page.reload(); await controls(revision)
   check('refresh reads the actual saved spacing', Number(await page.evaluate(`document.querySelector(${JSON.stringify(field('assembly-slat-spacing'))}).value`)) === 64)
   check('refresh reads the actual saved edge width',Number(await page.evaluate(`document.querySelector(${JSON.stringify(field('assembly-edge-width'))}).value`))===.5)
@@ -168,7 +191,7 @@ with zipfile.ZipFile(archive) as z:
     matrix.status==='passed' && matrix.results.length===10)
   check('all original native files, scene data, source locks and previews remain byte-identical',
     Object.entries(protectedFiles).every(([path, hash]) => sha256(readFileSync(join(project(id), path))) === hash))
-  json('ui-requests.json', await page.evaluate('window.__writes'))
+  json('ui-requests.json', [...creationAndEditRequests, ...await page.evaluate('window.__writes')])
   await page.screenshot(join(output, 'editable-download.png'))
 } catch (error) {
   failure = error.stack || String(error); console.error(error)

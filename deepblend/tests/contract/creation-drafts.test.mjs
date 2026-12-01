@@ -30,6 +30,7 @@ async function client(t, storage, options = {}) {
       } else {
         const route = url.includes('/jobs') ? 'project.jobs' : url.includes('/previews') ? 'project.previews' : 'state'
         payload = { ok: true, route, hostApiVersion: HOST_API_VERSION, creationRequestProtocol: protocol,
+          previewCameraSelectionSupported: options.previewCameraSelectionSupported === true,
           projectsRoot: root, projects: [], selected: null, recipeCatalog: recipes, jobs: [], unfinished: [], previews: { projectId: new URL(String(url), 'http://controlled.test').pathname.split('/')[3], revisions: [] }, artifactBase: '/deepblend/artifacts/' + new URL(String(url), 'http://controlled.test').pathname.split('/')[3] + '/' }
       }
       return { ok: true, status: 200, text: async () => JSON.stringify(payload), json: async () => payload }
@@ -70,16 +71,33 @@ test('unsent creation inputs survive a new store but restoring remains explicit 
   assert.equal(reopened.posts.length, 0)
 })
 
-test('the captured request is saved before POST and a reopened draft retries the same key and original inputs', async t => {
+test('the request and its selected camera survive an interrupted creation, a fresh page, and retry', async t => {
   const storage = new Storage(); let beforePost
-  const first = await client(t, storage, { post: body => { beforePost = records(storage, '/projects/a')[0].data.attempt; return Promise.reject(TypeError('actual reply lost')) } })
-  fill(first); await first.store.actions.createProject()
-  assert.equal(beforePost.key, first.posts[0].creationKey); assert.deepEqual(beforePost.body.recipe, first.posts[0].recipe)
-  first.store.stop(); const next = await client(t, storage, { post: () => recovered })
+  const options = { previewCameraSelectionSupported: true }
+  const first = await client(t, storage, { ...options, post: () => {
+    beforePost = records(storage, '/projects/a')[0].data.attempt
+    return Promise.reject(TypeError('actual reply lost'))
+  } })
+  const lamp = first.recipe(), cameraId = lamp.previewCameraIds[1]
+  const cup = first.store.getState().recipeCatalog.recipes.find(recipe => recipe.id === 'deepblend.glazed-cup')
+  fill(first)
+  first.store.actions.setRecipePreviewCamera(cameraId)
+  first.store.actions.selectRecipe(cup)
+  assert.equal(first.store.getState().forms.previewCameraId, '')
+  first.store.actions.selectRecipe(lamp)
+  assert.equal(first.store.getState().forms.previewCameraId, cameraId)
+  await first.store.actions.createProject()
+  assert.equal(beforePost.key, first.posts[0].creationKey)
+  assert.deepEqual(beforePost.body.recipe, first.posts[0].recipe)
+  assert.ok(cameraId); assert.equal(beforePost.body.previewCameraId, cameraId)
+  first.store.stop(); const next = await client(t, storage, { ...options, post: () => recovered })
   next.store.actions.restoreCreationDraft(next.draft().id)
+  assert.equal(next.store.getState().forms.previewCameraId, cameraId)
   assert.equal(next.posts.length, 0); assert.ok(next.nodes().some(node => node.props['data-action'] === 'retry-creation'))
   await next.store.actions.retryCreation(); assert.deepEqual(next.posts[0], first.posts[0])
-  assert.equal(records(storage, next.root).length, 0)
+  const [remaining] = records(storage, next.root)
+  assert.equal(remaining.data.attempt, null)
+  assert.deepEqual(remaining.data.recipeChoices.map(choice => choice.recipe.id), [cup.id])
 })
 
 test('a pending HTTP operation survives store teardown without an automatic retry', async t => {
