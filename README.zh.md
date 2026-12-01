@@ -21,7 +21,7 @@
 
 [安装并开始](#安装并开始) · [看看工作台](#看看工作台) · [文档导航](deepblend/docs/README.md) · [最新版本](https://github.com/pearjelly/deep-blend/releases/latest) · [参与贡献](CONTRIBUTING.md)
 
-**0.34.0 已在 GitHub 和 npm 发布。** 可在工作台选择预览机位，并直接保存当前版本的可编辑工程。见[发布记录](deepblend/docs/releases/0.34.0.md)。
+**0.35.0 已在 GitHub 和 npm 发布。** 连续改稿可沿用当前预览机位，并支持 DSH 0.2.2-rc.5。见[发布记录](deepblend/docs/releases/0.35.0.md)。
 
 [独立创作候选](deepblend/docs/first-product-creation.md)新增运动预览、直接图片／影片交付及指定机位评审；这些候选改动尚未公开发布，也不代表已经通过独立用户或美术验收。
 

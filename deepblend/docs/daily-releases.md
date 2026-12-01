@@ -1106,3 +1106,9 @@ npm 首包写入后即时读回为 404。确认首包的公开版本和归档后
 北京时间 01:50:28 从主线 `061d34ff` 发布。格栅垫实装覆盖选择细节机位、改间距后直接查看成图，以及从「版本」下载当前可编辑工程。独立 Blender 重开核对了实际结构和尺寸。[版本说明](releases/0.34.0.md)
 
 本机 60 套完整验收及 5 项主线 CI 通过，两套 DSH 各通过 18 项正式包检查。13 件 GitHub 附件、7 个 npm 包和 3 个全新安装入口已验证。社区条目已提交本版更新。上游审核中。公开目录回读为 0.31.0。 [发布证据](validation/release-0.34.0.json) · [社区条目](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/20434)
+
+### 2026-12-02 · 0.35.0 连续改稿沿用预览机位
+
+北京时间 04:41:38 从主线 `bf0ef160` 发布。格栅垫实装验证了打开尺寸编辑即可沿用细节机位，并在 Blender 重开可编辑工程。新版 DSH 确认两个 DeepBlend 预设均可选。[版本说明](releases/0.35.0.md)
+
+本机 60 套验收，集成和主线各 6 项 CI，三套 DSH 各 18 项正式包检查均通过。13 件 GitHub 附件、7 个 npm 包和 3 条公开安装路线已验证。社区条目已准备，待提交。公开目录回读为 0.31.0。 [发布证据](validation/release-0.35.0.json) · [上一版社区 PR](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/20434)
