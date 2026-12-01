@@ -117,6 +117,11 @@ try {
       return { status: response.status, roster: await response.json().catch(() => null) };
     })()`)
     json('harness-preset-roster.json', result)
+    const presets = result.roster?.result?.value?.presets
+    check('the current Harness registry activates both shipped DeepBlend presets',
+      result.status === 200 && result.roster?.result?.ok === true && Array.isArray(presets)
+      && ['deepblend', 'deepblend-dev'].every(id => presets.some(preset => preset.id === id && preset.broken === undefined)),
+      Array.isArray(presets) ? presets.map(({ id, broken }) => ({ id, broken })) : { status: result.status })
   }
   await page.waitFor(`[...document.querySelectorAll('button')].some(b => /^(标准模式|Standard mode)$/.test(b.textContent.trim()))`, 30000)
   await page.evaluate(`(() => {
