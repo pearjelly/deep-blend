@@ -530,7 +530,7 @@ jobs:
       - name: Prepare software graphics and Chrome sandbox
         run: node deepblend/tools/prepare-ci-linux.mjs > "$DEEPBLEND_CI_EVIDENCE/graphics.log" 2>&1
       - name: Install actual delivery encoders
-        timeout-minutes: 5
+        timeout-minutes: 18
         run: sudo apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 install -y --no-install-recommends ffmpeg > "$DEEPBLEND_CI_EVIDENCE/ffmpeg-install.log" 2>&1
       - name: Record encoder versions
         run: ffmpeg -version > "$DEEPBLEND_CI_EVIDENCE/ffmpeg-version.log" 2>&1 && ffprobe -version > "$DEEPBLEND_CI_EVIDENCE/ffprobe-version.log" 2>&1
