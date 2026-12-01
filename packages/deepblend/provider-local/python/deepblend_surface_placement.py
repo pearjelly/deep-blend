@@ -9,6 +9,7 @@ import math
 import os
 import re
 from fractions import Fraction
+from functools import lru_cache
 
 from deepblend_util import ActionError
 
@@ -61,6 +62,30 @@ def _upper_z_difference(support_max_z, subject_min_z):
     else:
         difference = support_max_z - subject_min_z
     return math.nextafter(difference, math.inf)
+
+
+def _inclined_height_plane(triangle):
+    """Return exact coefficients of z(x,y) for an inclined triangle."""
+    if triangle[0][2] == triangle[1][2] == triangle[2][2]:
+        return None  # The existing horizontal bound already uses the exact height.
+    a, b, c = (tuple(Fraction(value) for value in point) for point in triangle)
+    dx1, dy1, dz1 = (end - start for start, end in zip(a, b))
+    dx2, dy2, dz2 = (end - start for start, end in zip(a, c))
+    area = dx1 * dy2 - dx2 * dy1
+    if not area:
+        return None  # Vertical supports have no single-valued height in XY.
+    x_slope = (dz1 * dy2 - dz2 * dy1) / area
+    y_slope = (dx1 * dz2 - dx2 * dz1) / area
+    return x_slope, y_slope, a[2] - x_slope * a[0] - y_slope * a[1]
+
+
+def _plane_gap_upper(triangle, plane):
+    # The plane height minus subject Z is affine over the subject triangle.
+    # Its maximum on the whole triangle bounds every point in the overlap,
+    # including an edge or vertex contact and vertical subject triangles.
+    x_slope, y_slope, height = plane
+    return max(x_slope * Fraction(x) + y_slope * Fraction(y) + height - Fraction(z)
+               for x, y, z in triangle)
 
 
 class _XYTree:
@@ -303,6 +328,11 @@ def solve_surface_placement(subject_triangles, support_triangles, clearance_mete
     support_max_z = [max(p[2] for p in triangle) for triangle in support]
     subject_min_z = [min(p[2] for p in triangle) for triangle in subject]
     tree = _XYTree(support_bounds, list(range(len(support))), support_max_z)
+
+    @lru_cache(maxsize=256)
+    def support_plane(index):
+        return _inclined_height_plane(support[index])
+
     candidates = exact_pairs = overlapping_pairs = pruned_subjects = 0
     best = best_exact_value = certified_lower = None
     # Low subject triangles and high support nodes tend to establish a useful
@@ -314,8 +344,16 @@ def solve_surface_placement(subject_triangles, support_triangles, clearance_mete
         if certified_lower is not None and _upper_z_difference(tree.maximum_z, minimum_z) <= certified_lower:
             pruned_subjects += 1
             continue
+        last_plane = plane_upper = None
         for support_index in tree.candidates(_bounds(triangle), support_bounds, minimum_z,
                                              lambda: certified_lower, support_max_z):
+            plane = support_plane(support_index) if certified_lower is not None else None
+            if plane is not None:
+                if plane != last_plane:
+                    plane_upper = _plane_gap_upper(triangle, plane)
+                    last_plane = plane
+                if plane_upper <= certified_lower:
+                    continue
             candidates += 1
             if candidates > max_candidate_pairs:
                 _failure('candidate-budget-exceeded', 'Projected candidate pairs exceed the exact placement budget.')
