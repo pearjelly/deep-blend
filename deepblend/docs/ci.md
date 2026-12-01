@@ -174,7 +174,7 @@ run `38290709648` 的八分钟杯步骤仍超时。完整 ZIP 的 CRC 已验证�
 本机分组验证已完成：默认完整组65/65，构造38/38，尺寸28/28，名称并集恰好为原65项，只重复环境激活检查。实际耗时分别367576/180976/185240 ms，不能当作Linux耗时或受控提速。未知组在创建项目之前拒绝；故意将构造组选成参数组、将参数组选成构造组、移除完整入口的all覆盖，三项均使具体契约失败，恢复后通过。源产品175文件与已验收冻结字节相同，分组报告另标明自己的范围。当前新四作业CI仍未执行，不计稳定发布。
 
 
-新版宿主的 `harness-021-compatibility` 作业按 `compatibility/dsh-0.2.1-rc.1` 的独立锁安装。它验证实际 Host、预览图像回执、渲染交付、两种预设选择、浏览器检查和工作台访问。旧版与新版的访问报告分别保存在 `http-access/` 和 `modern-http-access/`。新版作业的产物名为 `harness-021-<run>-<attempt>`，作业在本地运行，不调用线上模型。
+`harness-021-compatibility` 的矩阵分别安装 DSH 0.2.1-rc.1 和 0.2.2-rc.5 的独立锁，产物名分别为 `harness-021-<run>-<attempt>` 和 `harness-022-<run>-<attempt>`。两组都运行实际 Host、Agent 预览、渲染交付、预设选择、浏览器检查和工作台访问测试。0.2.2-rc.5 这组还运行格栅垫工作台的建模和可编辑交付测试，结果保存在 `current-trivet-workbench/`。访问报告保存在各自产物的 `modern-http-access/`。这些测试使用本地运行时。
 
 macOS 托管安装的零配置发现由本机完整 `composition/activation.e2e.mjs` 验证；它依赖 `.tools/Blender.app`，不作为 Linux 托管安装的证据。新版 Linux job 使用真实已固定的 Blender 绝对路径，保持执行路径白名单。
 

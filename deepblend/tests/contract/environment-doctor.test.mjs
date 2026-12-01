@@ -177,12 +177,23 @@ test('new Harness is supported without falsely demanding a downgrade; untested c
   const check = report.checks.find(check => check.id === 'dsh')
   assert.equal(check.status, 'pass'); assert.equal(check.action, null)
   assert.match(check.expected, /0\.1\.5-rc\.2 or 0\.2\.1-rc\.1/)
+  const currentDsh = '0.2.2-rc.5'
+  const currentProbe = probeFor({ ...valid, dsh: currentDsh })
+  const olderNode = inspectEnvironment({ nodeVersion: '24.8.0', probe: currentProbe })
+  assert.equal(olderNode.checks.find(check => check.id === 'dsh').status, 'pass')
+  assert.equal(olderNode.checks.find(check => check.id === 'node').expected, '>=24.9.0')
+  assert.equal(olderNode.ready.installation, false)
+  assert.equal(inspectEnvironment({ nodeVersion: '24.9.0', probe: currentProbe }).ready.installation, true)
   assert.equal(inspect({ ...valid, dsh: '0.2.1-rc.99' }).checks.find(check => check.id === 'dsh').status, 'fail')
   const manifest = JSON.parse(readFileSync(join(root, 'packages/deepblend/bundle/package.json'), 'utf8'))
   assert.equal(manifest.engines.dsh, [REQUIREMENTS.dsh, ...REQUIREMENTS.dshAdditional].join(' || '))
   for (const version of REQUIREMENTS.dshAdditional) {
     const runtime = JSON.parse(readFileSync(join(root, 'deepblend/development/compatibility', `dsh-${version}`, 'package.json'), 'utf8'))
     assert.equal(runtime.dependencies['@deepseek-ai/dsh'], version)
+    const lock = JSON.parse(readFileSync(join(root, 'deepblend/development/compatibility', `dsh-${version}`, 'package-lock.json'), 'utf8'))
+    if (REQUIREMENTS.nodeByDsh?.[version]) {
+      assert.equal(lock.packages['node_modules/@deepseek-ai/dsh'].engines.node, `>=${REQUIREMENTS.nodeByDsh[version]}`)
+    }
   }
 })
 

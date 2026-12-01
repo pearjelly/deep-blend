@@ -482,20 +482,33 @@ jobs:
 
 
   harness-021-compatibility:
-    name: DSH 0.2.1-rc.1 preset and native delivery compatibility
+    name: DSH ${{ matrix.version }} preset and native delivery compatibility
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - version: '0.2.1-rc.1'
+            directory: dsh-021
+            node: '22.23.3'
+            evidence: '021'
+          - version: '0.2.2-rc.5'
+            directory: dsh-022
+            node: '24.13.0'
+            evidence: '022'
     defaults:
       run:
         shell: bash
     env:
       LIBGL_ALWAYS_SOFTWARE: '1'
-      DEEPBLEND_DSH_ROOT: ${{ github.workspace }}/.tools/dsh-021
+      DEEPBLEND_DSH_ROOT: ${{ github.workspace }}/.tools/${{ matrix.directory }}
+      DEEPBLEND_DSH_COMPAT_VERSION: ${{ matrix.version }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: '22.23.3'
+          node-version: ${{ matrix.node }}
       - name: Prepare evidence directory
         run: node deepblend/tools/ci-evidence.mjs
       - name: Install the locked modern Harness separately from the baseline
@@ -534,11 +547,17 @@ jobs:
         env:
           DEEPBLEND_E2E_ARTIFACTS: ${{ runner.temp }}/deepblend-ci/modern-http-access
         run: xvfb-run -a node deepblend/tests/e2e/http-access.e2e.mjs > "$DEEPBLEND_CI_EVIDENCE/http-access.log" 2>&1
+      - name: Current Harness camera choice and editable delivery
+        if: ${{ matrix.version == '0.2.2-rc.5' }}
+        timeout-minutes: 5
+        env:
+          DEEPBLEND_E2E_ARTIFACTS: ${{ runner.temp }}/deepblend-ci/current-trivet-workbench
+        run: xvfb-run -a node deepblend/tests/e2e/trivet-spacing-ui.e2e.mjs > "$DEEPBLEND_CI_EVIDENCE/trivet-workbench.log" 2>&1
       - name: Preserve modern-host evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: harness-021-${{ github.run_id }}-${{ github.run_attempt }}
+          name: harness-${{ matrix.evidence }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/deepblend-ci
           retention-days: 7
           include-hidden-files: true

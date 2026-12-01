@@ -246,7 +246,7 @@ test('both runtime locks preserve the reviewed ZIP dependency graph and its lice
       `${name}: the inventory must identify the original manifest and licence`)
   }
   const graphs = []
-  for (const directory of ['deepblend/development/runtime', 'deepblend/development/compatibility/dsh-0.2.1-rc.1']) {
+  for (const directory of ['deepblend/development/runtime', 'deepblend/development/compatibility/dsh-0.2.1-rc.1', 'deepblend/development/compatibility/dsh-0.2.2-rc.5']) {
     const manifest = JSON.parse(readFileSync(join(ROOT, directory, 'package.json'), 'utf8'))
     const lock = JSON.parse(readFileSync(join(ROOT, directory, 'package-lock.json'), 'utf8'))
     for (const name of ['yazl', 'yauzl']) {
@@ -266,7 +266,7 @@ test('both runtime locks preserve the reviewed ZIP dependency graph and its lice
     }
     graphs.push(graph)
   }
-  assert.deepEqual(graphs[0], graphs[1], 'the two runtime locks must resolve the same reviewed ZIP package bytes')
+  for (const graph of graphs.slice(1)) assert.deepEqual(graphs[0], graph, 'the runtime locks must resolve the same reviewed ZIP package bytes')
 })
 
 test('source files exclude external binaries and published images have declared provenance', () => {

@@ -3,11 +3,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { resolve } from 'node:path';
+import { deflateSync } from 'node:zlib';
 import { encodePng } from '@deepblend/dsh-blender-contracts';
 
 const pythonRoot = resolve(import.meta.dirname, '../../../packages/deepblend/provider-local/python');
 const inspectScript = String.raw`
-import sys,json,io,base64
+import sys,json,io,base64,zlib
 sys.path.insert(0,sys.argv[1])
 from deepblend_image_headers import inspect_image_header
 request=json.load(sys.stdin)
@@ -16,17 +17,20 @@ class Source(io.BytesIO):
  def read(self,n=-1):
   assert n>=0,'unbounded read'
   self.largest=max(self.largest,n);data=super().read(n);self.total+=len(data);return data
-source=Source(base64.b64decode(request['bytes']))
+source=Source(zlib.decompress(base64.b64decode(request['bytes'])))
 try:result={'ok':True,'facts':inspect_image_header(source)}
 except ValueError as e:result={'ok':False,'error':str(e)}
 result.update(readBytes=source.total,largestRead=source.largest);print(json.dumps(result))
 `;
 function python(script, input) {
   const result = spawnSync('python3', ['-c', script, pythonRoot], { input: JSON.stringify(input), encoding: 'utf8', timeout: 10000, maxBuffer: 4 * 1024 * 1024 });
+  assert.ifError(result.error);
   assert.equal(result.status, 0, result.stderr);
   return JSON.parse(result.stdout);
 }
-const inspect = bytes => python(inspectScript, { bytes: bytes.toString('base64') });
+// Compress the fixture in transit so the JPEG budget case does not have to push
+// more than a megabyte of repeated padding through the synchronous child pipe.
+const inspect = bytes => python(inspectScript, { bytes: deflateSync(bytes).toString('base64') });
 function crc32(bytes) {
   let crc = 0xffffffff;
   for (const byte of bytes) {

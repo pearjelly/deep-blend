@@ -5,7 +5,7 @@
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync, copyFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import { createHash } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { isDeepStrictEqual } from 'node:util'
 import { decodePng } from '@deepblend/dsh-blender-contracts'
 import { Browser } from '../../tools/browser-driver.mjs'
@@ -104,6 +104,25 @@ try {
   // Verify selectable, successfully mounted product/dev presets before the
   // standalone workbench. This exercises directory discovery and declarations.
   await page.goto(server.url); await dismissFirstRunDialogs(page)
+  if (process.env.DEEPBLEND_DSH_COMPAT_VERSION === '0.2.2-rc.5') {
+    // The latest Harness hides broken presets in the picker. Its roster also
+    // carries the activation problem, which a screenshot cannot show there.
+    const method = 'agentPresets/list'
+    const message = { type: 'client-request', rpcId: randomUUID(), method, payload: { args: {} } }
+    const result = await page.evaluate(`(async () => {
+      const response = await fetch('/api/${method}', {
+        method: 'POST', headers: { 'content-type': 'application/json' }, signal: AbortSignal.timeout(15000),
+        body: ${JSON.stringify(JSON.stringify(message))},
+      });
+      return { status: response.status, roster: await response.json().catch(() => null) };
+    })()`)
+    json('harness-preset-roster.json', result)
+    const presets = result.roster?.result?.value?.presets
+    check('the current Harness registry activates both shipped DeepBlend presets',
+      result.status === 200 && result.roster?.result?.ok === true && Array.isArray(presets)
+      && ['deepblend', 'deepblend-dev'].every(id => presets.some(preset => preset.id === id && preset.broken === undefined)),
+      Array.isArray(presets) ? presets.map(({ id, broken }) => ({ id, broken })) : { status: result.status })
+  }
   await page.waitFor(`[...document.querySelectorAll('button')].some(b => /^(标准模式|Standard mode)$/.test(b.textContent.trim()))`, 30000)
   await page.evaluate(`(() => {
     const b=[...document.querySelectorAll('button')].find(b=>/^(标准模式|Standard mode)$/.test(b.textContent.trim()));

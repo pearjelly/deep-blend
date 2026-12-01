@@ -754,11 +754,21 @@ if (core !== undefined) {
 // A nested workbench must resolve the host's relative boot resources from the
 // deployment root, before the first injected script is parsed.
 {
-  let rendered
+  let rendered, renderedPeer
+  const owner = { principal: { kind: 'owner' } }
   const response = { setHeader() {}, end(bytes) { rendered = bytes.toString() } }
-  hostModule.default.prototype._sendWorkbenchPage.call({ _webServer: { renderIndex(document) {
-    return document.replace('<head>', '<head><script src="plugins/bootstrap.js"></script>')
-  } } }, { method: 'GET' }, response)
+  const handler = hostModule.default.prototype
+  const request = { method: 'GET', url: '/deepblend/workbench' }
+  await handler._handle.call({
+    ctx: { get: () => ({ admit: () => ({ peer: owner }), authorizeIndex: () => true }) },
+    _allowHttp: handler._allowHttp,
+    _sendWorkbenchPage: handler._sendWorkbenchPage,
+    _webServer: { renderIndex(document, peer) {
+      renderedPeer = peer
+      return document.replace('<head>', '<head><script src="plugins/bootstrap.js"></script>')
+    } }
+  }, request, response)
+  check('the page passes the request’s admitted owner to the host renderer', renderedPeer === owner)
   check('the rendered page establishes the deployment base before injected host scripts',
     rendered.indexOf('<base href="../">') >= 0 && rendered.indexOf('<base href="../">') < rendered.indexOf('<script src="plugins/bootstrap.js">'))
   for (const pathname of ['/deepblend/workbench', '/harness/deepblend/workbench']) {
