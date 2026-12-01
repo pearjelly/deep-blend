@@ -129,6 +129,46 @@ test('recipe_parameters reads without writes and sends one conditional semantic 
   } finally { await plane.ctx.stop?.() }
 })
 
+test('named preview tools forward the selected camera and attach only that matching receipt', async () => {
+  const calls = []
+  const png = readFileSync(new URL('../fixtures/obj-image-formats/paint.png', import.meta.url))
+  const receipt = { kind: 'preview', cameraId: 'detail', path: 'revisions/r0001/previews/detail.png',
+    frame: 2, sourceRevision: 'r0001', sourceDigest: 'b'.repeat(64), mime: 'image/png', width: 64, height: 64,
+    bytes: png.length, sha256: createHash('sha256').update(png).digest('hex') }
+  const other = { ...receipt, cameraId: 'hero', path: 'revisions/r0001/previews/hero.png' }
+  const revision = { revision: 'r0001', digest: receipt.sourceDigest, checkpoint: 'revisions/r0001/scene.blend', previews: [other, receipt] }
+  const studio = { recipeParameterEditingSupported: true, previewCameraSelectionSupported: true,
+    createProject(input) { calls.push(input.previewCameraId); return { projectId: 'cup', title: 'Cup', revision, warnings: [] } },
+    updateRecipeParameters(input) { calls.push(input.previewCameraId); return revision },
+    readArtifact(input) {
+      assert.equal(input.path, receipt.path)
+      return { path: input.path, contentType: 'image/png', bytes: png, size: png.length }
+    },
+  }
+  const attachments = { saveImage: async () => ({ attachmentId: 'sha256:' + receipt.sha256,
+    mediaType: 'image/png', bytes: png.length, width: 64, height: 64 }) }
+  const plane = await composeToolPlane({ studio, services: { attachments }, expectAtLeast: 18, label: 'named-preview' })
+  try {
+    const make = plane.registered.get('blender_project_create')
+    const resize = plane.registered.get('blender_recipe_parameters')
+    const create = { title: 'Cup', renderPreview: true, previewCameraId: 'detail' }
+    const save = { action: 'save', projectId: 'cup', baseRevision: 'r0001', parameters: { height: 115 }, previewCameraId: 'detail' }
+    for (const [tool, input] of [[make, create], [resize, save]]) {
+      const outcome = await tool.execute(input, {})
+      assert.equal(outcome.ok, true)
+      assert.equal(outcome.imageSource?.cameraId, 'detail')
+      assert.equal(outcome.imageSource?.path, receipt.path)
+    }
+    assert.deepEqual(calls, ['detail', 'detail'])
+    assert.equal((await resize.execute({ ...save, action: 'read' }, {})).data.errorCode, 'RECIPE_PARAMETER_INVALID')
+    studio.previewCameraSelectionSupported = false
+    for (const [tool, input] of [[make, create], [resize, save]]) {
+      assert.equal((await tool.execute(input, {})).data.errorCode, 'UI_HOST_API_STALE')
+    }
+    assert.deepEqual(calls, ['detail', 'detail'])
+  } finally { await plane.ctx.fiber.dispose() }
+})
+
 test('recipe_parameters refuses old Hosts and forwards controlled geometry conflicts', async () => {
   for (const studio of [{}, { recipeParameterEditingSupported: true,
     updateRecipeParameters() { throw new BlenderError('RECIPE_PARAMETER_CONFLICT', 'manual geometry changed') } }]) {

@@ -278,8 +278,10 @@ function recipeParameters(ctx) {
       'Read first to obtain current revision, parameter IDs, actual saved values and allowed ranges. ' +
       'Saving needs that exact baseRevision and numeric parameters. It updates the same project, preserves independent ' +
       'materials, bevels, photography and history, and refuses manually conflicting controlled geometry. ' +
+      'Use read-only tools to verify saved values. Use save only for a dimension change requested by the user. ' +
       'A scene without declared assembly controls returns available:false; do not invent parameters or replace the project. ' +
-      'Saving compiles a checkpoint and preview by default and can attach that existing preview for inspection; explicit false flags can request a data-only revision. ' +
+      'Saving compiles a checkpoint and preview by default and can attach that existing preview for inspection. ' +
+      'If the user wants a specific view, choose previewCameraId from the saved previewCameraIds returned by read. Explicit false flags can request a data-only revision. ' +
       'Use a unique idempotencyKey per user save and reuse it only when retrying the same intent.',
     parameters: {
       action: { type: 'string', enum: ['read', 'save'], description: 'read (default) is read-only; save creates one atomic revision.' },
@@ -290,6 +292,7 @@ function recipeParameters(ctx) {
       idempotencyKey: { type: 'string', description: 'A unique save intent; reuse for its retry, not for a new edit after restoring history.' },
       saveCheckpoint: { type: 'boolean', description: 'Save a Blender checkpoint (default true).' },
       renderPreview: { type: 'boolean', description: 'Render an actual new preview (default true).' },
+      previewCameraId: { type: 'string', description: 'Camera for the saved preview. Select an ID from the saved controls. Requires preview rendering and applies to save only.' },
     },
     output: TOOL_OUTPUT_WITH_IMAGE,
     async execute(args, exec) {
@@ -299,16 +302,23 @@ function recipeParameters(ctx) {
         if (resolved.studio.recipeParameterEditingSupported !== true) throw new BlenderError('RECIPE_PARAMETER_UNAVAILABLE', 'Update the Host to edit saved assembly dimensions')
         const action = args.action ?? 'read'
         if (!['read', 'save'].includes(action)) throw new BlenderError('RECIPE_PARAMETER_INVALID', 'Choose read or save')
+        if (args.previewCameraId !== undefined) {
+          if (action !== 'save') throw new BlenderError('RECIPE_PARAMETER_INVALID', 'A preview camera applies only when saving.')
+          if (resolved.studio.previewCameraSelectionSupported !== true) {
+            throw new BlenderError('UI_HOST_API_STALE', 'Update the Host to select a camera when saving a preview.')
+          }
+        }
         const result = action === 'read'
           ? resolved.studio.getRecipeParameters(args.projectId, { revision: args.revision })
           : resolved.studio.updateRecipeParameters({ projectId: args.projectId, baseRevision: args.baseRevision,
             parameters: args.parameters, idempotencyKey: args.idempotencyKey,
             saveCheckpoint: args.saveCheckpoint !== false, renderPreview: args.renderPreview !== false,
-            signal: exec?.signal })
+            ...definedFields({ previewCameraId: args.previewCameraId }), signal: exec?.signal })
         const { data, canonicalWarnings } = await canonicalCall(result, warning)
         const value = { ok: true, text: renderSuccess(action === 'read' ? 'Saved assembly controls.' : 'Assembly dimensions saved.', data, { warnings: canonicalWarnings }), data }
         return action === 'save' && args.renderPreview !== false
-          ? await attachCommittedPreview(ctx, exec, resolved, value, { projectId: args.projectId, summary: data }) : value
+          ? await attachCommittedPreview(ctx, exec, resolved, value, { projectId: args.projectId, summary: data,
+            cameraId: args.previewCameraId }) : value
       } catch (cause) { return { ok: false, ...renderFailure(cause, 'RECIPE_PARAMETER_FAILED') } }
     },
     presentCall: args => ({ card: 'generic', title: args?.action === 'save' ? 'Save assembly dimensions' : 'Read assembly dimensions',
@@ -322,7 +332,7 @@ function recipeList(ctx) {
     description:
       'List locally available, validated product recipes without launching Blender or creating a project. ' +
       'Returns recipes with id, version, digest, title, author, declared license, source, preview URL and ' +
-      'parameter IDs, types, defaults and allowed ranges, plus errors for packages that could not be accepted. ' +
+      'parameter IDs, types, defaults and allowed ranges, previewCameraIds and errors for packages that could not be accepted. ' +
       'Internal geometry binding maps stay in the Host and saved recipe source. Content hashes ' +
       'check loaded bytes; they do not certify authorship or artistic quality. Use the returned id, version ' +
       'and digest together in blender_project_create.recipe. Only pass parameter IDs and ranges declared ' +
@@ -360,7 +370,8 @@ function projectCreate(ctx) {
       'in full. For an existing product design, call blender_recipe_list and pass its id/version/digest ' +
       'as recipe, with only its declared parameter overrides. recipe and sceneSpec are mutually exclusive. ' +
       'When the brief asks for an editable Blender file and a preview, set saveCheckpoint:true and ' +
-      'renderPreview:true together to save both in this creation. The saved preview can be attached in this result; inspect it before rendering that view again. Inspect those returned receipts before ' +
+      'renderPreview:true together to save both in this creation. For a requested view, choose previewCameraId from the recipe previewCameraIds or the supplied SceneSpec. ' +
+      'The saved preview can be attached in this result. Inspect the returned receipts before ' +
       'reading a full scene or starting another render. ' +
       'Omit both to start from a minimal renderable scaffold and build up with ' +
       'blender_scene_patch; pass one only when you already know the whole scene. ' +
@@ -409,6 +420,7 @@ function projectCreate(ctx) {
         description:
           'Also render the preview profile now, so the first revision already has a viewable image. Default false.',
       },
+      previewCameraId: { type: 'string', description: 'Camera for the first saved preview. Omit to use the default camera. Requires renderPreview:true.' },
       creationKey: {
         type: 'string',
         description: 'Optional stable key for this creation intent (1–128 characters, no control characters). Reuse it with the same inputs when retrying an uncertain result. A completed request opens the same project without another compile or render; a new project needs a new key. Recovery returns its current saved revision.',
@@ -423,6 +435,9 @@ function projectCreate(ctx) {
         if (args.creationKey !== undefined && resolved.studio.creationRequestProtocol !== CREATION_REQUEST_VERSION) {
           throw new BlenderError('UI_HOST_API_STALE', 'The running Host cannot recover keyed creation requests. Update DeepBlend and restart the profile before retrying.')
         }
+        if (args.previewCameraId !== undefined && resolved.studio.previewCameraSelectionSupported !== true) {
+          throw new BlenderError('UI_HOST_API_STALE', 'Update the Host to select a camera when saving a preview.')
+        }
         const { data, canonicalWarnings } = await canonicalCall(resolved.studio.createProject({
           ...definedFields({
             title: args.title,
@@ -432,6 +447,7 @@ function projectCreate(ctx) {
             projectId: args.projectId,
             creationKey: args.creationKey,
             saveCheckpoint: args.saveCheckpoint,
+            previewCameraId: args.previewCameraId,
           }),
           renderPreview: args.renderPreview === true,
           signal: exec.signal,
@@ -459,7 +475,8 @@ function projectCreate(ctx) {
           data,
         }
         return args.renderPreview === true
-          ? await attachCommittedPreview(ctx, exec, resolved, value, { projectId: data.projectId, summary: data.revision }) : value
+          ? await attachCommittedPreview(ctx, exec, resolved, value, { projectId: data.projectId, summary: data.revision,
+            cameraId: args.previewCameraId }) : value
       } catch (cause) {
         const failure = renderFailure(cause, 'PROJECT_CREATE_FAILED')
         return { ok: false, ...failure }

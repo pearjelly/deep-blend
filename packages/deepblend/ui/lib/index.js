@@ -549,7 +549,7 @@ export function statusForError(error) {
   if (error?.code?.startsWith('SNAPSHOT_') && error.code !== 'SNAPSHOT_IO') return 409
   const referenceStatuses = { ASSET_REQUEST_INVALID: 400, ASSET_CONTENT_MISMATCH: 415, ASSET_TOO_LARGE: 413,
     CREATION_REQUEST_INVALID: 400, CREATION_REQUEST_CONFLICT: 409, PROJECT_ID_INVALID: 400,
-    ASSET_FORMAT_UNAVAILABLE: 415, SCENE_VALIDATION_FAILED: 422, SCENE_SPEC_INVALID: 422, PATCH_TARGET_MISSING: 422,
+    ASSET_FORMAT_UNAVAILABLE: 415, SCENE_VALIDATION_FAILED: 422, SCENE_SPEC_INVALID: 422, SCENE_CAMERA_MISSING: 422, PATCH_TARGET_MISSING: 422,
     PATH_SEGMENT_INVALID: 400, ASSET_HASH_MISMATCH: 409, ASSET_SOURCE_NOT_FOUND: 404 }
   if (referenceStatuses[error.code]) return referenceStatuses[error.code]
   if (error.code === 'RECIPE_NOT_FOUND') return 404
@@ -843,6 +843,9 @@ export function createHandlers(ctx) {
       if (body.creationKey !== undefined && studio().creationRequestProtocol !== CREATION_REQUEST_VERSION) {
         throw new BlenderError('UI_HOST_API_STALE', 'The running Host does not support creation recovery. Restart the profile with the updated DeepBlend packages before retrying.')
       }
+      if (body.previewCameraId !== undefined && studio().previewCameraSelectionSupported !== true) {
+        throw new BlenderError('UI_HOST_API_STALE', 'Update the Host to select a camera when saving a preview.')
+      }
       const created = await studio().createProject({
         title: body.title,
         goal: body.goal,
@@ -850,6 +853,7 @@ export function createHandlers(ctx) {
         recipe: body.recipe,
         projectId: body.projectId,
         creationKey: body.creationKey,
+        ...(body.previewCameraId === undefined ? {} : { previewCameraId: body.previewCameraId }),
         saveCheckpoint: true,
         renderPreview: body.renderPreview === true,
       })
@@ -1079,6 +1083,9 @@ export function createHandlers(ctx) {
     },
     'project.recipeParameters.update': async ({ params, body }) => {
       if (studio().recipeParameterEditingSupported !== true) throw new BlenderError('UI_HOST_API_STALE', 'Update the Host to edit assembly dimensions')
+      if (body.previewCameraId !== undefined && studio().previewCameraSelectionSupported !== true) {
+        throw new BlenderError('UI_HOST_API_STALE', 'Update the Host to select a camera when saving a preview.')
+      }
       return { revision: await studio().updateRecipeParameters({ ...body, projectId: params.projectId,
         saveCheckpoint: true, renderPreview: true }) }
     },

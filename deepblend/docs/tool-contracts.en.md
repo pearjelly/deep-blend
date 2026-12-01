@@ -20,13 +20,13 @@ Probe the actual Blender installation, engines, devices and formats before promi
 
 ### `blender_recipe_list`
 
-No parameters. Returns registered local recipes, identity/version/digest, author/license, preview and parameter definitions, plus individual loading errors. It does not search arbitrary paths. Use the returned identity in project creation.
+No parameters. Returns registered local recipes, identity/version/digest, author/license, preview, parameter definitions and `previewCameraIds`, plus individual loading errors. It does not search arbitrary paths. Use the returned identity in project creation.
 
 ### `blender_project_create`
 
 Requires a `title`. Choose either `recipe:{id,version,digest,parameters?}` or a complete `sceneSpec`, never both. Omitting both creates the minimal renderable scene. `goal` is saved verbatim rather than compiled. An explicit project ID can receive a numeric suffix on collision. Checkpoint saving defaults true; preview rendering defaults false. A stable `creationKey` lets an identical retry recover the saved project after a lost response; use a new key for a new creation.
 
-Creation saves r0001 and records the recipe lock when applicable. An image failure is not grounds for duplicating a project that has already saved successfully.
+With `renderPreview:true`, optional `previewCameraId` selects a camera from the recipe or supplied scene. Creation saves r0001 and records the recipe lock when applicable. An image failure is not grounds for duplicating a project that has already saved successfully.
 
 ### `blender_project_get`
 
@@ -58,7 +58,7 @@ Requires `projectId`, the just-read `baseRevision` and `operations`. At least on
 
 ### `blender_recipe_parameters`
 
-Requires a project. Read first (`action:"read"`, the default), optionally selecting a historical revision. `available:false` means the project/recipe does not expose supported geometry bindings. Save with `action:"save"`, the returned current `baseRevision`, a `parameters` object, and a new save identity. Checkpoint and preview default true.
+Requires a project. Read first (`action:"read"`, the default), optionally selecting a historical revision. `available:false` means the project/recipe does not expose supported geometry bindings. Save with `action:"save"`, the returned current `baseRevision`, a `parameters` object, and a new save identity. Checkpoint and preview default true. For a specific view, pass `previewCameraId` from the saved controls' `previewCameraIds`. Save and preview use the same revision.
 
 Saving changes dimensions together while preserving independent appearance, photography and history. Manual changes to controlled geometry cause `RECIPE_PARAMETER_CONFLICT` rather than being overwritten. The receipt's `placementChanges` and `generatorChangedEntityIds` describe saved spec differences; they are not measured contact/clearance. `linkedAnimationTracks` comes from the selected saved scene, not assumed recipe defaults. Reopen at multiple frames when verifying motion.
 
@@ -185,9 +185,9 @@ The following lists every declared top-level parameter, including optional ones.
 | `blender_capabilities` | `refresh` |
 | `blender_camera_fit` | `projectId`, `baseRevision`, `entityIds`, `cameraId`, `fittedCameraId`, `frame`, `margin`, `renderPreview`, `idempotencyKey` |
 | `blender_place_on_surface` | `projectId`, `baseRevision`, `subjectEntityId`, `scope`, `pose`, `supportEntityId`, `frame`, `clearanceMm`, `renderPreview`, `cameraId`, `idempotencyKey` |
-| `blender_recipe_parameters` | `action`, `projectId`, `revision`, `baseRevision`, `parameters`, `idempotencyKey`, `saveCheckpoint`, `renderPreview` |
+| `blender_recipe_parameters` | `action`, `projectId`, `revision`, `baseRevision`, `parameters`, `idempotencyKey`, `saveCheckpoint`, `renderPreview`, `previewCameraId` |
 | `blender_recipe_list` | None |
-| `blender_project_create` | `title`, `goal`, `sceneSpec`, `recipe`, `projectId`, `saveCheckpoint`, `renderPreview`, `creationKey` |
+| `blender_project_create` | `title`, `goal`, `sceneSpec`, `recipe`, `projectId`, `saveCheckpoint`, `renderPreview`, `previewCameraId`, `creationKey` |
 | `blender_project_get` | `projectId`, `revision` |
 | `blender_scene_get` | `projectId`, `revision`, `sourceEntityId`, `sourceOffset`, `sourceLimit`, `geometryEntityIds`, `geometryFrame`, `geometryCameraId`, `geometryCameraMargin`, `geometryAssetInstanceIds`, `geometryObjectAxes`, `geometryOnly`, `geometryCompareRevision`, `geometryAssemblyPairs`, `geometrySurfaceSamples`, `full` |
 | `blender_scene_patch` | `projectId`, `baseRevision`, `operations`, `entityCopies`, `entityCopyOffset`, `note`, `actor`, `stage`, `idempotencyKey`, `saveCheckpoint`, `renderPreview` |

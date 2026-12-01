@@ -639,6 +639,7 @@ export default class BlenderStudio extends Service {
    * @param {string} [request.creationKey] - a stable key reused only for the same creation intent.
    * @param {boolean} [request.saveCheckpoint]
    * @param {boolean} [request.renderPreview]
+   * @param {string} [request.previewCameraId] - a camera in the new scene, when rendering a preview.
    * @param {AbortSignal} [request.signal]
    * @returns {Promise<Record<string, unknown>>}
    */
@@ -663,6 +664,7 @@ export default class BlenderStudio extends Service {
   get creationRequestProtocol() { return CREATION_REQUEST_VERSION }
   get cameraTargetResetSupported() { return CAMERA_UPDATE_FIELDS.includes('clearTarget') }
   get recipeParameterEditingSupported() { return true }
+  get previewCameraSelectionSupported() { return true }
   get surfacePlacementSupported() { return true }
   get assemblyPlacementSupported() { return true }
   get cameraFitSupported() { return true }
@@ -862,6 +864,7 @@ export default class BlenderStudio extends Service {
       recipe: { id: context.lock.id, version: context.lock.version }, valuesSha256: resolved.recipe.valuesSha256,
       parameters: definitions.map(parameter => ({ id: parameter.id, title: parameter.title, type: parameter.type,
         minimum: parameter.minimum, maximum: parameter.maximum, default: parameter.default, value: resolved.values[parameter.id] })),
+      previewCameraIds: (currentSpec.cameras ?? []).map(camera => camera.id),
       conflicts, linkedAnimationTracks, animationSource: 'saved-scene-spec' }
   }
 
@@ -895,7 +898,7 @@ export default class BlenderStudio extends Service {
         || typeof request.projectId !== 'string' || !/^r[0-9]{4,}$/.test(request.baseRevision ?? '')
         || ['saveCheckpoint', 'renderPreview'].some(key => request[key] !== undefined && typeof request[key] !== 'boolean')
         || request.idempotencyKey !== undefined && typeof request.idempotencyKey !== 'string'
-        || Object.keys(request).some(key => !['projectId', 'baseRevision', 'parameters', 'saveCheckpoint', 'renderPreview', 'idempotencyKey', 'signal', 'projectsRoot'].includes(key))) {
+        || Object.keys(request).some(key => !['projectId', 'baseRevision', 'parameters', 'saveCheckpoint', 'renderPreview', 'previewCameraId', 'idempotencyKey', 'signal', 'projectsRoot'].includes(key))) {
       throw new BlenderError('RECIPE_PARAMETER_INVALID', 'Expected a bounded recipe parameter request')
     }
     const { signal, ...input } = request

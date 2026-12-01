@@ -1,0 +1,92 @@
+{
+  "status": "passed",
+  "checks": [
+    "catalog discovers both saved camera IDs",
+    "an invalid named camera is rejected before creating a project",
+    "saved sizing controls discover the camera and width without a SceneSpec read",
+    "the same create key plays back the committed view",
+    "resize replays the same file and a different camera cannot use that key",
+    "both commits have exactly one real detail PNG and the native pixels changed",
+    "the original files and both revisions\u2019 camera, light and material data remain unchanged",
+    "independent Blender reopening confirms both spacings, seven closed timber parts and twelve joints"
+  ],
+  "previews": [
+    {
+      "revision": "r0001",
+      "path": "revisions/r0001/previews/detail.png",
+      "frame": 2,
+      "width": 720,
+      "height": 540,
+      "samples": 24,
+      "sha256": "a6ac0d57f533b2af53491c17ff3ba2b2b7c746b819aad9e2056e466a3d91a327"
+    },
+    {
+      "revision": "r0002",
+      "path": "revisions/r0002/previews/detail.png",
+      "frame": 2,
+      "width": 720,
+      "height": 540,
+      "samples": 24,
+      "sha256": "870a6113b5147ac7989b693bb1107bf6ac30172ce429be142ca1a4de6331c85b"
+    }
+  ],
+  "native": {
+    "creation": {
+      "boundsMm": [
+        240,
+        240,
+        20
+      ],
+      "closedComponents": {
+        "longitudinal-slats": 4,
+        "cross-slats": 3
+      },
+      "spacingMm": 70,
+      "lower": "cross-slats",
+      "edgeWidthMm": 0.75,
+      "degenerateUvTriangles": 0,
+      "cornerNormalsValid": true,
+      "crossCentersMm": [
+        -70,
+        0,
+        70
+      ],
+      "crossings": 12,
+      "sampledCells": 126,
+      "overlapCells": 0
+    },
+    "revision": {
+      "boundsMm": [
+        240,
+        240,
+        20
+      ],
+      "closedComponents": {
+        "longitudinal-slats": 4,
+        "cross-slats": 3
+      },
+      "spacingMm": 64,
+      "lower": "cross-slats",
+      "edgeWidthMm": 0.75,
+      "degenerateUvTriangles": 0,
+      "cornerNormalsValid": true,
+      "crossCentersMm": [
+        -64,
+        0,
+        64
+      ],
+      "crossings": 12,
+      "sampledCells": 126,
+      "overlapCells": 0
+    }
+  },
+  "schemaVersion": "deepblend.commit-camera-preview/v1",
+  "candidateVersion": "0.33.0",
+  "checkedAt": "2026-11-27T19:25:15.865521+00:00",
+  "scope": "Two real commits through the DSH owner-authorized HTTP routes, replays and source protection. Blender reopened both saved meshes independently.",
+  "sourceSha256": {
+    "packages/deepblend/host/lib/revision-transaction.js": "75c70ea6543848f356802e07b925180fcc2ac259ce5a8c99adc44cd13aff5668",
+    "packages/deepblend/host/lib/creation-request.js": "430e30a5f95ec8083b60a9c06dafb1cd9f923413fb8930149f2ce8a43d1bba2b",
+    "packages/deepblend/ui/lib/index.js": "9ba741a81e173957c9f119ce2e73a23594215cf52ee60b34e244f2a140bc53b6"
+  }
+}
