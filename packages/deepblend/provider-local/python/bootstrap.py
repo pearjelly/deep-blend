@@ -543,6 +543,16 @@ def write_checkpoint(path):
         bpy.context.preferences.filepaths.save_version = 0
     except Exception:
         pass
+    # Blender's factory Shading workspace can embed the current user's home
+    # directory in the file browser. Put newly generated checkpoints in a
+    # project-relative workspace so the saved file can be shared.
+    for screen in bpy.data.screens:
+        for area in screen.areas:
+            for space in area.spaces:
+                if space.type == "FILE_BROWSER" and space.params is not None:
+                    directory = os.fsdecode(space.params.directory)
+                    if not directory.startswith("//") and os.path.isabs(directory):
+                        space.params.directory = b"//"
     bpy.ops.wm.save_as_mainfile(filepath=path, compress=False, copy=False)
     # `save_as_mainfile` can still emit a backup when the preference is read-only;
     # removing it is cheaper than trusting the preference to have taken effect.
