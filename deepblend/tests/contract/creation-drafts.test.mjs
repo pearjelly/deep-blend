@@ -56,6 +56,41 @@ function fill(h, title = 'Warm lamp') {
   h.store.actions.setForm('goal', 'Keep the warm studio brief'); h.store.actions.setRecipeParameter('exposure', .3)
 }
 
+test('English recipe labels cover stock controls and preserve author-supplied content', async t => {
+  const catalog = new RecipeCatalog().list()
+  const lamp = catalog.recipes.find(recipe => recipe.id === 'deepblend.metal-lamp')
+  const custom = { ...lamp, id: 'example.custom-lamp', title: '作者的台灯', description: '作者自己的说明' }
+  const recipes = { ...catalog, recipes: [...catalog.recipes, custom] }
+  const frozen = structuredClone(recipes)
+  const originalText = value => typeof value === 'string' && /\p{Script=Han}/u.test(value)
+  const h = await client(t, new Storage(), { recipes })
+  for (const recipe of catalog.recipes) {
+    h.store.actions.selectRecipe(recipe)
+    const nodes = h.nodes()
+    const card = nodes.find(node => node.props['data-recipe'] === recipe.id)
+    const heading = card.children.find(node => node.tag === 'h5').children[0]
+    const description = card.children.find(node => node.tag === 'details').children
+      .find(node => node.props?.className?.includes('db-recipe-description')).children[0]
+    assert.ok(heading && !originalText(heading), recipe.id)
+    assert.ok(description && !originalText(description), recipe.id)
+    for (const parameter of recipe.parameters) {
+      const input = nodes.find(node => node.props['data-field'] === 'recipe-' + parameter.id)
+      assert.ok(input.props['aria-label'] && !originalText(input.props['aria-label']), `${recipe.id}/${parameter.id}`)
+      if (parameter.description) {
+        const label = nodes.find(node => node.tag === 'label' && node.children.includes(input))
+        const help = label.children.find(node => node?.tag === 'span').children[0]
+        assert.ok(help && !originalText(help), `${recipe.id}/${parameter.id} help`)
+      }
+    }
+  }
+  h.store.actions.selectRecipe(custom)
+  const nodes = h.nodes()
+  assert.equal(nodes.find(node => node.props['data-recipe'] === custom.id).children.find(node => node.tag === 'h5').children[0], custom.title)
+  assert.equal(nodes.find(node => node.props['data-field'] === 'recipe-shade-diameter-mm').props['aria-label'], lamp.parameters[0].title)
+  assert.deepEqual(recipes, frozen)
+  assert.deepEqual(h.posts, [])
+})
+
 test('unsent creation inputs survive a new store but restoring remains explicit and read-only', async t => {
   const storage = new Storage(), first = await client(t, storage); fill(first)
   const saved = records(storage, first.root)[0].data
