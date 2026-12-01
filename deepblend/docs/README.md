@@ -21,7 +21,7 @@ Follow the [quick start](quick-start.md), then choose the task below. These are 
 | --- | --- |
 | Install the published plugin / 安装正式插件 | [Quick start · 快速开始](quick-start.md) |
 | Check tools and find installation blockers / 检查工具与安装问题 | [Environment check · 环境自检](environment-check.md) |
-| Make your first product scene / 完成第一件作品 | [Lamp creation · 台灯完整首作（候选版本）](first-product-creation.md) |
+| Make your first product scene / 完成第一件作品 | [Lamp creation · 台灯完整首作](first-product-creation.md) |
 | Practice geometry and fixed-view comparison / 练习几何和固定视角对比 | [Glazed cup exercise · 青釉杯练习](creator-tutorial.md) |
 | Learn the workbench / 熟悉工作台 | [Usage · 操作指南](usage.md) |
 | Continue after creation fails / 创建失败后继续 | [Creation recovery · 创建恢复](creation-recovery.md) |
@@ -38,7 +38,7 @@ Follow the [quick start](quick-start.md), then choose the task below. These are 
 | Recover a render or continue delivery / 恢复渲染与交付 | [Recovery · 故障与恢复](recovery.md) |
 
 Use the English guides above for the core workflow. Specialist guides and original experiment records below are primarily in Chinese; commands and API names remain in English.
-首次使用先从台灯创建实际预览；候选版本的完整首作教程继续到三图、短片和可编辑工程。杯子保留为练习，已知接缝问题尚未质量放行。安装错误、空面板和中断任务的下一步见恢复指南。
+首次使用先从台灯创建实际预览，再按完整首作教程交付三张图片、短片和可编辑工程。杯子是几何练习，杯柄接缝有已知问题。遇到安装错误、空面板或任务中断时，可查恢复指南。
 
 ## Build on DeepBlend / 扩展与贡献
 
