@@ -368,25 +368,30 @@
   ],
   "installedTarballFileCount": 474,
   "community": {
+    "pullRequestUrl": "https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/20441",
+    "number": 20441,
+    "head": "3ea60de65f1076231a4f0c1a49c14fc09382a0bf",
     "source": "bf0ef160c0037af2dcf6232cd2a14df4eadf25c2",
-    "state": "AWAITING_SUBMISSION",
-    "previousNumber": 20434,
-    "previousPullRequestUrl": "https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/20434",
-    "previousMerged": true,
+    "state": "OPEN",
+    "changedKeys": [
+      "description.en",
+      "description.zh"
+    ],
+    "submittedAt": "2026-12-01T21:07:18.236826+00:00",
     "catalogs": [
       {
         "url": "https://awesome-dsh-plugin.com/index.json",
         "name": "@deepblend/dsh-blender-bundle",
         "version": "0.31.0",
         "sha256": "36e0980ff7a4e40b26751ab17e535d0021cb077a28acc618b59c2dda9b04d634",
-        "checkedAt": "2026-12-01T21:06:29.764943+00:00"
+        "checkedAt": "2026-12-01T21:07:22.205774+00:00"
       },
       {
         "url": "https://awesome-dsh-plugin.com/plugins.json",
         "name": "deep-blend#bundle",
         "version": "0.31.0",
         "sha256": "15dc94565ecfff23a8aa9ae274935bc5e25b0df41149f826e97166bfa1bdc286",
-        "checkedAt": "2026-12-01T21:06:31.075788+00:00"
+        "checkedAt": "2026-12-01T21:07:23.517521+00:00"
       }
     ]
   },
