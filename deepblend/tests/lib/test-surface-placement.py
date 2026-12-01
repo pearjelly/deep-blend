@@ -158,6 +158,14 @@ class PlacementMathTests(unittest.TestCase):
         result = self.assert_result([triangle(footprint, 2)], support, -2)
         self.assertEqual(result['statistics']['candidatePairs'], 1)
 
+    def test_inclined_bound_skips_dominated_pairs_and_keeps_later_higher_contact(self):
+        support = [triangle(((-100, -100), (100, -100), (0, 100)), lambda x, y: x + 2 * y)]
+        first = triangle(((0, 0), (1, 0), (0, 1)), 0)
+        dominated = triangle(((-10, -10), (-9, -10), (-10, -9)), .25)
+        later = triangle(((5, 0), (6, 0), (5, 1)), 1)
+        result = self.assert_result([first, *([dominated] * 1000), later], support, 6)
+        self.assertEqual(result['statistics']['candidatePairs'], 2)
+
     def test_lowest_uncovered_vertex_cannot_prune_later_true_contact(self):
         subject = [triangle(((0, 0), (4, 0), (0, 4)), lambda x, y: 2 * x + 2 * y),
                    triangle(((1.5, 1.5), (1.6, 1.5), (1.5, 1.6)), 2)]
