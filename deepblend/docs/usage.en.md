@@ -18,6 +18,14 @@ You can instead ask the agent, for example:
 
 This is an example request, not a recorded run. In Plan mode, the agent proposes a plan before making changes. The normal loop is read the scene, apply a bounded edit, render a preview, inspect it, and repeat. See [tool contracts](tool-contracts.en.md) for exact calls.
 
+### Preview and export a walnut trivet
+
+In 0.34.0 and later, recipes with multiple cameras let you choose a **Preview camera** when creating a project or saving its assembly dimensions. **Default camera** uses the scene's active camera. Choosing another camera for the preview keeps the scene's active camera for later renders.
+
+1. In **Start**, choose **Walnut trivet**. Set **Slat spacing** to 70 mm and **Edge width** to 0.75 mm, choose the `detail` camera, and click **Create and preview**.
+2. Open **Adjust → Resize the assembly**. Change **Slat spacing** to 64 mm, choose `detail` again, and click **Save assembly dimensions and preview**. The two saved versions show the spacing change from the same angle.
+3. Open **Revisions → Save an editable copy**. Check that **Saved version** shows the current version, `r0002`. Click **Prepare download**, then **Download ZIP**. Extract the ZIP and open `revisions/r0002/scene.blend` in Blender.
+
 ## Finding your work
 
 The workbench exposes projects, scene editing, preview comparisons, jobs, QA and saved versions. The current layout also provides Adjust tools for photography and lighting. These views read authoritative Host state.

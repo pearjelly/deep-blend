@@ -716,6 +716,9 @@ window.__ModuleLoader__.load({
       'recipes.parameters': '调整配方',
       'recipes.previewNote': '示例图展示默认参数。切换配方会保留各自的调整，恢复默认值只影响当前配方。创建后会渲染你的设置，耗时取决于设备。',
       'recipes.createPreview': '创建并生成预览',
+      'recipes.previewCamera': '预览机位',
+      'recipes.defaultCamera': '默认机位',
+      'recipes.previewCameraUnavailable': '此机位已不可用，请重新选择。',
       'recipes.creatingPreview': '正在创建并渲染…',
       'recipes.stale': '选中的配方已更新或不可用，请重新选择。',
       'recipes.range': '范围：{min}–{max}',
@@ -1651,6 +1654,9 @@ window.__ModuleLoader__.load({
       'recipes.parameters': 'Customize recipe',
       'recipes.previewNote': 'Images show default parameters. Switching recipes keeps each set of edits; reset affects only the current recipe. Creating a project renders your settings; time depends on your device.',
       'recipes.createPreview': 'Create and preview',
+      'recipes.previewCamera': 'Preview camera',
+      'recipes.defaultCamera': 'Default camera',
+      'recipes.previewCameraUnavailable': 'This camera is no longer available. Choose another camera.',
       'recipes.creatingPreview': 'Creating and rendering…',
       'recipes.stale': 'The selected recipe changed or is unavailable. Please select it again.',
       'recipes.range': 'Range: {min}–{max}',
@@ -2142,9 +2148,13 @@ window.__ModuleLoader__.load({
     const creationRecipeReference = recipe => recipe ? { id: recipe.id, version: recipe.version, digest: recipe.digest } : null
     const recipeChoiceIdentity = recipe => creationSignature(creationRecipeReference(recipe))
     const copyRecipeParameters = values => Object.fromEntries(Object.entries(values).map(([key, value]) => [key, Array.isArray(value) ? [...value] : value]))
-    const rememberRecipeChoice = (choices, recipe, parameters) => !recipe ? choices : [
+    const validPreviewCameraId = value => typeof value === 'string' && value.length > 0 && value.length <= 128
+    const previewCameraOptions = (state, source) => state.previewCameraSelectionSupported && Array.isArray(source?.previewCameraIds)
+      ? source.previewCameraIds : []
+    const previewCameraValid = (state, source, value) => !value || previewCameraOptions(state, source).includes(value)
+    const rememberRecipeChoice = (choices, recipe, parameters, previewCameraId) => !recipe ? choices : [
       ...choices.filter(choice => recipeChoiceIdentity(choice.recipe) !== recipeChoiceIdentity(recipe)),
-      { recipe: creationRecipeReference(recipe), parameters: copyRecipeParameters(parameters) },
+      { recipe: creationRecipeReference(recipe), parameters: copyRecipeParameters(parameters), ...(previewCameraId ? { previewCameraId } : {}) },
     ]
     function validRecipeChoices(choices) {
       if (choices === undefined) return true // Existing 0.3.6 browser drafts contain only their selected recipe.
@@ -2152,7 +2162,8 @@ window.__ModuleLoader__.load({
       const seen = new Set()
       return choices.every(choice => {
         if (!choice || !choice.recipe || !validCreationRecipeReference(choice.recipe)
-          || Object.keys(choice).some(key => !['recipe', 'parameters'].includes(key))
+          || Object.keys(choice).some(key => !['recipe', 'parameters', 'previewCameraId'].includes(key))
+          || (choice.previewCameraId !== undefined && !validPreviewCameraId(choice.previewCameraId))
           || !choice.parameters || typeof choice.parameters !== 'object' || Array.isArray(choice.parameters)) return false
         const key = recipeChoiceIdentity(choice.recipe)
         if (seen.has(key)) return false
@@ -2176,12 +2187,14 @@ window.__ModuleLoader__.load({
     }
     function creationDraftForms(forms) {
       const snapshot = { title: forms.title, goal: forms.goal,
-        recipe: creationRecipeReference(forms.recipe), recipeParameters: forms.recipeParameters }
+        recipe: creationRecipeReference(forms.recipe), recipeParameters: forms.recipeParameters,
+        ...(forms.previewCameraId ? { previewCameraId: forms.previewCameraId } : {}) }
       creationDraftJson(snapshot)
       return editorClone(snapshot)
     }
     const creationRequestBody = forms => editorClone({ title: forms.title.trim(),
       goal: forms.goal.length > 0 ? forms.goal : undefined, renderPreview: Boolean(forms.recipe),
+      previewCameraId: forms.recipe && forms.previewCameraId ? forms.previewCameraId : undefined,
       recipe: forms.recipe ? { ...creationRecipeReference(forms.recipe), parameters: forms.recipeParameters } : undefined })
     function validCreationRecipeReference(recipe) {
       return recipe === null || Boolean(recipe && typeof recipe === 'object' && !Array.isArray(recipe)
@@ -2197,7 +2210,8 @@ window.__ModuleLoader__.load({
           || (draft.ownerActive !== undefined && typeof draft.ownerActive !== 'boolean')
           || !Number.isFinite(Date.parse(draft.savedAt)) || !forms || typeof forms.title !== 'string'
           || typeof forms.goal !== 'string' || !validCreationRecipeReference(forms.recipe)
-          || Object.keys(forms).some(key => !['title', 'goal', 'recipe', 'recipeParameters'].includes(key))
+          || Object.keys(forms).some(key => !['title', 'goal', 'recipe', 'recipeParameters', 'previewCameraId'].includes(key))
+          || (forms.previewCameraId !== undefined && (!forms.recipe || !validPreviewCameraId(forms.previewCameraId)))
           || !forms.recipeParameters || typeof forms.recipeParameters !== 'object' || Array.isArray(forms.recipeParameters)
           || !validRecipeChoices(draft.recipeChoices)) return null
         const attempt = draft.attempt
@@ -2210,7 +2224,8 @@ window.__ModuleLoader__.load({
             || (body.recipe !== undefined && (!body.recipe || !validCreationRecipeReference(body.recipe)
               || !body.recipe.parameters || typeof body.recipe.parameters !== 'object' || Array.isArray(body.recipe.parameters)))
             || body.renderPreview !== Boolean(body.recipe)
-            || Object.keys(body).some(key => !['title', 'goal', 'recipe', 'renderPreview'].includes(key))
+            || (body.previewCameraId !== undefined && (!body.recipe || !validPreviewCameraId(body.previewCameraId)))
+            || Object.keys(body).some(key => !['title', 'goal', 'recipe', 'renderPreview', 'previewCameraId'].includes(key))
             || attempt.signature !== creationSignature(body)) return null
         }
         return draft
@@ -2469,7 +2484,7 @@ window.__ModuleLoader__.load({
 .db-guide-notes>summary{font-size:11px;min-height:26px!important;padding:4px 0!important;font-weight:400!important}
 .db-guide-notes p{margin:4px 0 8px}
 .db-create-footer{position:sticky;bottom:0;z-index:2;background:var(--db-surface);border-top:1px solid var(--db-border);display:grid;grid-template-columns:minmax(140px,1fr) minmax(160px,1.2fr) auto;gap:12px;align-items:end;margin:16px -18px -16px;padding:14px 18px;border-radius:0 0 12px 12px;box-shadow:0 -5px 18px #00000008}
-.db-create-footer .db-btn{min-height:36px}
+.db-create-footer .db-btn{min-height:36px}.db-create-actions{display:grid;grid-template-columns:minmax(88px,1fr) auto;align-items:end;gap:12px}.db-assembly-actions{margin-top:10px}@media(max-width:340px){.db-create-actions{grid-template-columns:minmax(0,1fr)}}
 .db-recipes{margin-bottom:16px}
 .db-recipe-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:14px}
 .db-recipe{display:flex;flex-direction:column;gap:8px;min-width:0;border:1px solid var(--db-border);border-radius:10px;padding:12px;background:var(--db-surface)}
@@ -3675,10 +3690,10 @@ window.__ModuleLoader__.load({
       const raw = draft.values[parameter.id], value = Number(raw)
       return raw === '' || !Number.isFinite(value) || value < parameter.minimum || value > parameter.maximum
     })
-    function createAssemblyDraft(source, projectsRoot) {
+    function createAssemblyDraft(source, projectsRoot, previewCameraId = '') {
       const values = Object.fromEntries(source.parameters.map(parameter => [parameter.id, parameter.value]))
       return { projectId: source.projectId, projectsRoot, baseRevision: source.revision,
-        parameters: editorClone(source.parameters), values, original: { ...values }, idempotencyKey: newCreationKey(), attempt: null }
+        parameters: editorClone(source.parameters), values, original: { ...values }, previewCameraId, idempotencyKey: newCreationKey(), attempt: null }
     }
     const placementDraftFor = state => state.placementDrafts?.[assemblyKey(state)] || null
     const placementDirty = draft => Boolean(draft && (draft.attempt || draft.supportEntityId
@@ -4039,7 +4054,7 @@ window.__ModuleLoader__.load({
         imageInputProbe: { busy: false, result: null },
         patchDrafts: {},
         recipeChoices: [],
-        forms: { title: '', goal: '', recipe: null, recipeParameters: {}, patch: null, frameStart: '', frameEnd: '', profile: 'preview', renderCamera: '', stillPreset: '', deliveryKind: '' },
+        forms: { title: '', goal: '', recipe: null, recipeParameters: {}, previewCameraId: '', patch: null, frameStart: '', frameEnd: '', profile: 'preview', renderCamera: '', stillPreset: '', deliveryKind: '' },
         busy: { create: false, patch: false, editor: false, assembly: false, placement: false, render: false, restore: false },
         notices: { projects: null, scene: null, preview: null, jobs: null, revisions: null },
       }
@@ -4162,7 +4177,7 @@ window.__ModuleLoader__.load({
 
       const notify = () => {
         if (!creationDraftClosed) data.recipeChoices = rememberRecipeChoice(data.recipeChoices,
-          data.forms.recipe || data.creationDraftMissingRecipe, data.forms.recipeParameters)
+          data.forms.recipe || data.creationDraftMissingRecipe, data.forms.recipeParameters, data.forms.previewCameraId)
         persistCreationDraft()
         const signature = JSON.stringify([data.activeProjectId, data.selected?.scene?.revision, data.view, ...FILE_FIELDS.map(field => fileChoiceAllowed(data, field))])
         if (signature !== fileChoiceSignature) { data.fileChoiceGeneration += 1; fileChoiceSignature = signature }
@@ -4198,6 +4213,12 @@ window.__ModuleLoader__.load({
         if (['projectsRoot', 'storeIdentity', 'activeProjectId', 'currentRevision'].some(key => Object.hasOwn(patch, key) && patch[key] !== data[key])
           || Object.hasOwn(patch, 'view') && patch.view !== 'preview') patch = { ...patch, lighttableSelection: null }
         const next = { ...data, ...patch }
+        if (patch.currentRevision) {
+          const key = snapshotContextKey(next), entry = next.editableSnapshots[key]
+          if (entry?.followCurrentRevision && entry.revision !== patch.currentRevision) {
+            next.editableSnapshots = { ...next.editableSnapshots, [key]: { ...entry, revision: patch.currentRevision } }
+          }
+        }
         if (next.halfLapPreview && halfLapPreviewIntent(next)?.key !== next.halfLapPreview.key) {
           halfLapPreviewController?.abort()
           halfLapPreviewController = undefined
@@ -4331,6 +4352,7 @@ window.__ModuleLoader__.load({
           halfLapPreviewSupported: payload.halfLapPreviewSupported === true,
           timberUvPreviewSupported: payload.timberUvPreviewSupported === true,
           imageInputProbeSupported: payload.imageInputProbeSupported === true,
+          previewCameraSelectionSupported: payload.previewCameraSelectionSupported === true,
           selectedReviewViewsSupported: payload.selectedReviewViewsSupported === true,
           creationRequestProtocol: payload.creationRequestProtocol ?? null,
           cameraTargetResetSupported: payload.cameraTargetResetSupported === true,
@@ -4410,7 +4432,8 @@ window.__ModuleLoader__.load({
           if (source?.available === true && source.projectId === active && source.revision === patch.selected.scene.revision) {
             const key = JSON.stringify([patch.projectsRoot, active]), draft = data.assemblyDrafts[key]
             if ((!draft || !assemblyDirty(draft)) && !data.busy.assembly) {
-              patch.assemblyDrafts = { ...data.assemblyDrafts, [key]: createAssemblyDraft(source, patch.projectsRoot) }
+              const previewCameraId = draft?.baseRevision === source.revision ? draft.previewCameraId : ''
+              patch.assemblyDrafts = { ...data.assemblyDrafts, [key]: createAssemblyDraft(source, patch.projectsRoot, previewCameraId) }
             }
             const placement = data.placementDrafts[key]
             if (source.placement?.available === true && (!placement || !placementDirty(placement)) && !data.busy.placement) {
@@ -4438,7 +4461,7 @@ window.__ModuleLoader__.load({
           if (creationDraftRoot !== null) {
             creationAttempt = null; restoredCreationSource = null; creationDraftId = newCreationKey()
             patch.creationWork = null; patch.creationDraftMissingRecipe = null; patch.recipeChoices = []
-            patch.forms = { ...(patch.forms || data.forms), title: '', goal: '', recipe: null, recipeParameters: {} }
+            patch.forms = { ...(patch.forms || data.forms), title: '', goal: '', recipe: null, recipeParameters: {}, previewCameraId: '' }
           }
           creationDraftRoot = typeof patch.projectsRoot === 'string' && patch.projectsRoot ? patch.projectsRoot : null
           persistedCreationSignature = null
@@ -4504,7 +4527,9 @@ window.__ModuleLoader__.load({
           let handle = null, storageUnavailable = false
           try { handle = storedSnapshots().find(record => record.key === key)?.handle || null } catch { storageUnavailable = true }
           if (handle && (handle.storeIdentity !== data.storeIdentity || handle.projectId !== data.activeProjectId)) handle = null
-          entry = { revision: handle?.revision || data.currentRevision, videoJobId: handle?.videoJobId || null, imageJobIds: handle?.imageJobIds || [], handle, result: null, issue: null, busy: {}, attempt: 0, storageUnavailable }
+          entry = { revision: handle?.revision || data.currentRevision, followCurrentRevision: !handle,
+            videoJobId: handle?.videoJobId || null, imageJobIds: handle?.imageJobIds || [], handle,
+            result: null, issue: null, busy: {}, attempt: 0, storageUnavailable }
         }
         changeSnapshot(key, { ...entry, busy: {} })
         if (entry.handle && running && snapshotSupported(data)) void snapshotRequest('check')
@@ -4539,7 +4564,8 @@ window.__ModuleLoader__.load({
         if (kind === 'prepare' && !entry.handle && !(data.selected?.revisions || []).some(item => item.revision === entry.revision)) return
         const generation = snapshotGeneration
         const attempt = (entry.attempt || 0) + (kind === 'prepare' ? 1 : 0)
-        changeSnapshot(key, { busy: { ...entry.busy, [kind]: true }, issue: null, attempt, ...(kind === 'prepare' ? { result: null } : {}) })
+        changeSnapshot(key, { busy: { ...entry.busy, [kind]: true }, issue: null, attempt,
+          ...(kind === 'prepare' ? { result: null, followCurrentRevision: false } : {}) })
         const stillCurrent = () => generation === snapshotGeneration && key === snapshotContextKey(data) && data.editableSnapshots[key]?.attempt === attempt
         const controller = new AbortController(); snapshotControllers.add(controller)
         let deadline = null, abortListener = null
@@ -4587,7 +4613,8 @@ window.__ModuleLoader__.load({
         if (!entry || snapshotWorking(entry)) return
         if (field === 'revision' && !(data.selected?.revisions || []).some(item => item.revision === value)) return
         if (field === 'videoJobId' && value && !snapshotVideos(data, entry.revision).some(job => job.jobId === value)) return
-        changeSnapshot(key, { [field]: value || null, ...(field === 'revision' ? { videoJobId: null, imageJobIds: [] } : {}) })
+        changeSnapshot(key, { [field]: value || null, followCurrentRevision: false,
+          ...(field === 'revision' ? { videoJobId: null, imageJobIds: [] } : {}) })
       }
       function setSnapshotImage(id, selected) {
         const key = snapshotContextKey(data), entry = data.editableSnapshots[key]
@@ -4596,7 +4623,7 @@ window.__ModuleLoader__.load({
         if (selected && !snapshotImages(data, entry.revision).some(job => job.jobId === id) || !selected && !ids.has(id)) return
         if (selected && ids.size >= 16 && !ids.has(id)) return
         if (selected) ids.add(id); else ids.delete(id)
-        changeSnapshot(key, { imageJobIds: [...ids].sort() })
+        changeSnapshot(key, { imageJobIds: [...ids].sort(), followCurrentRevision: false })
       }
 
       const creationBody = () => creationRequestBody(data.forms)
@@ -4619,8 +4646,9 @@ window.__ModuleLoader__.load({
           const sameInputs = creationSignature(creationBody()) === attempt.signature
           if (attempt.body.recipe) data.recipeChoices = data.recipeChoices.filter(choice =>
             recipeChoiceIdentity(choice.recipe) !== recipeChoiceIdentity(attempt.body.recipe)
-            || creationSignature(choice.parameters) !== creationSignature(attempt.body.recipe.parameters))
-          set({ ...(sameInputs ? { forms: { ...data.forms, title: '', goal: '', recipe: null, recipeParameters: {} } } : {}),
+            || creationSignature(choice.parameters) !== creationSignature(attempt.body.recipe.parameters)
+            || choice.previewCameraId !== attempt.body.previewCameraId)
+          set({ ...(sameInputs ? { forms: { ...data.forms, title: '', goal: '', recipe: null, recipeParameters: {}, previewCameraId: '' } } : {}),
             creationWork: null, projectId: outcome.payload.project.projectId,
             ...(attempt.body.renderPreview ? { view: 'preview', compareMode: 'result' } : {}) })
           if (creationAttempt === attempt) creationAttempt = null
@@ -4632,7 +4660,8 @@ window.__ModuleLoader__.load({
                 && draftStorage?.getItem(sourceKey) === restoredCreationSource.raw) {
                 const remaining = (source.recipeChoices || []).filter(choice => !attempt.body.recipe
                   || recipeChoiceIdentity(choice.recipe) !== recipeChoiceIdentity(attempt.body.recipe)
-                  || creationSignature(choice.parameters) !== creationSignature(attempt.body.recipe.parameters))
+                  || creationSignature(choice.parameters) !== creationSignature(attempt.body.recipe.parameters)
+                  || choice.previewCameraId !== attempt.body.previewCameraId)
                 if (remaining.length) {
                   const raw = JSON.stringify({ ...source, savedAt: new Date().toISOString(), attempt: null, recipeChoices: remaining,
                     forms: { title: '', goal: '', recipe: null, recipeParameters: {} } })
@@ -4979,7 +5008,7 @@ window.__ModuleLoader__.load({
           const job = data.jobs.find(item => item.jobId === jobId && item.revisionId === revision)
           const copy = snapshotJobSelection(data, job)
           if (!copy || copy.disabled) return
-          changeSnapshot(context, copy.selection)
+          changeSnapshot(context, { ...copy.selection, followCurrentRevision: false })
           actions.setView('revisions')
           return true
         },
@@ -4991,6 +5020,11 @@ window.__ModuleLoader__.load({
           if (!draft || data.busy.assembly || draft.attempt || !draft.parameters.some(parameter => parameter.id === id)) return
           set({ assemblyDrafts: { ...data.assemblyDrafts, [assemblyKey(data)]: { ...draft, values: { ...draft.values, [id]: value } } } })
         },
+        setAssemblyPreviewCamera: value => {
+          const draft = assemblyDraftFor(data), source = data.selected?.recipeParameters
+          if (!draft || data.busy.assembly || draft.attempt || !previewCameraValid(data, source, value)) return
+          set({ assemblyDrafts: { ...data.assemblyDrafts, [assemblyKey(data)]: { ...draft, previewCameraId: value } } })
+        },
         resetAssembly: () => {
           const source = data.selected?.recipeParameters
           if (!source?.available || data.busy.assembly) return
@@ -5000,9 +5034,11 @@ window.__ModuleLoader__.load({
           const draft = assemblyDraftFor(data), source = data.selected?.recipeParameters
           if (!draft || data.busy.assembly || assemblyInvalid(draft) || !assemblyDirty(draft)) return
           if (!draft.attempt && (draft.baseRevision !== source?.revision || source?.conflicts?.length
+              || !previewCameraValid(data, source, draft.previewCameraId)
               || projectHasUnsavedDrafts({ ...data, assemblyDrafts: {} }))) return
           const key = assemblyKey(data), body = draft.attempt || { baseRevision: draft.baseRevision,
             projectsRoot: draft.projectsRoot, idempotencyKey: draft.idempotencyKey,
+            ...(draft.previewCameraId ? { previewCameraId: draft.previewCameraId } : {}),
             parameters: Object.fromEntries(Object.entries(draft.values).map(([id, value]) => [id, Number(value)])) }
           set({ assemblyDrafts: { ...data.assemblyDrafts, [key]: { ...draft, attempt: body } } })
           setIn('busy', 'assembly', true)
@@ -5325,15 +5361,20 @@ window.__ModuleLoader__.load({
           set({ creationDraftMissingRecipe: null, disclosures: { ...data.disclosures, [disclosureKey(data, 'new:recipe-gallery')]: false }, forms: { ...data.forms, recipe,
             recipeParameters: recipe ? saved ? copyRecipeParameters(saved.parameters)
               : Object.fromEntries(recipe.parameters.map(parameter => [parameter.id, Array.isArray(parameter.default) ? [...parameter.default] : parameter.default])) : {},
+            previewCameraId: saved?.previewCameraId ?? '',
             title: !data.forms.title || data.forms.title === data.forms.recipe?.title ? recipe?.title || '' : data.forms.title,
           } })
         },
         resetRecipe: () => {
           const recipe = data.forms.recipe
-          if (recipe) set({ forms: { ...data.forms, recipeParameters: Object.fromEntries(recipe.parameters.map(parameter =>
+          if (recipe) set({ forms: { ...data.forms, previewCameraId: '', recipeParameters: Object.fromEntries(recipe.parameters.map(parameter =>
             [parameter.id, Array.isArray(parameter.default) ? [...parameter.default] : parameter.default])) } })
         },
         setRecipeParameter: (id, value) => setIn('forms', 'recipeParameters', { ...data.forms.recipeParameters, [id]: value }),
+        setRecipePreviewCamera: value => {
+          if (data.busy.create || !previewCameraValid(data, data.forms.recipe, value)) return
+          setIn('forms', 'previewCameraId', value)
+        },
         selectLighttableResult: revision => {
           const saved = data.selected?.revisions?.some(entry => entry.revision === revision)
           const available = data.previews?.revisions?.some(entry => entry.revision === revision)
@@ -5930,7 +5971,8 @@ window.__ModuleLoader__.load({
         createProject: async () => {
           if (data.busy.create) return
           if (data.creationDraftMissingRecipe) return
-          if (!recipeSelectionCurrent(data) || !recipeValuesValid(data.forms.recipe, data.forms.recipeParameters)) return
+          if (!recipeSelectionCurrent(data) || !recipeValuesValid(data.forms.recipe, data.forms.recipeParameters)
+            || !previewCameraValid(data, data.forms.recipe, data.forms.previewCameraId)) return
           const body = creationBody()
           const signature = creationSignature(body)
           if (!creationAttempt || creationAttempt.signature !== signature) creationAttempt = { body, signature, key: newCreationKey() }
@@ -5949,7 +5991,8 @@ window.__ModuleLoader__.load({
           const recipe = ref ? data.recipeCatalog.recipes.find(recipe => recipe.id === ref.id && recipe.version === ref.version && recipe.digest === ref.digest) : null
           creationDraftId = newCreationKey(); restoredCreationSource = { id, raw: source.raw }; persistedCreationSignature = null
           creationAttempt = saved.attempt ? editorClone(saved.attempt) : null
-          set({ view: 'projects', projectTask: 'new', recipeChoices: editorClone(saved.recipeChoices || []), forms: { ...data.forms, ...editorClone(saved.forms), recipe: recipe || null },
+          set({ view: 'projects', projectTask: 'new', recipeChoices: editorClone(saved.recipeChoices || []),
+            forms: { ...data.forms, ...editorClone(saved.forms), recipe: recipe || null, previewCameraId: saved.forms.previewCameraId ?? '' },
             creationDraftMissingRecipe: ref && !recipe ? ref : null,
             creationWork: creationAttempt ? { status: 'error', title: creationAttempt.body.title, code: 'UI_FETCH_FAILED' } : null,
             notices: { ...data.notices, projects: { kind: 'creation', ok: true, message: t('projects.draftRestored') } } })
@@ -5973,7 +6016,7 @@ window.__ModuleLoader__.load({
         clearCreationDraft: () => {
           if (data.busy.create) return
           creationAttempt = null; restoredCreationSource = null; persistedCreationSignature = null
-          set({ recipeChoices: [], forms: { ...data.forms, title: '', goal: '', recipe: null, recipeParameters: {} }, creationWork: null,
+          set({ recipeChoices: [], forms: { ...data.forms, title: '', goal: '', recipe: null, recipeParameters: {}, previewCameraId: '' }, creationWork: null,
             creationDraftMissingRecipe: null, notices: { ...data.notices, projects: null } })
         },
 
@@ -6263,10 +6306,35 @@ window.__ModuleLoader__.load({
       )
     }
 
+    function PreviewCameraField({ state, source, field, value, disabled, onChange }) {
+      const cameras = previewCameraOptions(state, source)
+      if (cameras.length < 2 && !value) return null
+      const invalid = !previewCameraValid(state, source, value), errorId = `${field}-error`
+      return el('label', { className: 'db-field' }, t('recipes.previewCamera'),
+        el('select', { className: 'db-input', 'data-field': field, value, disabled,
+          'aria-invalid': invalid ? 'true' : undefined, 'aria-describedby': invalid ? errorId : undefined,
+          onChange: event => onChange(event.currentTarget.value) },
+          el('option', { value: '' }, t('recipes.defaultCamera')),
+          invalid ? el('option', { value, disabled: true }, value) : null,
+          cameras.map(id => el('option', { key: id, value: id }, id))),
+        invalid ? el('span', { className: 'db-field-feedback', id: errorId }, t('recipes.previewCameraUnavailable')) : null)
+    }
+
     function ProjectsView(ctx) {
       const state = ctx.state
       const actions = ctx.actions
       const setup = state.disclosures?.[disclosureKey(state, 'new:recipe-gallery')] === false
+      const camera = PreviewCameraField({ state, source: state.forms.recipe, field: 'recipe-preview-camera',
+        value: state.forms.previewCameraId, disabled: state.busy.create, onChange: actions.setRecipePreviewCamera })
+      const create = Button({
+        tone: 'primary',
+        action: 'create-project',
+        disabled: state.busy.create || Boolean(state.creationDraftMissingRecipe) || state.creationRequestProtocol !== CREATION_REQUEST_PROTOCOL
+          || state.forms.title.trim().length === 0 || !recipeSelectionCurrent(state) || !recipeValuesValid(state.forms.recipe, state.forms.recipeParameters)
+          || !previewCameraValid(state, state.forms.recipe, state.forms.previewCameraId),
+        onClick: actions.createProject,
+        children: state.busy.create ? (state.forms.recipe ? t('recipes.creatingPreview') : t('projects.creating')) : (state.forms.recipe ? t('recipes.createPreview') : t('projects.createButton')),
+      })
       const createFields = el('div', { className: 'db-create-footer' },
             el('label', { className: 'db-field' }, t('projects.name'),
             el('input', {
@@ -6286,13 +6354,7 @@ window.__ModuleLoader__.load({
               value: state.forms.goal,
               onChange: event => actions.setForm('goal', event.target.value),
             })),
-            Button({
-              tone: 'primary',
-              action: 'create-project',
-              disabled: state.busy.create || Boolean(state.creationDraftMissingRecipe) || state.creationRequestProtocol !== CREATION_REQUEST_PROTOCOL || state.forms.title.trim().length === 0 || !recipeSelectionCurrent(state) || !recipeValuesValid(state.forms.recipe, state.forms.recipeParameters),
-              onClick: actions.createProject,
-              children: state.busy.create ? (state.forms.recipe ? t('recipes.creatingPreview') : t('projects.creating')) : (state.forms.recipe ? t('recipes.createPreview') : t('projects.createButton')),
-            }),
+            camera ? el('div', { className: 'db-create-actions' }, camera, create) : create,
           )
       return el('div', { 'data-view': 'projects' },
         ErrorBox({ error: state.error }),
@@ -6560,7 +6622,8 @@ window.__ModuleLoader__.load({
       if (!source.available || !draft) return null
       const stale = draft.baseRevision !== state.selected.scene.revision
       const otherDirty = projectHasUnsavedDrafts({ ...state, assemblyDrafts: {} })
-      const blocked = state.busy.assembly || !draft.attempt && (stale || source.conflicts?.length || otherDirty)
+      const blocked = state.busy.assembly || !draft.attempt && (stale || source.conflicts?.length || otherDirty
+        || !previewCameraValid(state, source, draft.previewCameraId))
       return el('div', { className: 'db-card', 'data-assembly-editor': true,
         'data-assembly-base-revision': draft.baseRevision, 'data-assembly-dirty': String(assemblyDirty(draft)) },
         el('h4', null, t('assembly.title')), el('p', { className: 'db-muted' }, t('assembly.help')),
@@ -6572,8 +6635,10 @@ window.__ModuleLoader__.load({
         el('div', { className: 'db-grid' }, draft.parameters.map(parameter => el('label', { key: parameter.id },
           parameter.title, el('input', { type: 'number', className: 'db-input', 'data-field': `assembly-${parameter.id}`,
             min: parameter.minimum, max: parameter.maximum, step: 'any', value: draft.values[parameter.id],
-            disabled: state.busy.assembly || Boolean(draft.attempt), onInput: event => actions.setAssemblyValue(parameter.id, event.currentTarget.value) })))),
-        el('div', { className: 'db-inline' }, Button({ action: 'assembly-save', disabled: Boolean(blocked) || assemblyInvalid(draft) || !assemblyDirty(draft),
+            disabled: state.busy.assembly || Boolean(draft.attempt), onInput: event => actions.setAssemblyValue(parameter.id, event.currentTarget.value) }))),
+          PreviewCameraField({ state, source, field: 'assembly-preview-camera', value: draft.previewCameraId,
+            disabled: state.busy.assembly || Boolean(draft.attempt), onChange: actions.setAssemblyPreviewCamera })),
+        el('div', { className: 'db-inline db-assembly-actions' }, Button({ action: 'assembly-save', disabled: Boolean(blocked) || assemblyInvalid(draft) || !assemblyDirty(draft),
           onClick: actions.saveAssembly, children: state.busy.assembly ? t('assembly.saving') : draft.attempt ? t('assembly.retry') : t('assembly.save') }),
           Button({ action: 'assembly-reset', disabled: state.busy.assembly, onClick: actions.resetAssembly, children: t('editor.reset') })))
     }

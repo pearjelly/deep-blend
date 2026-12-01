@@ -818,6 +818,7 @@ export function createHandlers(ctx) {
           && typeof studio().saveMotionPreview === 'function' && typeof studio().discardMotionPreview === 'function',
         imageInputProbeSupported: typeof studio().probeImageInput === 'function',
         creationRequestProtocol: studio().creationRequestProtocol ?? null,
+        previewCameraSelectionSupported: studio().previewCameraSelectionSupported === true,
         cameraTargetResetSupported: studio().cameraTargetResetSupported === true,
         assemblyPlacementSupported: studio().assemblyPlacementSupported === true,
         cameraFitSupported: studio().cameraFitSupported === true && typeof studio().fitCamera === 'function',
