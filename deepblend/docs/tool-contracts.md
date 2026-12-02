@@ -34,7 +34,7 @@
 | `blender_visual_review` | M2 | 自动 | 读（**调用视觉模型**，不改场景） |
 | `blender_visual_autofix` | M2 | 自动，受策略约束 | **写**（提交新 revision；未提高则回退指针） |
 | `blender_final_render` | M3 | 达阈值需审批（SPEC §15.1） | **写**（写帧序列并发布交付包；不改场景） |
-| `blender_export` | M3 | 工作区外需审批 | **写**（编码并发布 `output/`） |
+| `blender_export` | M3 | 工作区外需审批 | **写**（发布视频，或准备可编辑 ZIP） |
 | `blender_job_status` | M3 | 自动 | 读（**从磁盘读**，跨重启） |
 | `blender_job_cancel` | M3 | 自动或确认 | **写**（终止进程组并改 job 状态） |
 | `blender_revision_restore` | M5 | 需明确 `confirm:true`；缺失或 `false` 均拒绝 | **写**（移动 current 指针；不删除任何 revision） |
@@ -274,6 +274,8 @@ M3 与前面三个里程碑的区别是**时间**。M0–M2 的每个工具都�
 * 视频的每一项属性都由 `ffprobe` **实测**（`-count_frames`，所以帧数是解码出来的），
   再与 job 自己的声明逐条比对；不一致就以 `ENCODE_VERIFY_FAILED` 失败并且**什么都不发布**。
 
+传入 `editable` 时准备可编辑 Blender ZIP。省略 `revision` 会绑定此时的当前保存版本。`editable.includePreview` 会附带该版本最近保存的 PNG，也可用 `editable.cameraId` 选择某个机位最近保存的 PNG。交付直接复用保存的工程和预览；重复相同请求可以继续准备或取回已有 ZIP。
+
 ### `blender_job_status`
 
 从**磁盘**读 job，所以对「harness 重启之前启动的渲染」也能正确回答。
@@ -287,6 +289,8 @@ M3 与前面三个里程碑的区别是**时间**。M0–M2 的每个工具都�
   却从来没有被显示过——`JOB_PROJECTION_UNAVAILABLE` 从 M3 起就写在 job 记录上，
   四个里程碑里没有任何东西读过它。现在这一行是它唯一的出口，
   也是 `JOURNAL_INCOMPLETE`（某次尝试的日志被截断，见 `recovery.md` §2）的出口。
+
+查询可编辑 ZIP 时传入 `blender_export` 返回的 `exportId`。状态为 `ready` 后，在已登录 DeepSeek Harness 的浏览器打开 `downloadUrl`。
 
 ### `blender_job_cancel`
 
