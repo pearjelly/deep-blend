@@ -422,6 +422,29 @@ function finalRender(ctx) {
 // blender_export
 // ---------------------------------------------------------------------------
 
+function editableSnapshotResult(status) {
+  const subject = `${status.projectId} @ ${status.revision}`
+  switch (status.state) {
+    case 'ready':
+      return { ok: true, text: renderSuccess(`Editable ZIP ready for ${subject}.`, status, {
+        notes: [`[Download editable ZIP](${status.downloadUrl}) in the signed-in DeepSeek Harness browser.`],
+      }), data: status }
+    case 'preparing':
+      return { ok: true, text: renderSuccess(`Preparing an editable ZIP for ${subject}.`, status, {
+        notes: ['Check blender_job_status with the returned exportId before offering a download.'],
+      }), data: status }
+    default:
+      return { ok: false, text: renderSuccess(`Editable ZIP preparation ended with state ${status.state}.`, status), data: status }
+  }
+}
+
+function requireSnapshotMethod(studio, method) {
+  if (typeof studio[method] !== 'function') {
+    throw new BlenderError(BlenderErrorCode.RUNTIME_UNAVAILABLE,
+      'The running DeepBlend Host does not support this editable ZIP action. Update or restart the DSH profile.')
+  }
+}
+
 function exportDelivery(ctx) {
   return defineTool({
     name: 'blender_export',
@@ -434,14 +457,26 @@ function exportDelivery(ctx) {
       'kill, naming how many are owed; continue those with blender_final_render {resumeJobId}. ' +
       '\n\nEvery property in the manifest is MEASURED with ffprobe after encoding and compared against what ' +
       'the job claimed. A mismatch fails the export with ENCODE_VERIFY_FAILED and publishes nothing, rather ' +
-      'than shipping a video whose duration or frame count disagrees with its own manifest.',
+      'than shipping a video whose duration or frame count disagrees with its own manifest. ' +
+      'To deliver an editable Blender ZIP, pass editable instead of jobId. It binds the requested or current saved revision. ' +
+      'Pass editable.includePreview to include the latest saved PNG from that revision, or editable.cameraId to choose a saved camera. ' +
+      'No new render is started. Check blender_job_status with the returned exportId until the ZIP is ready.',
     parameters: {
-      projectId: { type: 'string', required: true, description: 'The project whose frames should be packaged.' },
+      projectId: { type: 'string', required: true, description: 'The project to package.' },
       jobId: {
         type: 'string',
         description: 'The render job whose frames to encode. Defaults to the newest job with a complete frame set.',
       },
-      revision: { type: 'string', description: 'Restrict the default job search to this revision.' },
+      revision: { type: 'string', description: 'Restrict the video job search or select the editable ZIP revision.' },
+      editable: {
+        type: 'object',
+        additionalProperties: false,
+        description: 'Prepare an editable Blender ZIP instead of encoding a video. An empty selection includes the saved project.',
+        properties: {
+          includePreview: { type: 'boolean', description: 'Include the latest saved PNG from the selected revision.' },
+          cameraId: { type: 'string', description: 'Include the latest saved PNG from this camera on the selected revision.' },
+        },
+      },
     },
     output: TOOL_OUTPUT,
     async execute(args) {
@@ -450,6 +485,18 @@ function exportDelivery(ctx) {
         return { ok: false, text: `Delivery export unavailable.\n${resolved.unavailable.text}`, data: resolved.unavailable.data }
       }
       try {
+        if (args?.editable !== undefined) {
+          if (args.jobId !== undefined) {
+            throw new BlenderError('SNAPSHOT_REQUEST_INVALID', 'Choose an editable ZIP or a video render job.')
+          }
+          requireSnapshotMethod(resolved.studio, 'exportAgentEditableSnapshot')
+          return editableSnapshotResult(await resolved.studio.exportAgentEditableSnapshot(definedFields({
+            projectId: args.projectId,
+            revision: args.revision,
+            includePreview: args.editable.includePreview,
+            cameraId: args.editable.cameraId,
+          })))
+        }
         const stale = hostPlaneIsCurrent(resolved.studio, ['exportProject', 'getJob'])
         if (stale !== null) return { ok: false, ...stale }
         const { data, canonicalWarnings } = await canonicalCall(
@@ -474,7 +521,9 @@ function exportDelivery(ctx) {
     },
     presentCall: args => ({
       card: 'generic',
-      title: `Package the delivery for "${args?.projectId ?? ''}"`,
+      title: args?.editable !== undefined
+        ? `Prepare an editable ZIP for "${args?.projectId ?? ''}"`
+        : `Package the delivery for "${args?.projectId ?? ''}"`,
       kind: 'edit',
     }),
   })
@@ -497,11 +546,13 @@ function jobStatus(ctx) {
       'before the harness restarted. Progress is counted from the frame files themselves. ' +
       '\n\nAny warnings recorded on the job are printed with it. They are NOT errors and none of them ' +
       'changes the numbers: JOURNAL_INCOMPLETE means an attempt was cut off mid-line in its event journal, ' +
-      'which is why the progress above is counted from the frame files rather than from that journal.',
+      'which is why the progress above is counted from the frame files rather than from that journal. ' +
+      'Use exportId instead of jobId to check an editable ZIP from blender_export.',
     parameters: {
       projectId: { type: 'string', required: true, description: 'The project to inspect.' },
       jobId: { type: 'string', description: 'One render job id. Omit to list the project\'s jobs.' },
       limit: { type: 'number', description: 'When listing, return at most this many of the newest jobs.' },
+      exportId: { type: 'string', description: 'The editable ZIP id returned by blender_export.' },
     },
     output: TOOL_OUTPUT,
     async execute(args) {
@@ -510,6 +561,15 @@ function jobStatus(ctx) {
         return { ok: false, text: `Job status unavailable.\n${resolved.unavailable.text}`, data: resolved.unavailable.data }
       }
       try {
+        if (args?.exportId !== undefined) {
+          if (args.jobId !== undefined || args.limit !== undefined) {
+            throw new BlenderError('SNAPSHOT_REQUEST_INVALID', 'Choose an editable ZIP id or a render job query.')
+          }
+          requireSnapshotMethod(resolved.studio, 'getEditableSnapshot')
+          return editableSnapshotResult(await resolved.studio.getEditableSnapshot({
+            projectId: args.projectId, exportId: args.exportId,
+          }))
+        }
         if (typeof args?.jobId === 'string' && args.jobId.length > 0) {
           const stale = hostPlaneIsCurrent(resolved.studio, ['getJob'])
           if (stale !== null) return { ok: false, ...stale }
@@ -552,7 +612,9 @@ function jobStatus(ctx) {
     },
     presentCall: args => ({
       card: 'generic',
-      title: args?.jobId !== undefined ? `Read job ${args.jobId}` : `List jobs of "${args?.projectId ?? ''}"`,
+      title: args?.exportId !== undefined
+        ? `Check editable ZIP for "${args?.projectId ?? ''}"`
+        : args?.jobId !== undefined ? `Read job ${args.jobId}` : `List jobs of "${args?.projectId ?? ''}"`,
       kind: 'read',
     }),
   })

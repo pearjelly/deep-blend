@@ -150,6 +150,40 @@ test('bundles the explicitly selected saved preview without a render job and pin
   assert.deepEqual((await restarted.get(status)).preview, preview)
 })
 
+test('agent snapshots select the latest matching saved PNG and bind retries to the same revision', async t => {
+  const f = await fixture(t)
+  const png = await readFile(new URL('../fixtures/glazed-cup-v1/preview.png', import.meta.url))
+  const [firstCamera, lastCamera] = f.spec.cameras
+  assert(firstCamera && lastCamera)
+  const paths = [firstCamera, lastCamera].map(camera => `revisions/r0001/previews/${camera.id}.png`)
+  const previews = paths.map((path, index) => ({
+    path, kind: 'preview', mime: 'image/png', sha256: hash(png), bytes: png.length,
+    frame: f.spec.project.frameStart, cameraId: [firstCamera, lastCamera][index].id,
+    width: png.readUInt32BE(16), height: png.readUInt32BE(20),
+  }))
+  const { manifest } = await f.writeRevision('r0001')
+  for (const path of paths) await put(f.root, path, png)
+  await put(f.root, 'revisions/r0001/revision-manifest.json', { ...manifest, previews })
+
+  const latest = await settle(f.service, await f.service.createForAgent({ projectId: 'demo', includePreview: true }))
+  assert.equal(latest.state, 'ready')
+  assert.deepEqual(latest.preview, { path: paths[1], sha256: hash(png) })
+  assert.equal(latest.revision, 'r0001')
+  await f.writeRevision('r0002')
+  await put(f.root, 'project.json', { ...f.store.readRecord('demo'), currentRevision: 'r0002', revisionCount: 2 })
+  await assert.rejects(f.service.createForAgent({ projectId: 'demo', includePreview: true }), code('SNAPSHOT_PREVIEW_CONFLICT'))
+  const options = { projectId: 'demo', revision: 'r0001', cameraId: firstCamera.id }
+  const requested = await settle(f.service, await f.service.createForAgent(options))
+  assert.equal(requested.state, 'ready')
+  assert.deepEqual(requested.preview, { path: paths[0], sha256: hash(png) })
+  assert.equal((await f.service.createForAgent(options)).exportId, requested.exportId)
+  const zip = await unpack(join(f.root, 'exports', requested.exportId, 'snapshot.zip'))
+  assert.deepEqual(zip.get(paths[0]), png)
+  assert.equal(zip.has(paths[1]), false)
+  assert.deepEqual(zip.get('revisions/r0001/scene.blend'), f.native)
+  assert.equal(f.store.currentRevision('demo'), 'r0002')
+})
+
 test('uses the selected asset versions, excludes only absent observation files and retains shared texture aliases', async t => {
   const f = await fixture(t), texture = Buffer.from('texture-original'), old = Buffer.from('old-unused-declaration')
   f.spec.assets = [

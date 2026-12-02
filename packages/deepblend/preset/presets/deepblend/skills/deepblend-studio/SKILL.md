@@ -537,6 +537,14 @@ the current revision and repeat the affected views with the same settings.
 11. **`blender_export`** — publish the delivery package when you want it verified and
     described rather than merely finished.
 
+For a request for the editable Blender project, call
+`blender_export {projectId, editable:{}}`. Add an explicit saved `revision` for a
+historical result. To include its saved preview, use
+`editable:{includePreview:true}` or give `editable.cameraId` for a named camera.
+The archive reuses the saved files. If preparation is still running, read
+`blender_job_status {projectId, exportId}` and share the returned `downloadUrl`
+when the archive is ready.
+
 `blender_scene_validate` fits anywhere: it checks a scene, or a patch you have not
 committed yet (`dryRun`), without touching the project. Use it when a patch is refused
 and the reason is not obvious.

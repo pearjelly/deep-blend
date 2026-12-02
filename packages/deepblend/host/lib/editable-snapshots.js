@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { BlenderError } from '@deepblend/dsh-blender-contracts'
 import { createEditableSnapshotArchive, openSnapshotFile, readSnapshotSource, snapshotRelativePath } from './editable-snapshot-archive.js'
 import { buildEditableSnapshotPlan, snapshotRequest, snapshotExportId, snapshotJson } from './editable-snapshot-plan.js'
+import { revisionPreviewSource } from './project-store.js'
 import { assertProjectWriter, projectWriterState, withProjectWriter } from './project-writer.js'
 
 // Shared across facade instances within a Host. Durable plans and publication
@@ -169,6 +170,27 @@ export class EditableSnapshots {
     if (['failed', 'cancelled'].includes(receipt?.state)) return { ...statusBase(plan), ...progress, state: receipt.state, error: receipt.error }
     return { ...statusBase(plan), state: 'failed', phase: 'interrupted', error: {
       code: 'SNAPSHOT_INTERRUPTED', message: 'Preparation stopped before publication. Repeat the original request to resume the fixed plan.' } }
+  }
+  async createForAgent({ projectId, revision, includePreview = false, cameraId }) {
+    const selectedRevision = revision ?? this.store.currentRevision(projectId)
+    let preview
+    if (includePreview || cameraId !== undefined) {
+      const manifest = this.store.readRevisionManifest(projectId, selectedRevision)
+      const saved = Array.isArray(manifest?.previews) ? manifest.previews : []
+      const asset = saved.findLast(item => {
+        if (item?.kind !== 'preview' || item.mime !== 'image/png'
+          || typeof item.path !== 'string' || !item.path.startsWith(`revisions/${selectedRevision}/previews/`)
+          || !/^[a-f0-9]{64}$/.test(item.sha256 ?? '')
+          || (cameraId !== undefined && item.cameraId !== cameraId)) return false
+        const source = revisionPreviewSource(item, selectedRevision, manifest.digest)
+        return source.sourceRevision === selectedRevision && source.sourceDigest === manifest.digest
+      })
+      if (!asset) fail('SNAPSHOT_PREVIEW_CONFLICT', 'There is no matching saved PNG for the selected revision.')
+      preview = { path: asset.path, sha256: asset.sha256 }
+    }
+    const identity = JSON.stringify([selectedRevision, preview])
+    const requestId = `agent-${createHash('sha256').update(identity).digest('hex')}`
+    return this.create({ projectId, requestId, revision: selectedRevision, ...(preview ? { preview } : {}) })
   }
   async create(input) {
     this.assertStore(input?.expectedStoreIdentity)
