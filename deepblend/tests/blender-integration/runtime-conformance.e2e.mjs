@@ -45,15 +45,17 @@ try {
     const report = JSON.parse(readFileSync(join(evidence, 'report.json')));
     assert.equal(report.status, 'passed');
     assert(report.checks.every(check => check.ok));
+    run(blender, ['--background', '--factory-startup', '--disable-autoexec', '--python-exit-code', '1',
+        '--python', join(import.meta.dirname, 'checkpoint-file-browser.py'), '--', join(evidence, 'scene.blend')], ROOT);
     for (const method of ['compileHalfLapInspection', 'startShotFrameSequence']) {
         assert(report.calls.some(call => call.method === method), `The maintained local connector must execute ${method}`);
     }
     assert.equal(report.sdk.version, JSON.parse(readFileSync(join(ROOT, 'packages/deepblend/contracts/package.json'))).version);
     for (const file of ['conformance.mjs', 'run-conformance.mjs', 'scene-spec.json', 'verify-checkpoint.py'])
         assert.equal(sha(readFileSync(join(consumer, file))), sha(readFileSync(join(ROOT, 'deepblend/examples/runtime-author', file))));
-    writeFileSync(join(out, 'consumer.json'), JSON.stringify({ consumer, blender, archiveSha256: sha(readFileSync(archive)), connectorSha256: sha(readFileSync(connector)), checks: report.checks.length, profileRefusal: refusal,
+    writeFileSync(join(out, 'consumer.json'), JSON.stringify({ consumer, blender, archiveSha256: sha(readFileSync(archive)), connectorSha256: sha(readFileSync(connector)), checks: report.checks.length, profileRefusal: refusal, shareableFileBrowserPaths: true,
         scope: 'Actual packed checker outside checkout; maintained connector uses public DSH/provider packages. No independent implementation/adoption claim.' }, null, 2));
-    console.log(`Runtime conformance: ${report.checks.length + 2}/${report.checks.length + 2} checks passed`);
+    console.log(`Runtime conformance: ${report.checks.length + 3}/${report.checks.length + 3} checks passed`);
 }
 catch (error) {
     writeFileSync(join(out, 'failure.json'), JSON.stringify({ message: error.message }, null, 2));
