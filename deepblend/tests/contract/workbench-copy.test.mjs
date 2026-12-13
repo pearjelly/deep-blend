@@ -98,9 +98,14 @@ test('no user-facing Chinese survives outside the table', () => {
   // THE ASSERTION THAT MAKES THE TABLE MEAN SOMETHING. A region that holds the strings while the
   // render paths keep their own literals would pass every check above and change nothing a user sees.
   const outside = SOURCE.slice(0, SOURCE.indexOf(REGION_START)) + SOURCE.slice(SOURCE.indexOf(REGION_END))
-  // Comments are allowed to discuss the product in Chinese; what must not is code.
+  // Comments are allowed to discuss the product in Chinese; what must not is code
+  // (single-quoted, double-quoted, or template literals).
   const code = outside.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')
-  const literals = [...code.matchAll(/'([^'\\\n]*[\u4e00-\u9fa5][^'\\\n]*)'/g)].map(match => match[1])
+  const literals = [
+    ...[...code.matchAll(/'([^'\\\n]*[\u4e00-\u9fa5][^'\\\n]*)'/g)].map(match => match[1]),
+    ...[...code.matchAll(/"([^"\\\n]*[\u4e00-\u9fa5][^"\\\n]*)"/g)].map(match => match[1]),
+    ...[...code.matchAll(/`([^`\\]*[\u4e00-\u9fa5][^`\\]*)`/g)].map(match => match[1]),
+  ]
   assert.deepEqual(literals, [], `these strings are still hard-coded outside the table: ${literals.slice(0, 5).join(' | ')}`)
 })
 

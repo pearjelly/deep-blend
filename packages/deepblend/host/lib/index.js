@@ -2842,8 +2842,8 @@ export default class BlenderStudio extends Service {
     if (sourceUrl !== null && request?.approved !== true) {
       throw new BlenderError(
         BlenderErrorCode.ASSET_APPROVAL_REQUIRED,
-        `Importing ${redactUrl(sourceUrl)} fetches bytes from the network, which needs approval (SPEC §11 ` +
-          '"本地自动，网络需审批"). Nothing has been downloaded. Ask the operator, then re-issue with ' +
+        `Importing ${redactUrl(sourceUrl)} fetches bytes from the network, which needs approval (SPEC §11: ` +
+          'local automatic, network requires approval). Nothing has been downloaded. Ask the operator, then re-issue with ' +
           'approved:true — or point at a local file with sourcePath, which needs no approval.',
         { detail: { projectId, sourceUrl: redactUrl(sourceUrl), maxBytes: this.config.assetMaxBytes } },
       )
@@ -4096,7 +4096,7 @@ export default class BlenderStudio extends Service {
       warnings.push(warning(
         BlenderWarningCode.SCENE_COMPILER_DECISION,
         `this delivery renders ${frames.length} frames, above the configured approval threshold of ` +
-          `${this.config.requireApprovalAboveFrames} (SPEC §15.1 "高成本最终渲染达阈值审批"); ` +
+          `${this.config.requireApprovalAboveFrames} (SPEC §15.1: high-cost final render approval threshold); ` +
           'the caller presented an approval before it was started',
         { frames: frames.length, threshold: this.config.requireApprovalAboveFrames, approval: 'granted' },
       ))

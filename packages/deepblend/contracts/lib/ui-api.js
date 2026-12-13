@@ -461,7 +461,8 @@ export function buildSceneTree(spec, context = {}) {
  * @param {object|null} [input.review] - the latest recorded review document
  * @returns {Record<string, unknown>}
  */
-export function buildQaView({ projectId, revision, validation = null, review = null }) {
+export function buildQaView({ projectId, revision, validation = null, review = null, locale = 'zh' }) {
+  const en = String(locale || '').toLowerCase().startsWith('en')
   const technical = validation?.technical ?? null
   const semantic = validation?.semantic ?? null
   const errors = technical?.errors ?? []
@@ -531,8 +532,12 @@ export function buildQaView({ projectId, revision, validation = null, review = n
     },
     issueCount: errors.length + measured.length + reported.length,
     summary: validation === null && review === null
-      ? '这个 revision 还没有 QA 记录：技术校验随 revision 一起写入，视觉评审需要显式运行。'
-      : `技术错误 ${errors.length} 条；测量问题 ${measured.length} 条；审查器 finding ${reported.length} 条。`,
+      ? (en
+        ? 'No QA records for this revision yet: technical validation runs on save, and visual review runs on demand.'
+        : '这个 revision 还没有 QA 记录：技术校验随 revision 一起写入，视觉评审需要显式运行。')
+      : (en
+        ? `${errors.length} technical error(s); ${measured.length} measured issue(s); ${reported.length} reviewer finding(s).`
+        : `技术错误 ${errors.length} 条；测量问题 ${measured.length} 条；审查器 finding ${reported.length} 条。`),
   }
 }
 
@@ -549,7 +554,8 @@ export function buildQaView({ projectId, revision, validation = null, review = n
  * @param {number} input.threshold - `requireApprovalAboveFrames`
  * @returns {Record<string, unknown>}
  */
-export function buildApprovalView({ record, threshold }) {
+export function buildApprovalView({ record, threshold, locale = 'zh' }) {
+  const en = String(locale || '').toLowerCase().startsWith('en')
   const frames = record?.expectedFrames ?? 0
   const required = typeof threshold === 'number' && frames > threshold
   const recorded = (record?.warnings ?? []).find(entry => entry?.detail?.threshold === threshold) ?? null
@@ -568,8 +574,11 @@ export function buildApprovalView({ record, threshold }) {
     // `RENDER_APPROVAL_REQUIRED` before a job is allocated, and the model obtains the
     // grant through the harness's own approval plane.
     plane: 'enforced',
-    note: '阈值以上，Host 会拒绝没有授权的渲染（RENDER_APPROVAL_REQUIRED，且不分配任何 job）；' +
-      '模型侧经 harness 审批平面取得授权后才会重提。',
+    note: en
+      ? 'Above the threshold, the Host rejects unapproved renders (RENDER_APPROVAL_REQUIRED, allocating no job); ' +
+        'the agent resubmits after obtaining approval through the harness approval plane.'
+      : '阈值以上，Host 会拒绝没有授权的渲染（RENDER_APPROVAL_REQUIRED，且不分配任何 job）；' +
+        '模型侧经 harness 审批平面取得授权后才会重提。',
   }
 }
 
@@ -600,8 +609,12 @@ export function buildJobView(job, options) {
     cancelable: live,
     resumable: job.persistencePending !== true && ['failed', 'cancelled', 'recovering'].includes(job.status),
     deliverable: job.status === 'completed' && job.delivery !== null,
-    approval: buildApprovalView({ record: { expectedFrames: expected, warnings: job.warnings ?? [] }, threshold: options?.threshold ?? Number.POSITIVE_INFINITY }),
-    detail: describeJobForHuman(job),
+    approval: buildApprovalView({
+      record: { expectedFrames: expected, warnings: job.warnings ?? [] },
+      threshold: options?.threshold ?? Number.POSITIVE_INFINITY,
+      locale: options?.locale,
+    }),
+    detail: describeJobForHuman(job, { locale: options?.locale }),
     provenanceDisplay: describeFrameProvenance(job.provenance),
   }
 }
@@ -638,32 +651,47 @@ function describeFrameProvenance(provenance) {
  * @param {object} job
  * @returns {string}
  */
-export function describeJobForHuman(job) {
-  const frames = `${job.completedFrames ?? 0}/${job.expectedFrames ?? 0} 帧`
-  if (job.persistencePending === true) return `任务已停止，但结果尚未保存：${frames}。请检查磁盘空间及写入权限后刷新，再继续任务。`
+export function describeJobForHuman(job, options = {}) {
+  const en = String(options?.locale || '').toLowerCase().startsWith('en')
+  const frames = en
+    ? `${job.completedFrames ?? 0}/${job.expectedFrames ?? 0} frames`
+    : `${job.completedFrames ?? 0}/${job.expectedFrames ?? 0} 帧`
+  if (job.persistencePending === true) {
+    return en
+      ? `Job stopped before results could be saved: ${frames}. Check disk space and write permissions, refresh, then resume.`
+      : `任务已停止，但结果尚未保存：${frames}。请检查磁盘空间及写入权限后刷新，再继续任务。`
+  }
   switch (job.status) {
-    case 'queued': return `排队中：${frames}`
+    case 'queued': return en ? `Queued: ${frames}` : `排队中：${frames}`
     case 'running': return job.estimatedRemainingMs === null || job.estimatedRemainingMs === undefined
-      ? `渲染中：${frames}`
-      : `渲染中：${frames}，预计还剩 ${formatDuration(job.estimatedRemainingMs)}`
-    case 'stopping': return `正在停止：${frames}`
-    case 'recovering': return `进程已消失，可从缺失帧继续：${frames}`
-    case 'completed': return job.delivery === null ? `已完成：${frames}`
-      : job.delivery?.kind === 'still' ? `已交付：${frames}，图片来源已核验` : `已交付：${frames}，视频已校验`
-    case 'failed': return `失败（${job.errorCode ?? '未分类'}）：${frames}，可继续渲染`
-    case 'cancelled': return `已取消：${frames}，可继续渲染`
-    default: return `${job.status}：${frames}`
+      ? (en ? `Rendering: ${frames}` : `渲染中：${frames}`)
+      : (en
+        ? `Rendering: ${frames}, ~${formatDuration(job.estimatedRemainingMs, { locale: 'en' })} remaining`
+        : `渲染中：${frames}，预计还剩 ${formatDuration(job.estimatedRemainingMs)}`)
+    case 'stopping': return en ? `Stopping: ${frames}` : `正在停止：${frames}`
+    case 'recovering': return en ? `Process exited; resume from missing frames: ${frames}` : `进程已消失，可从缺失帧继续：${frames}`
+    case 'completed': return job.delivery === null
+      ? (en ? `Completed: ${frames}` : `已完成：${frames}`)
+      : job.delivery?.kind === 'still'
+        ? (en ? `Delivered: ${frames}, image provenance verified` : `已交付：${frames}，图片来源已核验`)
+        : (en ? `Delivered: ${frames}, video verified` : `已交付：${frames}，视频已校验`)
+    case 'failed': return en
+      ? `Failed (${job.errorCode ?? 'unclassified'}): ${frames}, resumable`
+      : `失败（${job.errorCode ?? '未分类'}）：${frames}，可继续渲染`
+    case 'cancelled': return en ? `Cancelled: ${frames}, resumable` : `已取消：${frames}，可继续渲染`
+    default: return en ? `${job.status}: ${frames}` : `${job.status}：${frames}`
   }
 }
 
 /** Human duration from milliseconds. @param {number} ms */
-export function formatDuration(ms) {
+export function formatDuration(ms, options = {}) {
   if (!Number.isFinite(ms) || ms < 0) return '—'
+  const en = String(options?.locale || '').toLowerCase().startsWith('en')
   const seconds = Math.round(ms / 1000)
-  if (seconds < 60) return `${seconds} 秒`
+  if (seconds < 60) return en ? `${seconds}s` : `${seconds} 秒`
   const minutes = Math.floor(seconds / 60)
-  if (minutes < 60) return `${minutes} 分 ${seconds % 60} 秒`
-  return `${Math.floor(minutes / 60)} 小时 ${minutes % 60} 分`
+  if (minutes < 60) return en ? `${minutes}m ${seconds % 60}s` : `${minutes} 分 ${seconds % 60} 秒`
+  return en ? `${Math.floor(minutes / 60)}h ${minutes % 60}m` : `${Math.floor(minutes / 60)} 小时 ${minutes % 60} 分`
 }
 
 /**
@@ -675,7 +703,8 @@ export function formatDuration(ms) {
  * @param {Record<string, any>} data - canonical capabilities
  * @returns {Record<string, unknown>}
  */
-export function buildSettingsCard(data) {
+export function buildSettingsCard(data, options = {}) {
+  const en = String(options?.locale || '').toLowerCase().startsWith('en')
   const engines = Object.entries(data?.engines ?? {})
     .filter(([, probe]) => probe?.available)
     .map(([id]) => id)
@@ -683,33 +712,37 @@ export function buildSettingsCard(data) {
   return {
     title: 'Blender',
     status: data?.installed ? 'ready' : 'missing',
-    statusLabel: data?.installed ? '可用' : '未安装',
+    statusLabel: data?.installed ? (en ? 'Ready' : '可用') : (en ? 'Not installed' : '未安装'),
     rows: [
-      { label: '可执行文件', value: data?.executable?.resolved ?? '未解析到' },
-      { label: '配置路径', value: data?.executable?.requested ?? '—' },
+      { label: en ? 'Executable' : '可执行文件', value: data?.executable?.resolved ?? (en ? 'Not resolved' : '未解析到') },
+      { label: en ? 'Configured path' : '配置路径', value: data?.executable?.requested ?? '—' },
       // What to do about it, when the host has something to say. It is omitted rather than rendered
       // empty when there is no advice, because a blank row in a status card reads as a missing field.
       ...(typeof data?.executable?.advice === 'string' && data.executable.advice.length > 0
-        ? [{ label: '下一步', value: data.executable.advice }]
+        ? [{ label: en ? 'Next step' : '下一步', value: data.executable.advice }]
         : []),
-      { label: '版本', value: data?.version ?? '—' },
-      { label: '内嵌 Python', value: data?.pythonVersion ?? '—' },
-      { label: '可用引擎', value: engines.length > 0 ? engines.join(', ') : '无' },
-      { label: '首选引擎', value: data?.bestAvailableEngine ?? '—' },
+      { label: en ? 'Version' : '版本', value: data?.version ?? '—' },
+      { label: en ? 'Bundled Python' : '内嵌 Python', value: data?.pythonVersion ?? '—' },
+      { label: en ? 'Available engines' : '可用引擎', value: engines.length > 0 ? engines.join(', ') : (en ? 'None' : '无') },
+      { label: en ? 'Preferred engine' : '首选引擎', value: data?.bestAvailableEngine ?? '—' },
       {
         label: 'GPU',
         value: data?.gpu?.available
           ? `${(data.gpu.devices ?? []).join(', ')}${data.gpu.preferredBackend ? ` (${data.gpu.preferredBackend})` : ''}`
-          : '未检测到（CPU 渲染）',
+          : (en ? 'Not detected (CPU rendering)' : '未检测到（CPU 渲染）'),
       },
-      { label: '导入格式', value: (data?.formats?.import ?? []).join(', ') || '无' },
-      { label: '导出格式', value: (data?.formats?.export ?? []).join(', ') || '无' },
+      { label: en ? 'Import formats' : '导入格式', value: (data?.formats?.import ?? []).join(', ') || (en ? 'None' : '无') },
+      { label: en ? 'Export formats' : '导出格式', value: (data?.formats?.export ?? []).join(', ') || (en ? 'None' : '无') },
       {
-        label: '无头渲染自检',
+        label: en ? 'Headless render self-test' : '无头渲染自检',
         value: data?.renderSmokeTest
           ? (data.renderSmokeTest.ok
-            ? `通过（${data.renderSmokeTest.engine}，${data.renderSmokeTest.bytes} 字节）`
-            : `失败${data.renderSmokeTest.error ? `：${data.renderSmokeTest.error}` : ''}`)
+            ? (en
+              ? `Passed (${data.renderSmokeTest.engine}, ${data.renderSmokeTest.bytes} bytes)`
+              : `通过（${data.renderSmokeTest.engine}，${data.renderSmokeTest.bytes} 字节）`)
+            : (en
+              ? `Failed${data.renderSmokeTest.error ? `: ${data.renderSmokeTest.error}` : ''}`
+              : `失败${data.renderSmokeTest.error ? `：${data.renderSmokeTest.error}` : ''}`))
           : '—',
       },
     ],

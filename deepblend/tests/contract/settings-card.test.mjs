@@ -264,3 +264,19 @@ test('and shows no 下一步 row at all when the host has no advice — an empty
   const ready = buildSettingsCard({ installed: true, executable: { requested: 'auto', resolved: '/usr/local/bin/blender', found: true, advice: 'ignored' } })
   assert.equal(typeof rowValue(ready, '下一步'), 'string', 'a host that sends advice about a RESOLVED path is shown it (the host decides)')
 })
+
+test('English locale renders localized statusLabel, row labels and fallback values without Chinese', () => {
+  const readyEn = buildSettingsCard(READY, { locale: 'en' })
+  assertCardShape(readyEn)
+  assert.equal(readyEn.statusLabel, 'Ready')
+  assert.equal(rowValue(readyEn, 'Version'), '5.2.1 LTS')
+  assert.equal(rowValue(readyEn, 'Headless render self-test'), 'Passed (CYCLES, 2376 bytes)')
+  assert.equal(/[\u4e00-\u9fff]/.test(JSON.stringify(readyEn)), false)
+
+  const missingEn = buildSettingsCard({ installed: false, executable: { requested: 'blender', resolved: null, found: false } }, { locale: 'en-US' })
+  assertCardShape(missingEn)
+  assert.equal(missingEn.statusLabel, 'Not installed')
+  assert.equal(rowValue(missingEn, 'Executable'), 'Not resolved')
+  assert.equal(rowValue(missingEn, 'GPU'), 'Not detected (CPU rendering)')
+  assert.equal(/[\u4e00-\u9fff]/.test(JSON.stringify(missingEn)), false)
+})

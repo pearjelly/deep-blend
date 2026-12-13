@@ -442,6 +442,12 @@ check('durations change unit at the boundaries, and a missing one is a dash rath
 check('a status this build does not know is still DESCRIBED rather than dropped from the panel',
   describeJobForHuman({ ...RUNNING, status: 'interrupted' }) === 'interrupted：15/60 帧',
   describeJobForHuman({ ...RUNNING, status: 'interrupted' }))
+check('English locale produces Chinese-free job detail, duration, QA summary and approval note',
+  describeJobForHuman({ ...RUNNING, estimatedRemainingMs: 90_000 }, { locale: 'en' }) === 'Rendering: 15/60 frames, ~1m 30s remaining' &&
+  describeJobForHuman({ ...RUNNING, status: 'completed', delivery: { kind: 'still', verified: true } }, { locale: 'en' }) === 'Delivered: 15/60 frames, image provenance verified' &&
+  formatDuration(3_600_000, { locale: 'en' }) === '1h 0m' &&
+  !/[\u4e00-\u9fff]/.test(buildQaView({ projectId: 'demo', revision: 'r0001', locale: 'en' }).summary) &&
+  !/[\u4e00-\u9fff]/.test(buildApprovalView({ record: { expectedFrames: 500 }, threshold: 100, locale: 'en' }).note))
 
 // A track with no keyframes is a track that animates nothing: reporting a frame range built from the first
 // and last keyframe of an empty list would put a range in the panel that no frame corresponds to.

@@ -1049,6 +1049,46 @@ window.__ModuleLoader__.load({
       'jobs.unfinishedShort': '{count} 个渲染在跑',
       'jobs.frameRange': '帧 {start}–{end}',
       'revisions.title': '版本（{count}）',
+      'preview.reviewScore': '评审 {score} 分',
+      'jobs.progressLine': '{detail} · {percent}% · 缺失 {missing} · 损坏 {corrupt}',
+      'jobs.framesCount': '{completed}/{expected} 帧',
+      'jobs.detail.persistencePending': '任务已停止，但结果尚未保存：{frames}。请检查磁盘空间及写入权限后刷新，再继续任务。',
+      'jobs.detail.queued': '排队中：{frames}',
+      'jobs.detail.running': '渲染中：{frames}',
+      'jobs.detail.runningEta': '渲染中：{frames}，预计还剩 {eta}',
+      'jobs.detail.stopping': '正在停止：{frames}',
+      'jobs.detail.recovering': '进程已消失，可从缺失帧继续：{frames}',
+      'jobs.detail.completed': '已完成：{frames}',
+      'jobs.detail.deliveredStill': '已交付：{frames}，图片来源已核验',
+      'jobs.detail.deliveredVideo': '已交付：{frames}，视频已校验',
+      'jobs.detail.failed': '失败（{code}）：{frames}，可继续渲染',
+      'jobs.detail.cancelled': '已取消：{frames}，可继续渲染',
+      'jobs.detail.other': '{status}：{frames}',
+      'jobs.errorUnclassified': '未分类',
+      'duration.seconds': '{seconds} 秒',
+      'duration.minutesSeconds': '{minutes} 分 {seconds} 秒',
+      'duration.hoursMinutes': '{hours} 小时 {minutes} 分',
+      'qa.summaryEmpty': '这个 revision 还没有 QA 记录：技术校验随 revision 一起写入，视觉评审需要显式运行。',
+      'qa.summaryCounts': '技术错误 {errors} 条；测量问题 {measured} 条；审查器 finding {findings} 条。',
+      'settings.statusReady': '可用',
+      'settings.statusMissing': '未安装',
+      'settings.row.executable': '可执行文件',
+      'settings.row.configuredPath': '配置路径',
+      'settings.row.nextStep': '下一步',
+      'settings.row.version': '版本',
+      'settings.row.python': '内嵌 Python',
+      'settings.row.engines': '可用引擎',
+      'settings.row.preferredEngine': '首选引擎',
+      'settings.row.gpu': 'GPU',
+      'settings.row.importFormats': '导入格式',
+      'settings.row.exportFormats': '导出格式',
+      'settings.row.smokeTest': '无头渲染自检',
+      'settings.value.unresolved': '未解析到',
+      'settings.value.none': '无',
+      'settings.value.cpuOnly': '未检测到（CPU 渲染）',
+      'settings.value.smokePass': '通过（{engine}，{bytes} 字节）',
+      'settings.value.smokeFail': '失败',
+      'settings.value.smokeFailReason': '失败：{error}',
     },
     en: {
       'workbench.appearance': 'Appearance',
@@ -1992,6 +2032,46 @@ window.__ModuleLoader__.load({
       'jobs.unfinishedShort': '{count} render(s) running',
       'jobs.frameRange': 'frames {start}–{end}',
       'revisions.title': 'Revisions ({count})',
+      'preview.reviewScore': 'review {score}',
+      'jobs.progressLine': '{detail} · {percent}% · missing {missing} · corrupt {corrupt}',
+      'jobs.framesCount': '{completed}/{expected} frames',
+      'jobs.detail.persistencePending': 'Job stopped before results could be saved: {frames}. Check disk space and write permissions, refresh, then resume.',
+      'jobs.detail.queued': 'Queued: {frames}',
+      'jobs.detail.running': 'Rendering: {frames}',
+      'jobs.detail.runningEta': 'Rendering: {frames}, ~{eta} remaining',
+      'jobs.detail.stopping': 'Stopping: {frames}',
+      'jobs.detail.recovering': 'Process exited; resume from missing frames: {frames}',
+      'jobs.detail.completed': 'Completed: {frames}',
+      'jobs.detail.deliveredStill': 'Delivered: {frames}, image provenance verified',
+      'jobs.detail.deliveredVideo': 'Delivered: {frames}, video verified',
+      'jobs.detail.failed': 'Failed ({code}): {frames}, resumable',
+      'jobs.detail.cancelled': 'Cancelled: {frames}, resumable',
+      'jobs.detail.other': '{status}: {frames}',
+      'jobs.errorUnclassified': 'unclassified',
+      'duration.seconds': '{seconds}s',
+      'duration.minutesSeconds': '{minutes}m {seconds}s',
+      'duration.hoursMinutes': '{hours}h {minutes}m',
+      'qa.summaryEmpty': 'No QA records for this revision yet: technical validation runs on save, and visual review runs on demand.',
+      'qa.summaryCounts': '{errors} technical error(s); {measured} measured issue(s); {findings} reviewer finding(s).',
+      'settings.statusReady': 'Ready',
+      'settings.statusMissing': 'Not installed',
+      'settings.row.executable': 'Executable',
+      'settings.row.configuredPath': 'Configured path',
+      'settings.row.nextStep': 'Next step',
+      'settings.row.version': 'Version',
+      'settings.row.python': 'Bundled Python',
+      'settings.row.engines': 'Available engines',
+      'settings.row.preferredEngine': 'Preferred engine',
+      'settings.row.gpu': 'GPU',
+      'settings.row.importFormats': 'Import formats',
+      'settings.row.exportFormats': 'Export formats',
+      'settings.row.smokeTest': 'Headless render self-test',
+      'settings.value.unresolved': 'Not resolved',
+      'settings.value.none': 'None',
+      'settings.value.cpuOnly': 'Not detected (CPU rendering)',
+      'settings.value.smokePass': 'Passed ({engine}, {bytes} bytes)',
+      'settings.value.smokeFail': 'Failed',
+      'settings.value.smokeFailReason': 'Failed: {error}',
     },
     }
 
@@ -2071,6 +2151,91 @@ window.__ModuleLoader__.load({
     const recipeText = (id, authored) => readLocale() === 'en' && BUILT_IN_RECIPE_IDS.has(id)
       ? BUILT_IN_RECIPE_ENGLISH.get(authored) ?? authored : authored
     // #endregion strings
+
+    function formatJobDuration(ms) {
+      if (!Number.isFinite(ms) || ms < 0) return '—'
+      const seconds = Math.round(ms / 1000)
+      if (seconds < 60) return t('duration.seconds', { seconds })
+      const minutes = Math.floor(seconds / 60)
+      if (minutes < 60) return t('duration.minutesSeconds', { minutes, seconds: seconds % 60 })
+      return t('duration.hoursMinutes', { hours: Math.floor(minutes / 60), minutes: minutes % 60 })
+    }
+
+    function jobDetailText(job) {
+      if (!job || typeof job !== 'object') return ''
+      const completed = job.completedFrames ?? job.progress?.completed ?? 0
+      const expected = job.expectedFrames ?? job.progress?.expected ?? 0
+      const frames = t('jobs.framesCount', { completed, expected })
+      if (job.persistencePending === true) return t('jobs.detail.persistencePending', { frames })
+      switch (job.status) {
+        case 'queued': return t('jobs.detail.queued', { frames })
+        case 'running': return job.estimatedRemainingMs === null || job.estimatedRemainingMs === undefined
+          ? t('jobs.detail.running', { frames })
+          : t('jobs.detail.runningEta', { frames, eta: formatJobDuration(job.estimatedRemainingMs) })
+        case 'stopping': return t('jobs.detail.stopping', { frames })
+        case 'recovering': return t('jobs.detail.recovering', { frames })
+        case 'completed': return job.delivery === null || job.delivery === undefined
+          ? t('jobs.detail.completed', { frames })
+          : job.delivery?.kind === 'still'
+            ? t('jobs.detail.deliveredStill', { frames })
+            : t('jobs.detail.deliveredVideo', { frames })
+        case 'failed': return t('jobs.detail.failed', { code: job.errorCode ?? t('jobs.errorUnclassified'), frames })
+        case 'cancelled': return t('jobs.detail.cancelled', { frames })
+        default: return job.status ? t('jobs.detail.other', { status: job.status, frames }) : (job.detail || '')
+      }
+    }
+
+    function qaSummaryText(qa) {
+      if (!qa || typeof qa !== 'object') return ''
+      if (qa.technical && qa.visual) {
+        if (!qa.technical.available && !qa.visual.available) return t('qa.summaryEmpty')
+        return t('qa.summaryCounts', {
+          errors: qa.technical.errorCount ?? (qa.technical.errors || []).length,
+          measured: qa.visual.measuredIssueCount ?? (qa.visual.measuredIssues || []).length,
+          findings: qa.visual.findingCount ?? (qa.visual.findings || []).length,
+        })
+      }
+      return qa.summary || ''
+    }
+
+    function localizedSettingsCard(card, data) {
+      if (!card) return null
+      if (!data) return card
+      const engines = Object.entries(data.engines || {})
+        .filter(([, probe]) => probe && probe.available)
+        .map(([id]) => id)
+      return {
+        ...card,
+        statusLabel: data.installed ? t('settings.statusReady') : t('settings.statusMissing'),
+        rows: [
+          { label: t('settings.row.executable'), value: data.executable?.resolved ?? t('settings.value.unresolved') },
+          { label: t('settings.row.configuredPath'), value: data.executable?.requested ?? '—' },
+          ...(typeof data.executable?.advice === 'string' && data.executable.advice.length > 0
+            ? [{ label: t('settings.row.nextStep'), value: data.executable.advice }]
+            : []),
+          { label: t('settings.row.version'), value: data.version ?? '—' },
+          { label: t('settings.row.python'), value: data.pythonVersion ?? '—' },
+          { label: t('settings.row.engines'), value: engines.length > 0 ? engines.join(', ') : t('settings.value.none') },
+          { label: t('settings.row.preferredEngine'), value: data.bestAvailableEngine ?? '—' },
+          {
+            label: t('settings.row.gpu'),
+            value: data.gpu?.available
+              ? `${(data.gpu.devices || []).join(', ')}${data.gpu.preferredBackend ? ` (${data.gpu.preferredBackend})` : ''}`
+              : t('settings.value.cpuOnly'),
+          },
+          { label: t('settings.row.importFormats'), value: (data.formats?.import || []).join(', ') || t('settings.value.none') },
+          { label: t('settings.row.exportFormats'), value: (data.formats?.export || []).join(', ') || t('settings.value.none') },
+          {
+            label: t('settings.row.smokeTest'),
+            value: data.renderSmokeTest
+              ? (data.renderSmokeTest.ok
+                ? t('settings.value.smokePass', { engine: data.renderSmokeTest.engine, bytes: data.renderSmokeTest.bytes })
+                : (data.renderSmokeTest.error ? t('settings.value.smokeFailReason', { error: data.renderSmokeTest.error }) : t('settings.value.smokeFail')))
+              : '—',
+          },
+        ],
+      }
+    }
 
     function jobProvenanceText(job) {
       const display = job.provenanceDisplay
@@ -6527,7 +6692,7 @@ window.__ModuleLoader__.load({
               state.selected.scene.counts.lights, state.selected.scene.counts.cameras,
             ].join(' / ') },
           ] }),
-          el('div', { className: 'db-muted', style: { marginTop: '6px' } }, state.selected.qa.summary),
+          el('div', { className: 'db-muted', style: { marginTop: '6px' } }, qaSummaryText(state.selected.qa)),
         ) : null,
         state.projects.length ? el('div', { className: 'db-card db-project-list' },
           el('h4', null, t('lighttable.projectList')),
@@ -7883,7 +8048,7 @@ window.__ModuleLoader__.load({
             (entry.reviews || []).length > 0
               ? el('div', { key: 'score' }, Badge({
                 tone: entry.reviews[entry.reviews.length - 1].pass ? 'ok' : 'warn',
-                children: `review ${entry.reviews[entry.reviews.length - 1].score === undefined ? '—' : entry.reviews[entry.reviews.length - 1].score} 分`,
+                children: t('preview.reviewScore', { score: entry.reviews[entry.reviews.length - 1].score === undefined ? '—' : entry.reviews[entry.reviews.length - 1].score }),
               }))
               : null,
           ].filter(Boolean))
@@ -8144,7 +8309,12 @@ window.__ModuleLoader__.load({
                 job.resumable ? Button({ action: `resume:${job.jobId}`, disabled: state.busy.render, onClick: () => actions.startRender(job.jobId), children: t('jobs.resume') }) : null,
               ),
               ProgressBar({ percent: job.progress.percent }),
-              el('div', { className: 'db-muted', 'data-job-detail': job.jobId }, `${job.detail} · ${job.progress.percent}% · 缺失 ${job.progress.missing} · 损坏 ${job.progress.corrupt}`),
+              el('div', { className: 'db-muted', 'data-job-detail': job.jobId }, t('jobs.progressLine', {
+                detail: jobDetailText(job),
+                percent: job.progress.percent,
+                missing: job.progress.missing,
+                corrupt: job.progress.corrupt,
+              })),
               el('div', { className: 'db-muted', 'data-job-provenance': job.jobId }, jobProvenanceText(job)),
               job.errorCode ? el('div', { className: 'db-error', style: { marginTop: '4px' } }, `${job.errorCode}: ${job.message || ''}`) : null,
               JobDeliveryActions(state, actions, job),
@@ -8240,7 +8410,7 @@ window.__ModuleLoader__.load({
             qa.visual.available ? Badge({ tone: qa.visual.pass ? 'ok' : 'warn', children: t('visual.scoreIs', { score: qa.visual.score }) }) : Badge({ children: t('visual.notRun') }),
             qa.semantic.noticeCount > 0 ? Badge({ tone: 'warn', children: t('qa.noticeCount', { count: qa.semantic.noticeCount }) }) : null,
           ),
-          el('div', { className: 'db-muted', style: { marginTop: '4px' } }, qa.summary),
+          el('div', { className: 'db-muted', style: { marginTop: '4px' } }, qaSummaryText(qa)),
         ),
 
         el('div', { className: 'db-card' },
@@ -8882,7 +9052,7 @@ window.__ModuleLoader__.load({
         return () => { live = false }
       }, [])
       const payload = state.payload
-      const card = payload ? payload.card : null
+      const card = payload ? localizedSettingsCard(payload.card, payload.data) : null
 
       return h('div', { 'data-deepblend-settings': PANEL_ID, style: { padding: '4px 2px' } },
         state.error !== null && state.error !== undefined ? h(RErrorBox, { error: state.error }) : null,
@@ -9027,7 +9197,7 @@ window.__ModuleLoader__.load({
             job.estimatedRemainingMs ? h('span', { className: 'db-muted' }, t('jobs.estimated', { seconds: Math.round(job.estimatedRemainingMs / 1000) })) : null,
           ),
           h(RProgressBar, { percent: job.progress.percent }),
-          h('div', { className: 'db-muted' }, job.detail),
+          h('div', { className: 'db-muted' }, jobDetailText(job)),
           h('div', { className: 'db-muted', 'data-job-provenance': job.jobId }, jobProvenanceText(job)),
           job.delivery ? h('div', { className: 'db-muted db-mono' }, String(job.delivery.videoPath || '')) : null,
         ) : null,
