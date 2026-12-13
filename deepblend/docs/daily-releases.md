@@ -1117,3 +1117,8 @@ npm 首包写入后即时读回为 404。确认首包的公开版本和归档后
 ### 2026-12-02 · 0.36.0 整灯斜面摆放
 
 北京时间 07:01:27 从主线 `82d3d59c` 发布。单组 23 部件台灯从点击保存到显示新版本的时间由 106.4 秒降至 13.3 秒。正式包和三条公开安装路线已校验。社区条目已提交。[0.36.0 社区条目](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/20445) [版本说明](releases/0.36.0.md)
+
+
+### 2026-12-13 · 0.40.0 对话导出可编辑工程（含 0.37.0–0.39.0 累积发布）
+
+北京时间 16:57:14 从主线 `d23f6ad0` 发布。合并发布可编辑副本附带已保存预览（0.37.0）、Blender 文件浏览器项目相对路径（0.38.0）、英文工作台内置配方本地化（0.39.0）与 Agent 对话直接导出可编辑 Blender ZIP（0.40.0）。主线 6 项 CI 全绿，GitHub Release 压缩包、7 个 npm 包及源码/npm/tarball 三路线均回读为 `0.40.0`。[主线 CI](https://github.com/pearjelly/deep-blend/actions/runs/49064602550) · [GitHub Release](https://github.com/pearjelly/deep-blend/releases/tag/v0.40.0) · [版本说明](releases/0.40.0.md)

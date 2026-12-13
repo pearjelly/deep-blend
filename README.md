@@ -21,7 +21,7 @@ Start with a product recipe or your own model. Shape the scene. Compare real ren
 
 [Quick start](#quick-start) · [See the workbench](#see-the-workbench) · [Documentation](deepblend/docs/README.md) · [Latest release](https://github.com/pearjelly/deep-blend/releases/latest) · [Contribute](CONTRIBUTING.md)
 
-**0.36.0 is published on GitHub and npm.** Place a complete lamp on a sloped surface, then keep editing it at its saved position. See the [release record](deepblend/docs/releases/0.36.0.md).
+**0.40.0 is published on GitHub and npm.** Request editable Blender ZIPs (with saved previews) from the agent or workbench, keep Blender file-browser paths project-relative, and use English built-in recipe controls. See the [release record](deepblend/docs/releases/0.40.0.md).
 
 The [lamp walkthrough](deepblend/docs/first-product-creation.md) shows how to preview camera motion, choose a saved camera and frame for review, and deliver images, video, and an editable Blender project.
 
