@@ -83,7 +83,8 @@ Start with the **champagne metal lamp 2.2.0**. Choose your metal color and rough
    If creation fails, retain the inputs and retry the captured request; read-only refresh can find an already saved project / 失败后保留输入并重试原请求，先只读刷新检查作品是否已经保存。See [creation recovery](creation-recovery.md) and [saved browser drafts](creation-drafts.md).
 3. Save the preview PNG, change one parameter, save, and compare the actual versions / 保存预览 PNG，每次修改一个参数，保存后对照实际版本。
 4. Use [Complete view](complete-view.md) if the product or cable is cropped / 产品或电线被裁切时，另存完整取景，保留原机位与动画。
-5. In the **unpublished candidate worktree**, follow [First product creation](first-product-creation.md) for three formal images, a real six-second film and an editable ZIP. The guide marks candidate-only controls / 在**尚未发布的候选工作区**中，可继续[完整台灯首作](first-product-creation.md)，交付三张正式图、真实六秒短片与可编辑 ZIP；教程明确标出候选版本入口。
+5. To open your saved work in Blender, choose **Revisions → Save an editable copy**, then select the saved version and click **Prepare download → Download ZIP**. Extract the ZIP and open `revisions/<revision>/scene.blend` / 在 Blender 中继续编辑时，打开「版本 → 保存可编辑副本」，选择已保存版本，再点击「准备下载 → 下载 ZIP」。解压后打开 `revisions/<版本>/scene.blend`。
+6. With **DeepBlend 0.24.0 or newer**, follow [First product creation](first-product-creation.md) to deliver three images, a six-second film, and an editable ZIP from the same revision / 使用 **DeepBlend 0.24.0 或更新版本**，可按[完整台灯首作](first-product-creation.md)从同一修订交付三张图片、六秒短片和可编辑 ZIP。
 
 The [cup walkthrough](creator-tutorial.md) remains a geometry and fixed-view exercise. Its visible handle-root bulge has not passed independent artistic review, so it is not the recommended first creation. It has no animation tracks; more frames do not create motion.
 
@@ -91,11 +92,11 @@ The [cup walkthrough](creator-tutorial.md) remains a geometry and fixed-view exe
 
 完成并编码了实际影片后，可在「版本」→「保存可编辑副本」选择对应保存版本和「附带影片」，准备并下载 ZIP。解压后可取出影片和 `.blend` 工程。
 
-本工作区的未发布改动还支持在本机工作台的已完成任务中直接点击「下载 MP4」；按钮显示该影片所属的保存版本。公开 0.23.0 尚无此按钮，可使用上述 ZIP 方法。
+在工作台已完成任务中点击「下载 MP4」可单独下载影片，任务卡会显示影片所属的保存版本。
 
-同一工作区的未发布版本可在「导出」选择当前保存版本中的渲染相机；任务卡会显示实际使用的相机。切换作品或项目库后请重新选择。相机如果不在当前版本中，任务会拒绝启动。选择相机本身不会制作动画；有运动的镜头仍需先创建并检查。
+在「导出」中选择交付版本和渲染相机。任务卡会显示实际使用的版本与相机。切换作品或项目库后重新选择。相机须属于所选版本，需要运动镜头时先生成并检查。
 
-本工作区还提供受限的相机推进预览与确认保存流程，详见[给作品制作一段相机运动](first-camera-motion.md)。所选几何会逐帧核验，但这不检查遮挡、闪烁或审美；请完整观看预览和正式影片。本工作区可单独交付 PNG，也可在下载可编辑副本时选择同版本的图片和影片；这些功能尚未公开发布。
+按[相机运动指南](first-camera-motion.md)预览并保存相机推进或拉远。软件逐帧核验所选几何，遮挡、闪烁和画面质量请通过完整观看预览和正式影片来检查。PNG 可单独下载，也可连同同版本的影片一起附到可编辑副本。相关流程自 [0.24.0](releases/0.24.0.md) 起可用。
 
 <a id="work-with-an-agent"></a>
 

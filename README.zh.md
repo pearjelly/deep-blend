@@ -21,9 +21,9 @@
 
 [安装并开始](#安装并开始) · [看看工作台](#看看工作台) · [文档导航](deepblend/docs/README.md) · [最新版本](https://github.com/pearjelly/deep-blend/releases/latest) · [参与贡献](CONTRIBUTING.md)
 
-**0.34.0 已在 GitHub 和 npm 发布。** 可在工作台选择预览机位，并直接保存当前版本的可编辑工程。见[发布记录](deepblend/docs/releases/0.34.0.md)。
+**0.36.0 已在 GitHub 和 npm 发布。** 可在斜面上更快摆放整盏灯，摆放后继续调整灯罩尺寸。见[发布记录](deepblend/docs/releases/0.36.0.md)。
 
-[独立创作候选](deepblend/docs/first-product-creation.md)新增运动预览、直接图片／影片交付及指定机位评审；这些候选改动尚未公开发布，也不代表已经通过独立用户或美术验收。
+[台灯完整首作](deepblend/docs/first-product-creation.md)展示如何预览相机运动、选择保存的机位与帧进行评审，并交付图片、影片和可编辑 Blender 工程。
 
 
 在「版本」页使用「保存可编辑副本」，下载一个已保存版本的 ZIP，可选附带已核验的同版本完成影片。准备支持取消、重试和刷新恢复。详见[使用步骤](deepblend/docs/usage.md#editable-snapshot)。
@@ -128,7 +128,7 @@ npm_config_ignore_workspace_root_check=true npm_config_auto_install_peers=false 
 也可以导入自己的 glTF、GLB、OBJ 模型和外部贴图。
 
 **从产品首作开始：** 创建香槟金属桌灯，再在同一保存作品中继续改稿。
-[候选版本台灯教程](deepblend/docs/first-product-creation.md)覆盖三张图片、真实六秒短片和可编辑 ZIP，并标明尚未发布的入口。[青釉杯教程](deepblend/docs/creator-tutorial.md)保留为几何练习；已知杯柄根部凸起尚未通过质量审阅，不作为推荐首作。
+[台灯完整首作](deepblend/docs/first-product-creation.md)展示如何从同一个修订交付三张图片、六秒短片和可编辑 ZIP。[青釉杯教程](deepblend/docs/creator-tutorial.md)是几何练习，杯柄根部有已知凸起。
 
 ## 选择你的使用方式
 
@@ -195,7 +195,7 @@ npm_config_ignore_workspace_root_check=true npm_config_auto_install_peers=false 
 | 我想…… | 从这里看 |
 | --- | --- |
 | 安装、配置 Blender 或更新插件 | [快速上手](deepblend/docs/quick-start.md) · [安装与自检](deepblend/docs/install.md) |
-| 完成第一次创作 | [台灯首作（候选版本）](deepblend/docs/first-product-creation.md) |
+| 完成第一次创作 | [台灯首作](deepblend/docs/first-product-creation.md) |
 | 导入自己的模型与贴图 | [素材库](deepblend/docs/assets.md) |
 | 调整造型、相机与灯光 | [建模指南](deepblend/docs/modeling.md) · [摄影编辑](deepblend/docs/photography-editor.md) |
 | 对照版本，定位粗糙的原因 | [固定视角检查](deepblend/docs/inspection.md) · [参考图片](deepblend/docs/reference-images.md) |
@@ -719,7 +719,7 @@ handover：可继续工作的 revision、未解决问题、未采纳的尝试及
 
 [参考图片指南](deepblend/docs/reference-images.md)说明上传、版本绑定、证据引用与有限自动修正。
 
-[台灯首作（候选版本）](deepblend/docs/first-product-creation.md)：在同一作品改稿，准备摄影与运动，交付三图、短片和可编辑工程；[青釉杯练习](deepblend/docs/creator-tutorial.md)保留固定视角和几何对比。
+[台灯首作](deepblend/docs/first-product-creation.md)：在同一作品改稿，准备摄影与运动，交付三图、短片和可编辑工程；[青釉杯练习](deepblend/docs/creator-tutorial.md)保留固定视角和几何对比。
 
 [真人验收指南](deepblend/docs/human-validation.md)提供用自己的素材完成作品、外部投稿与他人复用、公开接口采用的实际执行步骤及空白记录，分别观察几何、材质、灯光和目标吻合。
 
