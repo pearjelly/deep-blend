@@ -8,7 +8,7 @@ produce a project-history import package.
 ## Request and response
 
 `POST /deepblend/projects/:projectId/editable-snapshots` accepts
-`{requestId, revision, videoJobId?, imageJobIds?, expectedStoreIdentity?}`. A request id is 1–96
+`{requestId, revision, videoJobId?, imageJobIds?, preview?, expectedStoreIdentity?}`. A request id is 1–96
 ASCII letters/digits/underscores/hyphens, beginning with a letter or digit. Revision
 is explicit (`r0001`, for example); “current” is never resolved implicitly.
 
@@ -26,7 +26,7 @@ and a Host-generated `downloadUrl` with a `storeIdentity` query guard.
 `POST .../:exportId/cancel` accepts `{expectedStoreIdentity?}`. A ready export
 remains ready. Repeating the original create request resumes preparation: an
 existing frozen plan is reused; a request cancelled before freezing is replanned
-from its original explicit revision. Different revision/video/image selections under
+from its original explicit revision. Different revision or media selections under
 the same request id fail with `SNAPSHOT_REQUEST_CONFLICT`.
 
 `writtenBytes` and `totalBytes` count source bytes, not compressed output.
@@ -85,9 +85,16 @@ multi-shot renders. A rerender is not promised to reproduce the delivered media.
 The optional `imageJobIds` list contains up to 16 distinct completed still jobs.
 Each must identify the selected project, revision, frame and original native
 checkpoint, and its stored image receipt must match the PNG bytes. The planner
-pins the PNG and preserves its job and delivery metadata. It does not implicitly
-include preview artifacts or frames from video jobs. The returned request status
-binds the sorted selection, so retrying the same request cannot change its images.
+pins the PNG and preserves its job and delivery metadata. Frames from video jobs
+are omitted. The returned request status binds the sorted selection.
+
+Use **Include preview in editable copy** on a saved result to open its revision
+with that preview selected. The Revisions panel can also select another saved PNG
+from the same revision or clear the preview. The optional `preview` object holds
+its project-relative `path` and `sha256`, and the status echoes both fields.
+The Host verifies the revision manifest and the exact PNG bytes, then records the
+camera, frame, and file identity in `snapshot-manifest.json` under
+`selectedPreview`. The workbench prepares the ZIP without a render job.
 
 Native packed images, external links, fonts and materials are not inspected or
 removed. Full self-containment, license clearance and reopening after relocation

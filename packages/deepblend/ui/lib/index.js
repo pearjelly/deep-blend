@@ -651,9 +651,12 @@ export function createHandlers(ctx) {
     'project.editableSnapshots.create': async ({ params, body }) => {
       if (body.imageJobIds !== undefined && studio().snapshotImagesSupported !== true)
         throw new BlenderError('UI_HOST_API_STALE', 'Update the Host to include still images; no snapshot was prepared.')
+      if (body.preview !== undefined && studio().snapshotPreviewsSupported !== true)
+        throw new BlenderError('UI_HOST_API_STALE', 'Update the Host to include a saved preview.')
       return { snapshot: await snapshotStudio('exportEditableSnapshot').exportEditableSnapshot({
         projectId: params.projectId, requestId: body.requestId, revision: body.revision, ...(body.videoJobId == null ? {} : { videoJobId: body.videoJobId }),
         ...(body.imageJobIds === undefined ? {} : { imageJobIds: body.imageJobIds }),
+        ...(body.preview === undefined ? {} : { preview: body.preview }),
         ...(body.expectedStoreIdentity === undefined ? {} : { expectedStoreIdentity: body.expectedStoreIdentity }),
       }) }
     },
@@ -809,6 +812,7 @@ export function createHandlers(ctx) {
           && typeof studio().openEditableSnapshot === 'function' ? 1 : null,
         editableSnapshotAvailability,
         snapshotImagesSupported: studio().snapshotImagesSupported === true,
+        snapshotPreviewsSupported: studio().snapshotPreviewsSupported === true,
         renderVideoDownloadSupported: typeof studio().openRenderVideo === 'function',
         renderFrameDownloadSupported: typeof studio().openRenderFrame === 'function',
         selectedReviewViewsSupported: typeof studio().visualReviewSelectedViews === 'function',
