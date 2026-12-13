@@ -4359,6 +4359,7 @@ export default class BlenderStudio extends Service {
    * @returns {Promise<object>}
    */
   async exportEditableSnapshot(request) { return this.editableSnapshots.create(request) }
+  async exportAgentEditableSnapshot(request) { return this.editableSnapshots.createForAgent(request) }
   async getEditableSnapshot(request) { return this.editableSnapshots.get(request) }
   async cancelEditableSnapshot(request) { return this.editableSnapshots.cancel(request) }
   async openEditableSnapshot(request) { return this.editableSnapshots.open(request) }

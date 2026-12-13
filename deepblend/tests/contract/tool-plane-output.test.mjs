@@ -733,6 +733,41 @@ check('an export that encoded but did not verify says NOT published, and shows t
   unverified.text.includes('"claimed": 60') && unverified.text.includes('"probed": 59'),
   unverified.text?.split('\n').slice(0, 2))
 
+const snapshotId = 'snapshot-' + 'a'.repeat(40)
+const requests = []
+const requestStatus = { projectId: 'watch-commercial', revision: 'r0002', exportId: snapshotId }
+const readySnapshot = { ...requestStatus, state: 'ready',
+  downloadUrl: `/deepblend/projects/watch-commercial/editable-snapshots/${snapshotId}/download` }
+const editablePlane = await composeToolPlane({ studio: stubRenderHost({
+  exportAgentEditableSnapshot: async request => {
+    requests.push(request)
+    return { ...requestStatus, state: 'preparing' }
+  },
+  getEditableSnapshot: async request => {
+    requests.push(request)
+    return readySnapshot
+  },
+}), label: 'agent-editable-export', expectAtLeast: 20 })
+const editableExport = editablePlane.registered.get('blender_export')
+const editableStatus = editablePlane.registered.get('blender_job_status')
+const preparing = await editableExport.execute({ projectId: 'watch-commercial', revision: 'r0002',
+  editable: { cameraId: 'detail' } }, {})
+check('editable export forwards the requested revision and camera and returns a preparation id',
+  preparing.ok && preparing.data.exportId === snapshotId && preparing.data.state === 'preparing'
+  && JSON.stringify(requests[0]) === JSON.stringify({ projectId: 'watch-commercial', revision: 'r0002', cameraId: 'detail' }))
+const ready = await editableStatus.execute({ projectId: 'watch-commercial', exportId: snapshotId }, {})
+check('job status returns the verified editable ZIP download link',
+  ready.ok && ready.text.includes(readySnapshot.downloadUrl) && JSON.stringify(ready.data) === JSON.stringify(readySnapshot)
+  && JSON.stringify(requests[1]) === JSON.stringify({ projectId: 'watch-commercial', exportId: snapshotId }))
+const mixedExport = await editableExport.execute({ projectId: 'watch-commercial', jobId: 'render-0001', editable: {} }, {})
+const mixedStatus = await editableStatus.execute({ projectId: 'watch-commercial', jobId: 'render-0001', exportId: snapshotId }, {})
+check('editable and video options cannot be mixed',
+  !mixedExport.ok && mixedExport.data.errorCode === 'SNAPSHOT_REQUEST_INVALID'
+  && !mixedStatus.ok && mixedStatus.data.errorCode === 'SNAPSHOT_REQUEST_INVALID' && requests.length === 2)
+const olderHost = await unverifiedPlane.registered.get('blender_export').execute({ projectId: 'watch-commercial', editable: {} }, {})
+check('editable export reports a stable compatibility error on Host services without that capability',
+  olderHost.ok === false && olderHost.data.errorCode === BlenderErrorCode.RUNTIME_UNAVAILABLE)
+
 // A cancel that fails for a reason nobody classified is still a coded failure: the model gets a stable code
 // and the message, never a stack.
 const brokenCancel = stubRenderHost({

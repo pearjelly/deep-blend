@@ -114,9 +114,13 @@ Use `resumeJobId` alone with the project to resume a stopped job's frozen revisi
 
 Encode/recheck a saved job's frames and publish its video and delivery manifest. Requires a project and uses the selected job/revision. Complete frames alone do not establish delivery completion. `ffprobe` measurements must match the claims before publication; failures preserve frames for a later retry. See [recovery](recovery.en.md#frames-are-complete-but-there-is-no-video).
 
+Pass `editable` to prepare an editable Blender ZIP for a saved revision. Leaving out `revision` binds the current saved revision at the time of the request. Set `editable.includePreview` to include its latest saved PNG, or give `editable.cameraId` to select the latest saved PNG from that camera. Preparing the archive reuses those files, and a matching repeat request resumes or returns the same ZIP.
+
 ### `blender_job_status`
 
 Reads persistent disk state across restarts. Select one `jobId` or list recent jobs with optional `limit`. Inspect frame-ledger results and process/recovery state, not just cached percentages.
+
+To check the editable ZIP, pass the `exportId` returned by `blender_export`. Once its state is `ready`, open `downloadUrl` in the signed-in DeepSeek Harness browser.
 
 ### `blender_job_cancel`
 
@@ -196,8 +200,8 @@ The following lists every declared top-level parameter, including optional ones.
 | `blender_revision_restore` | `projectId`, `revision`, `expectedCurrentRevision`, `confirm` |
 | `blender_asset_ingest` | `projectId`, `sourcePath`, `sourceRoot`, `sourceUrl`, `assetId`, `type`, `license` |
 | `blender_final_render` | `projectId`, `resumeJobId`, `revision`, `frameStart`, `frameEnd`, `frames`, `cameraId`, `useShotCameras`, `profileName`, `samples` |
-| `blender_export` | `projectId`, `jobId`, `revision` |
-| `blender_job_status` | `projectId`, `jobId`, `limit` |
+| `blender_export` | `projectId`, `jobId`, `revision`, `editable` |
+| `blender_job_status` | `projectId`, `jobId`, `limit`, `exportId` |
 | `blender_job_cancel` | `projectId`, `jobId`, `reason` |
 | `blender_preview_views` | `projectId`, `revision`, `subjectId`, `track`, `roles`, `frame`, `width`, `height`, `samples` |
 | `blender_visual_review` | `projectId`, `revision`, `roles`, `frame`, `width`, `height`, `views`, `expectedStoreIdentity`, `expectedDigest` |
