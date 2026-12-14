@@ -21,7 +21,7 @@
 
 [安装并开始](#安装并开始) · [看看工作台](#看看工作台) · [文档导航](deepblend/docs/README.md) · [最新版本](https://github.com/pearjelly/deep-blend/releases/latest) · [参与贡献](CONTRIBUTING.md)
 
-**0.36.0 已在 GitHub 和 npm 发布。** 可在斜面上更快摆放整盏灯，摆放后继续调整灯罩尺寸。见[发布记录](deepblend/docs/releases/0.36.0.md)。
+**0.40.0 已在 GitHub 和 npm 发布。** 支持在对话与工作台导出附带已保存预览的可编辑 Blender 工程、以项目相对路径保存检查点，并提供英文工作台的内置配方本地化。见[发布记录](deepblend/docs/releases/0.40.0.md)。
 
 [台灯完整首作](deepblend/docs/first-product-creation.md)展示如何预览相机运动、选择保存的机位与帧进行评审，并交付图片、影片和可编辑 Blender 工程。
 
