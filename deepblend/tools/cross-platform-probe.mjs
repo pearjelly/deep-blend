@@ -53,10 +53,10 @@ const HERE = import.meta.dirname
 const ROOT = resolve(HERE, '..', '..')
 const KEEP = process.argv.includes('--keep')
 
-const IMAGE = 'node:22-bookworm'
+const IMAGE = 'node:24-bookworm'
 const BLENDER = 'blender-5.2.1-linux-x64'
 const BLENDER_URL = `https://download.blender.org/release/Blender5.2/${BLENDER}.tar.xz`
-const DSH_VERSION = '0.1.5-rc.2'
+const DSH_VERSION = '0.3.0-rc.2'
 
 const report = []
 function say(label, value) {

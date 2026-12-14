@@ -49,8 +49,8 @@ job 记录里的 `meanMsPerFrame` 与 `estimatedRemainingMs` ✓
 
 **一轮视觉循环的上界** ✓：`maxVisualIterations` 默认 5 ✓（`packages/deepblend/bundle/cordis.patch.yml` ✓），
 所以一轮循环最多 5 次审查 ✓；按上面两次的读数，**每次在 700–1100 token 之间** ✓。
-**单次审查的预算**是 `visualReviewMaxTokens: 24000` ✓——
-它比一次正常回答大一个数量级 ✓，理由在 §3 ✓。
+**单次审查的预算**是 `visualReviewMaxTokens: 256000`（上限 `393216`，与 DSH 0.3.0-rc.2 / DeepSeek-V4.1-Flash 高推理及多图对照审阅一致；原 24000 会在推理阶段提前耗尽）✓——
+它比一次正常回答大两个数量级 ✓，理由在 §3 ✓。
 
 ---
 

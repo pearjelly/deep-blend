@@ -1,6 +1,6 @@
 # DeepBlend Studio
 
-DeepSeek Flash 1017 / DSH 0.2.1-rc.1 适配与实测见[适配记录](deepblend/docs/deepseek-1017.md)，同时保留旧宿主 0.1.5-rc.2 支持。
+Supports **DSH `0.3.0-rc.2`** (aligned with DeepSeek-V4.1-Flash-1214 and native Messages; legacy `0.1.5-rc.2` / `0.2.x` anchors retired). Historical Flash 1017 notes are archived in [deepseek-1017.md](deepblend/docs/deepseek-1017.md).
 
 ![DeepBlend Studio: Create. Refine. Render. A conceptual workflow illustration, not a product screenshot](deepblend/docs/brand/banner.png)
 
@@ -29,7 +29,7 @@ Use **Save an editable copy** on the Revisions page to download a saved version 
 
 ## Quick start
 
-With **Node.js 22.23.3 or newer**, **DSH 0.1.5-rc.2**, **pnpm 10.28.2** and **Blender 5.2.1** ready:
+With **Node.js 24.22.3 or newer**, **DSH 0.3.0-rc.2**, **pnpm 10.28.2** and **Blender 5.2.1** ready:
 
 ```sh
 npm_config_ignore_workspace_root_check=true npm_config_auto_install_peers=false dsh plugin --profile web add @deepblend/dsh-blender-bundle
@@ -257,7 +257,7 @@ The host composition owns shared services; the agent preset owns a session's mod
 
 | Development prerequisite | Declared floor |
 | --- | --- |
-| **Node.js** | ≥ 22 for the packages; the DSH CLI needs 22.23.3+ |
+| **Node.js** | ≥ 24 for the packages; the pinned DSH CLI requires 24.22.3+ (or >=26.13.1) |
 
 ```sh
 npm run dev:setup

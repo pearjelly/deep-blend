@@ -37,6 +37,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { ROOT } from '../../tools/workspace-layout.mjs'
+import { VISUAL_REVIEW_TOKEN_BUDGET } from '@deepblend/dsh-blender-host'
 import { REFERENCE_SECONDS_PER_FRAME, describeRenderCost } from '@deepblend/dsh-blender-tool'
 
 const doc = readFileSync(join(ROOT, 'deepblend', 'docs', 'cost.md'), 'utf8')
@@ -90,6 +91,10 @@ test('the per-loop bound is derived from the configured iteration cap, not asser
   assert.ok(cap !== undefined, 'the bundle patch no longer sets maxVisualIterations')
   assert.match(doc, new RegExp(`maxVisualIterations\`?\\s*(默认\\s*)?${cap}`),
     `cost.md does not state the configured iteration cap (${cap})`)
+  assert.ok(doc.includes(`visualReviewMaxTokens: ${VISUAL_REVIEW_TOKEN_BUDGET.default}`),
+    `cost.md does not state the configured visualReviewMaxTokens (${VISUAL_REVIEW_TOKEN_BUDGET.default})`)
+  assert.ok(doc.includes(String(VISUAL_REVIEW_TOKEN_BUDGET.max)),
+    `cost.md does not state the visualReviewMaxTokens ceiling (${VISUAL_REVIEW_TOKEN_BUDGET.max})`)
 })
 
 test('the document says what it does not know', () => {

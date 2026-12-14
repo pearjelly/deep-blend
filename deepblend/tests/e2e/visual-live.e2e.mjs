@@ -38,7 +38,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { StudioConfig } from '@deepblend/dsh-blender-host'
+import { StudioConfig, VISUAL_REVIEW_TOKEN_BUDGET } from '@deepblend/dsh-blender-host'
 
 import {
   importDsh,
@@ -56,11 +56,15 @@ const FIXTURES = join(ROOT, 'deepblend', 'fixtures')
 const PROVIDER = process.env.DEEPBLEND_PROBE_PROVIDER ?? 'deepseek-official'
 const MODEL = process.env.DEEPBLEND_PROBE_MODEL ?? StudioConfig({ workspaceRoot: ROOT }).visualReviewModel
 const PREVIEW = { width: 400, height: 225, samples: 16 }
-// Match an explicitly configured reasoning route without changing the product default.
+// Match an explicitly configured reasoning route within the host's safe token ceiling.
 const REVIEW_MAX_TOKENS = process.env.DEEPBLEND_PROBE_REVIEW_MAX_TOKENS === undefined
   ? undefined : Number(process.env.DEEPBLEND_PROBE_REVIEW_MAX_TOKENS)
-if (REVIEW_MAX_TOKENS !== undefined && (!Number.isSafeInteger(REVIEW_MAX_TOKENS) || REVIEW_MAX_TOKENS < 1 || REVIEW_MAX_TOKENS > 393216)) {
-  throw Error('DEEPBLEND_PROBE_REVIEW_MAX_TOKENS must be an explicit integer from 1 to 393216.')
+if (REVIEW_MAX_TOKENS !== undefined && (
+  !Number.isSafeInteger(REVIEW_MAX_TOKENS) ||
+  REVIEW_MAX_TOKENS < VISUAL_REVIEW_TOKEN_BUDGET.min ||
+  REVIEW_MAX_TOKENS > VISUAL_REVIEW_TOKEN_BUDGET.max
+)) {
+  throw Error(`DEEPBLEND_PROBE_REVIEW_MAX_TOKENS must be an explicit integer from ${VISUAL_REVIEW_TOKEN_BUDGET.min} to ${VISUAL_REVIEW_TOKEN_BUDGET.max}.`)
 }
 
 
@@ -104,17 +108,14 @@ try {
   const llmModule = await importDsh('dsh-llm')
   const LocalCredentialProvider = (await importDsh('dsh-credentials-local')).default
   const LocalAttachmentStore = (await importDsh('dsh-attachment-local')).default
-  let deepSeek = await importDsh('dsh-llm-deepseek')
-  // Newer DSH separates the Messages protocol from credential-gated registration.
-  const legacySettings = typeof deepSeek.apply === 'function'
-  if (!legacySettings) deepSeek = await importDsh('dsh-llm-deepseek-api-key')
-  const FileSettingsProvider = legacySettings ? (await importDsh('dsh-settings-file')).default : null
+  const DeepSeekAuth = (await importDsh('dsh-deepseek-auth')).default
+  const deepSeek = await importDsh('dsh-llm-deepseek-api-key')
 
   ctx.plugin(LocalSubprocess)
-  if (FileSettingsProvider) ctx.plugin(FileSettingsProvider, { path: join(DSH_HOME, 'settings.yaml'), dshHome: DSH_HOME })
   ctx.plugin(LocalCredentialProvider, { path: join(DSH_HOME, '.credentials.yaml'), dshHome: DSH_HOME })
   ctx.plugin(LocalAttachmentStore, { dshHome: DSH_HOME })
   ctx.plugin(llmModule.default)
+  ctx.plugin(DeepSeekAuth)
   // The adapter's `inject` lives on the module namespace, not on the function, so it
   // must be handed over as the { apply, inject } pair (measured: wrapping it in a
   // closure silently registers nothing and only fails later with NO_ADAPTER).

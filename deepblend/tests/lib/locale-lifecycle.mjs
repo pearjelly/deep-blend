@@ -130,7 +130,7 @@ export function environment(source, { lang = '', pendingFetch = true } = {}) {
 export function dshLocale(env) {
   const source = readFileSync(join(resolveDshScope('dsh-client-locale'), 'dsh-client-locale/lib/client.js'), 'utf8')
   const plugin = moduleFrom(source, env.sandbox, id => {
-    if (id === 'react' || id === 'react/jsx-runtime' || id === '@deepseek-ai/dsh-client-ui-primitives') return {}
+    if (id === 'react' || id === 'react/jsx-runtime' || id === '@deepseek-ai/dsh-client-ui-primitives' || id === '@deepseek-ai/dsh-client-ui-primitives/client') return {}
     if (id === '@deepseek-ai/dsh-client-store') return { defineStore: value => value }
     throw Error(`unexpected DSH locale dependency ${id}`)
   })

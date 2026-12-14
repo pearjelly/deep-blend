@@ -53,7 +53,7 @@ test('a complete environment reports separate installation, image and video read
 })
 
 test('rejects wrong Blender and DSH prerelease versions while checking remaining tools', () => {
-  const report = inspect({ ...valid, blender: 'Blender 5.2.0', dsh: '0.1.5-rc.1' })
+  const report = inspect({ ...valid, blender: 'Blender 5.2.0', dsh: '0.3.0-rc.1' })
   assert.deepEqual(report.checks.filter(c => c.status === 'fail').map(c => c.id), ['dsh', 'blender'])
   assert.equal(report.checks.find(c => c.id === 'ffprobe').status, 'pass')
   assert.equal(report.ready.images, false)
@@ -69,10 +69,10 @@ test('pnpm 9 cannot claim profile-install readiness, while installed PNG tools r
 })
 
 test('Node uses numeric version ordering and the minimum DSH user requirement', () => {
-  for (const version of ['22.14.0', '22.23.2', '21.99.99', '22.23.3-rc.1', 'garbage']) {
+  for (const version of ['22.23.3', '24.22.2', '23.99.99', '24.22.3-rc.1', 'garbage']) {
     assert.equal(inspectEnvironment({ nodeVersion: version, probe: probeFor(valid) }).checks[0].status, 'fail', version)
   }
-  for (const version of [REQUIREMENTS.node, '22.23.10', '24.0.0', '100.0.0']) {
+  for (const version of [REQUIREMENTS.node, '24.22.10', '25.0.0', '100.0.0']) {
     assert.equal(inspectEnvironment({ nodeVersion: version, probe: probeFor(valid) }).checks[0].status, 'pass', version)
   }
 })
@@ -172,29 +172,28 @@ test('npm pack ships the executable and its requirements together', () => {
 })
 
 
-test('new Harness is supported without falsely demanding a downgrade; untested candidates stay explicit', () => {
-  const report = inspect({ ...valid, dsh: '0.2.1-rc.1' })
+test('aligned DSH 0.3.0-rc.2 baseline rejects retired 0.1.5-rc.2 / 0.2.x anchors and aligns engines.dsh', () => {
+  const report = inspect({ ...valid, dsh: '0.3.0-rc.2' })
   const check = report.checks.find(check => check.id === 'dsh')
   assert.equal(check.status, 'pass'); assert.equal(check.action, null)
-  assert.match(check.expected, /0\.1\.5-rc\.2 or 0\.2\.1-rc\.1/)
-  const currentDsh = '0.2.2-rc.5'
-  const currentProbe = probeFor({ ...valid, dsh: currentDsh })
-  const olderNode = inspectEnvironment({ nodeVersion: '24.8.0', probe: currentProbe })
-  assert.equal(olderNode.checks.find(check => check.id === 'dsh').status, 'pass')
-  assert.equal(olderNode.checks.find(check => check.id === 'node').expected, '>=24.9.0')
-  assert.equal(olderNode.ready.installation, false)
-  assert.equal(inspectEnvironment({ nodeVersion: '24.9.0', probe: currentProbe }).ready.installation, true)
-  assert.equal(inspect({ ...valid, dsh: '0.2.1-rc.99' }).checks.find(check => check.id === 'dsh').status, 'fail')
-  const manifest = JSON.parse(readFileSync(join(root, 'packages/deepblend/bundle/package.json'), 'utf8'))
-  assert.equal(manifest.engines.dsh, [REQUIREMENTS.dsh, ...REQUIREMENTS.dshAdditional].join(' || '))
-  for (const version of REQUIREMENTS.dshAdditional) {
-    const runtime = JSON.parse(readFileSync(join(root, 'deepblend/development/compatibility', `dsh-${version}`, 'package.json'), 'utf8'))
-    assert.equal(runtime.dependencies['@deepseek-ai/dsh'], version)
-    const lock = JSON.parse(readFileSync(join(root, 'deepblend/development/compatibility', `dsh-${version}`, 'package-lock.json'), 'utf8'))
-    if (REQUIREMENTS.nodeByDsh?.[version]) {
-      assert.equal(lock.packages['node_modules/@deepseek-ai/dsh'].engines.node, `>=${REQUIREMENTS.nodeByDsh[version]}`)
-    }
+  assert.equal(check.expected, '0.3.0-rc.2')
+  for (const legacy of ['0.1.5-rc.2', '0.2.1-rc.1', '0.2.2-rc.5', '0.3.0-rc.1']) {
+    const retired = inspect({ ...valid, dsh: legacy })
+    assert.equal(retired.checks.find(c => c.id === 'dsh').status, 'fail', legacy)
+    assert.equal(retired.ready.installation, false)
   }
+  const olderNode = inspectEnvironment({ nodeVersion: '24.22.2', probe: probeFor(valid) })
+  assert.equal(olderNode.checks.find(check => check.id === 'dsh').status, 'pass')
+  assert.equal(olderNode.checks.find(check => check.id === 'node').expected, '>=24.22.3')
+  assert.equal(olderNode.ready.installation, false)
+  assert.equal(inspectEnvironment({ nodeVersion: '24.22.3', probe: probeFor(valid) }).ready.installation, true)
+  const manifest = JSON.parse(readFileSync(join(root, 'packages/deepblend/bundle/package.json'), 'utf8'))
+  assert.equal(manifest.engines.dsh, '>=0.3.0-rc.2 <0.4.0-0')
+  assert.equal(REQUIREMENTS.dshAdditional, undefined)
+  assert.equal(REQUIREMENTS.nodeByDsh, undefined)
+  const lock = JSON.parse(readFileSync(join(root, 'deepblend/development/runtime/package-lock.json'), 'utf8'))
+  assert.equal(lock.packages['node_modules/@deepseek-ai/dsh'].version, REQUIREMENTS.dsh)
+  assert.equal(lock.packages['node_modules/@deepseek-ai/dsh'].engines.node, '^24.22.3 || >=26.13.1')
 })
 
 function png() {

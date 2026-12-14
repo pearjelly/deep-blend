@@ -51,9 +51,8 @@ ZIP 组件的版本、依赖边和许可来自 2026-10-22 实际安装的 `.tool
 pend 为 © 2014 Andrew Kelley。MIT 文本要求保留原版权及许可声明；仓库自己的 `LICENSE` 不能替代它们。
 这四个包只使用 JavaScript 与 Node 内置功能，不新增外部可执行程序或原生扩展。
 
-Host 和两套运行时清单固定 yazl / yauzl 的直接版本；
-`deepblend/development/runtime/package-lock.json` 与
-`deepblend/development/compatibility/dsh-0.2.1-rc.1/package-lock.json` 和 `deepblend/development/compatibility/dsh-0.2.2-rc.5/package-lock.json` 记录上述四个包的精确版本、来源和完整性摘要。契约测试核对各宿主锁中的 ZIP 依赖图和完整性摘要一致。
+Host 和开发运行时清单固定 yazl / yauzl 的直接版本；
+`deepblend/development/runtime/package-lock.json` 记录上述四个包的精确版本、来源和完整性摘要（旧 `compatibility/` 兼容锁已随 DSH 0.3.0-rc.2 对齐移除）。契约测试核对运行时锁中的 ZIP 依赖图和完整性摘要。
 第三方契约核对这条依赖图及逐项许可清单。Git/npm 安装仍按上游声明解析传递版本，
 Release tarball 的暂存安装也会重新解析，因此开发锁文件不能代替对最终安装或归档中实际版本与许可文件的检查。
 

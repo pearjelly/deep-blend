@@ -60,7 +60,7 @@
 #         stopOnRepeatedIssueCount: 2
 #         visualReviewProvider: deepseek-official
 #         visualReviewModel: deepseek-flash
-#         visualReviewMaxTokens: 24000
+#         visualReviewMaxTokens: 256000
 #         visualReviewViews: [active-camera, three-quarter, top, detail]
 #         finalRenderProfile: final
 #         maxFinalSamples: 4096
@@ -160,11 +160,12 @@
         # The host also verifies image capability before spending on a review.
         visualReviewProvider: deepseek-official
         visualReviewModel: deepseek-flash
-        # Token budget for one reviewer call. Measured: with the full reviewer prompt
-        # and a 2x2 sheet, this model spends ~11 000 tokens on reasoning BEFORE it emits
-        # any text, so a budget sized for the answer alone ends the stream with no text
-        # at all — which downstream looks exactly like "reviewed it, found nothing".
-        visualReviewMaxTokens: 24000
+        # Token budget for one reviewer call. DeepSeek-V4.1-Flash spends reasoning
+        # tokens before emitting JSON and may review candidate + baseline + reference
+        # images together. 256000 aligns with DSH 0.3.0-rc.2's adapter default
+        # (with host schema ceiling 393216); the old 24000 budget exhausted reasoning
+        # and returned an empty answer (`finish=length`) under high/max effort.
+        visualReviewMaxTokens: 256000
         # Views in the standard plan, in reading order. Four is the measured
         # balance: a 2x2 sheet survives the request pixel budget at roughly 1:1 per
         # tile, while nine tiles fall below the source resolution and turn a partial

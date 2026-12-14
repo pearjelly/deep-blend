@@ -30,7 +30,7 @@
  * AND WHY IT RETURNS A LIST, WHICH IS THE FIX FOR A RED CI
  * --------------------------------------------------------
  * A global install of the pinned harness does NOT put every package in one directory. MEASURED on a
- * clean machine (`node:22-bookworm`, `npm install -g @deepseek-ai/dsh@0.1.5-rc.2`):
+ * clean machine (`node:24-bookworm`, `npm install -g @deepseek-ai/dsh@0.3.0-rc.2`):
  *
  *   <prefix>/lib/node_modules/@deepseek-ai/dsh/node_modules/@deepseek-ai/   120 packages
  *       cordis, dsh-app-boot, dsh-subprocess, dsh-tools, schemastery, dsh-llm, …

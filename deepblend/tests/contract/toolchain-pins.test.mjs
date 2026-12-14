@@ -9,7 +9,7 @@
  * previously stated in more than one place with nothing comparing them:
  *
  *   Blender 5.2.1   docs/dsh-baseline.md §5      and  tools/blender-release.json
- *   DSH 0.1.5-rc.2  docs/dsh-baseline.md §1      and  .github/workflows/ci.yml
+ *   DSH 0.3.0-rc.2  docs/dsh-baseline.md §1      and  .github/workflows/ci.yml
  *                   and whatever the developer has installed
  *
  * Three copies of one fact, compared by nothing. That is the exact shape of
@@ -122,9 +122,9 @@ test('the DSH anchor is stated identically in the pin, the baseline document and
 // re-read (D38, D43, D57, D60).
 //
 // It is not decorative: in thinking mode every assistant message carrying `tool_calls`
-// must carry `reasoning_content`, and the pinned `0.1.5-rc.2` omits the field whenever the
-// turn produced no reasoning text. Every DeepBlend capability is a tool call, so without
-// the patch the workbench cannot complete a single render.
+// must carry `reasoning_content`, and the retired `0.1.5-rc.2` anchor omitted the field
+// whenever the turn produced no reasoning text. DSH `0.3.0-rc.2` uses the Messages API
+// with native thinking replay, while the historical patch stays documented for archival reference.
 //
 // The two halves are asserted separately because either one alone rots: a document that
 // names a file which no longer exists, and a file nobody names, are both failures and

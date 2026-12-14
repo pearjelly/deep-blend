@@ -1,6 +1,6 @@
 # 隔离开发环境
 
-需要 Node.js 22 或更新版本、npm，以及用于安装验收的 pnpm。完整验收还需要 Blender、ffmpeg 和 Chrome。
+需要 Node.js 24.22.3 或更新版本（或 >=26.13.1）、npm，以及用于安装验收的 pnpm。完整验收还需要 Blender、ffmpeg 和 Chrome。
 
 ```sh
 npm run dev:setup

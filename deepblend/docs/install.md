@@ -15,8 +15,8 @@
 | 项目 | 要求 | 怎么确认 |
 |---|---|---|
 | 操作系统 | **macOS arm64** | 受管 Blender 是一份 macOS 的 DMG（`tools/blender-release.json` 里的 `platform`）。别的平台要自己装 Blender 5.2.1，再把 `blenderPath` 设在 **operator layer**（`$DSH_HOME/profiles/<profile>/cordis.patch.yml` 的 `deepblend-blender-runtime` 行）。`npm run blender:check` 在没有受管 Blender 的平台上就是这么说的，并退出 2。**上游只发布 `linux-x64` 的 Blender**（5.2 / 5.1 / 4.5 / 4.2 四条线都只有它，见 `probe-cross-platform.log`），所以 Linux 上的实际要求是 **x86_64**：arm64 Linux 上没有任何上游构建可用，要用发行版包或自行构建。 |
-| Node.js | 开发包 ≥ 22；运行 DSH CLI 需 **22.23.3+**（开发机是 v26.8.2） | `node --version` |
-| DSH | **`0.1.5-rc.2`**，钉住的版本 | `dsh --version`；它是兼容性锚点，别的版本未必能装（见 §4） |
+| Node.js | 开发包 ≥ 24；运行 DSH `0.3.0-rc.2` CLI 需 **`^24.22.3 || >=26.13.1`** | `node --version` |
+| DSH | **`0.3.0-rc.2`**，最低/基准钉住的版本 | `dsh --version`；它是兼容性锚点，旧版 `0.1.5-rc.2` / `0.2.x` 不再支持（见 §4） |
 | git | 任意 | `git --version` |
 | **一个已初始化的 profile** | 第 3 步会改它，所以它必须先存在 | `ls $DSH_HOME/profiles/web`。**profile 是 `dsh` 建的，不是这个安装器建的**，所以先跑一次 `dsh web`（或 `dsh --profile web --dump-config`）把它创建出来 |
 | **ffmpeg 与 ffprobe** | 任意近期版本：macOS `brew install ffmpeg`；Debian/Ubuntu `sudo apt install ffmpeg`；Fedora `sudo dnf install ffmpeg`；Windows `winget install ffmpeg`。**这一步不装它**——渲染不需要它，只有把帧编成 MP4 的**交付**需要 | `ffmpeg -version` 与 `ffprobe -version`。缺了它渲染照跑、帧一帧不丢，编码会以 `ENCODER_NOT_FOUND` 失败并在消息里点名（`recovery.md` §3）；也可以在 operator layer 里把绝对路径写进 `ffmpegPath` / `ffprobePath` |
@@ -24,8 +24,8 @@
 DSH 不在机器上时：
 
 ```bash
-npm install -g @deepseek-ai/dsh@0.1.5-rc.2 \
-  @deepseek-ai/dsh-subprocess-local@0.1.5-rc.2 @deepseek-ai/dsh-attachment-local@0.1.5-rc.2 sharp@0.35.5
+npm install -g @deepseek-ai/dsh@0.3.0-rc.2 \
+  @deepseek-ai/dsh-subprocess-local@0.3.0-rc.2 @deepseek-ai/dsh-attachment-local@0.3.0-rc.2 sharp@0.35.5
 dsh web                # 首次运行会创建 profile；装完之后再重启一次它
 ```
 
@@ -276,7 +276,7 @@ DeepBlend acceptance suite: ALL SUITES PASSED
 通过 `dsh plugin add` 安装的包，由 DSH 管理包与 pnpm 链接：
 
 ```bash
-dsh plugin remove @deepblend/dsh-blender-bundle --profile web
+dsh plugin --profile web remove @deepblend/dsh-blender-bundle
 ```
 
 通过仓库安装器装配的开发环境，使用以下命令；它也可清理之前由仓库安装器留下的配置：
@@ -409,8 +409,8 @@ blender --background --python packages/deepblend/provider-local/python/deepblend
 **两条命令，顺序不能反** ✓：
 
 ```bash
-dsh plugin remove @deepblend/dsh-blender-bundle --profile web
-dsh plugin add @deepblend/dsh-blender-bundle --profile web
+dsh plugin --profile web remove @deepblend/dsh-blender-bundle
+dsh plugin --profile web add @deepblend/dsh-blender-bundle
 ```
 
 **为什么不能只跑第二条** ✓：实测（`probe-upgrade-path.log` ✓）——
@@ -426,7 +426,7 @@ npm 路线上从一个精确的 `0.2.1` 重新 `add` 裸包名 ✓，记录下�
 **升级之后怎么知道它真的换了** ✓：
 
 ```bash
-dsh plugin list --profile web | grep deepblend     # 看装着的版本
+dsh plugin --profile web list | grep deepblend     # 看装着的版本
 npm run release:parity                             # 看三条路线服务的是不是同一个版本
 ```
 

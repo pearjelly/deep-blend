@@ -368,7 +368,7 @@ test('the peer-dependency rule the plugin ecosystem rejects submissions for', ()
       if (!dependency.startsWith('@deepseek-ai/')) continue
       // THE RULE ONLY BITES WHEN THE VERSION THIS REPO RUNS IS A PRERELEASE: node-semver lets a prerelease satisfy
       // a range only if some comparator shares its tuple AND carries a prerelease tag, so a plain `>=3.18.0 <4`
-      // is perfectly correct for a released 3.18.2 while the same shape silently excludes `0.1.5-rc.2`. The
+      // is perfectly correct for a released 3.18.2 while the same shape silently excludes `0.3.0-rc.2`. The
       // installed version is therefore read from the deployment rather than guessed from the range.
       const installed = join(ROOT, 'node_modules', ...dependency.split('/'), 'package.json')
       const version = existsSync(installed) ? JSON.parse(read(installed)).version : null

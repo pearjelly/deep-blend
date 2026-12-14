@@ -267,6 +267,20 @@ export function readProductVersion() {
 let cachedProductVersion
 
 /**
+ * Safe output-token bounds for one visual reviewer model call (`visualReviewMaxTokens`).
+ *
+ * DeepSeek-V4.1-Flash spends reasoning tokens before emitting JSON findings and
+ * may receive multiple images (candidate contact sheet, optional baseline sheet,
+ * authored references). 256,000 matches DSH 0.3.0-rc.2's DeepSeek adapter
+ * default while capping explicit overrides at the model's 393,216 ceiling.
+ */
+export const VISUAL_REVIEW_TOKEN_BUDGET = Object.freeze({
+  min: 1,
+  default: 256_000,
+  max: 393_216,
+})
+
+/**
  * Host-level configuration. Mirrors SPEC §17.
  *
  * Named `StudioConfig`, NOT `Config`. The class below declares `static Config`,
@@ -352,18 +366,13 @@ export const StudioConfig = z.object({
   /**
    * Token budget for one reviewer call.
    *
-   * MEASURED, and the reason this is a config field rather than a constant: with the
-   * full reviewer prompt and a 2x2 sheet, the model spends most of its output budget on
-   * REASONING before emitting any text. MEASURED twice, with the model the deployment
-   * actually serves (`deepseek-v4.1-flash`, via `visual-review-live-probe.mjs`): one
-   * review of a 640x360 sheet answered in 1049 tokens — 345 in, 704 out, of which 686
-   * were reasoning — and at the probe's own 400-token budget the same call ended with
-   * `max-tokens` and NO text at all. That empty answer is indistinguishable downstream
-   * from "the model reviewed the sheet and found nothing wrong", and that silent
-   * approval is the failure mode this number exists to prevent. The size of it is a
-   * property of the model, so this budget is sized for the reasoning, not the answer.
+   * MEASURED: DeepSeek-V4.1-Flash spends reasoning tokens before emitting any
+   * text, and multi-image review (candidate + baseline + references) under
+   * high/max effort exhausted the previous 24,000 budget with `finish=length`
+   * and an empty answer. 256,000 aligns with DSH 0.3.0-rc.2's adapter default
+   * while bounding overrides to `1..393_216`.
    */
-  visualReviewMaxTokens: z.number().default(24_000),
+  visualReviewMaxTokens: z.number().step(1).min(VISUAL_REVIEW_TOKEN_BUDGET.min).max(VISUAL_REVIEW_TOKEN_BUDGET.max).default(VISUAL_REVIEW_TOKEN_BUDGET.default),
   /** Views in the standard plan, in reading order (SPEC §12.3). */
   visualReviewViews: z.array(z.string()).default(['active-camera', 'three-quarter', 'top', 'detail']),
 

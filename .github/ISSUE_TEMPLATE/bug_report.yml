@@ -47,7 +47,7 @@ body:
     attributes:
       label: DSH version
       description: The output of `dsh --version`. This repository pins one in deepblend/tools/dsh-baseline.json and every measurement was taken against it; a different version is a real candidate cause.
-      placeholder: 0.1.5-rc.2
+      placeholder: 0.3.0-rc.2
     validations:
       required: true
   - type: textarea

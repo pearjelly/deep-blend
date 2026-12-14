@@ -1,6 +1,6 @@
 # DeepBlend Studio
 
-[0.23.0 发布与验收范围](deepblend/docs/releases/0.23.0.md) · [DeepSeek 1017 / DSH 0.2.1 适配记录](deepblend/docs/deepseek-1017.md)
+支持最低/基准 **DSH `0.3.0-rc.2`**（适配 DeepSeek-V4.1-Flash-1214 与原生 Messages 协议；旧 `0.1.5-rc.2` / `0.2.x` 锚点已精简移除）。历史 1017 适配与发布记录见 [0.23.0 发布与验收范围](deepblend/docs/releases/0.23.0.md) · [DeepSeek 1017 适配记录](deepblend/docs/deepseek-1017.md)。
 
 ![DeepBlend Studio：创建、调整、渲染。图中为流程示意，不是产品截图](deepblend/docs/brand/banner.png)
 
@@ -30,7 +30,7 @@
 
 ## 安装并开始
 
-准备好 **Node.js 22.23.3 或更新版本**、**DSH 0.1.5-rc.2**、**pnpm 10.28.2** 和 **Blender 5.2.1** 后：
+准备好 **Node.js 24.22.3 或更新版本**（或 Node >=26.13.1）、**DSH 0.3.0-rc.2**、**pnpm 10.28.2** 和 **Blender 5.2.1** 后：
 
 ```sh
 npm_config_ignore_workspace_root_check=true npm_config_auto_install_peers=false dsh plugin --profile web add @deepblend/dsh-blender-bundle
@@ -347,7 +347,7 @@ packages/deepblend/
 | 需要 | 用在哪 | 没有它会怎样 |
 |---|---|---|
 | **macOS arm64** | 受管 Blender 是一份 macOS 的 DMG（`deepblend/tools/blender-release.json` 的 `platform`） | `npm run blender:install` / `blender:check` 报「只认得钉住的那份 macOS arm64 构建」并**退出 2**，同时告诉你去设哪个键；别的平台自装 Blender 5.2.1 并把 `blenderPath` 设在 operator layer 即可。**契约层不受影响**（CI 就跑在 Linux 上） | **上游只发布 `linux-x64` 的 Blender**（5.2 / 5.1 / 4.5 / 4.2 四条线都只有它，见 `probe-cross-platform.log`），所以 Linux 上的实际要求是 **x86_64**：arm64 Linux 上没有任何上游构建可用，要用发行版包或自行构建。
-| **Node ≥ 22**（`package.json` 的 `engines`，CI 跑的就是 22） | 一切 | 跑不起来 |
+| **Node ≥ 24**（`package.json` 的 `engines`，CI 跑的是 `24.22.3`） | 一切 | 跑不起来 |
 | **一个已安装的 DSH 部署**，版本钉在 `deepblend/tools/dsh-baseline.json` | 本仓库的 import 目标 | 第 1 步的报错会点名要装哪一个版本 |
 | **Python 3** | `render-job.test.mjs` 验证帧命名与账本；`asset-preview-provider.test.mjs` 验证逐图相机与渲染信息 | 依赖 Python 的检查会失败；其他测试文件继续执行 |
 | **git** | 契约层里读仓库状态的两条断言 | 没有 `.git` 时那两条**报「not a git checkout」并跳过**（退出码仍然是 0） |
@@ -432,7 +432,7 @@ Linux 专用安装器 `deepblend/tools/install-ci-runtimes.mjs` 提供 `npm run 
 范围与证据保留见[CI 说明](deepblend/docs/ci.md)；它不替代完整本地验收或在线美术评审。
 
 预期：**60 个套件、221 个文件**全部通过。其中契约层（`run.mjs`，不需要 Blender）的当前文件结构与实际断言快照分别记录为
-**162 个文件 = 2149 项自计断言（34 个文件打印计数）+ 2469 个 `node:test` 用例（128 个文件）**。
+**162 个文件 = 2158 项自计断言（34 个文件打印计数）+ 2476 个 `node:test` 用例（128 个文件）**。
 需要 Blender 的那几层把总断言数推到 **1400 项以上**（M4 那一次完整 run 记为 1400；
 M5 之后重测过一次，逐套件数字见 `deepblend/docs/milestone-status.md` §14）。
 

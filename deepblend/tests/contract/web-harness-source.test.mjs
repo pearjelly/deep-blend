@@ -1,5 +1,5 @@
 /** The browser harness must load this checkout even beside another installed checkout.
- * Uses DSH's real profile resolver and fallback linker without starting a server,
+ * Uses DSH's real profile resolver and runtime resolution without starting a server,
  * browser, Blender or plugin service. All writes stay inside temporary homes.
  */
 import test from 'node:test'
@@ -11,10 +11,17 @@ import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSyn
 import { tmpdir } from 'node:os'
 import { dirname, join, relative } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { healProfilesModuleFallback, initProfile, loadProfileDirectory, PROFILE_TEMPLATES,
-  resolveBundleDir } from '@deepseek-ai/dsh-app-boot'
+import * as profileBoot from '@deepseek-ai/dsh-app-boot'
 import { createHome } from '../../tools/dsh-web-harness.mjs'
 import { localPackages, ROOT } from '../../tools/workspace-layout.mjs'
+
+const { createRuntimeResolution, initProfile, loadProfileDirectory, resolveBundleDir } = profileBoot
+let { PROFILE_TEMPLATES } = profileBoot
+if (!PROFILE_TEMPLATES) {
+  const requireFromBoot = createRequire(import.meta.resolve('@deepseek-ai/dsh-app-boot'))
+  const officialBundles = await import(pathToFileURL(requireFromBoot.resolve('@deepseek-ai/dsh-official-bundles')))
+  PROFILE_TEMPLATES = officialBundles.PROFILE_TEMPLATES
+}
 
 const BUNDLE = '@deepblend/dsh-blender-bundle'
 const HOST = '@deepblend/dsh-blender-host', UI = '@deepblend/dsh-blender-ui'
@@ -78,7 +85,16 @@ function fixture(t) {
   return { scratch, external, installAnchor, foreignBundle, foreignHost, foreignUi }
 }
 
-function sources(profileDirectory) {
+function sources(profileDirectory, resolution) {
+  const byName = new Map((resolution?.entries ?? []).map(entry => [entry.name, entry.packageDir]))
+  if (byName.has(HOST) && byName.has(UI)) {
+    const uiRequire = createRequire(join(byName.get(UI), 'package.json'))
+    return {
+      host: createRequire(join(byName.get(HOST), 'package.json')).resolve(HOST),
+      ui: uiRequire.resolve(UI),
+      client: uiRequire.resolve(`${UI}/client`),
+    }
+  }
   const require = createRequire(join(profileDirectory, 'package.json'))
   return { host: require.resolve(HOST), ui: require.resolve(UI), client: require.resolve(`${UI}/client`) }
 }
@@ -86,8 +102,8 @@ function sources(profileDirectory) {
 async function prepare(home, installAnchor) {
   const directory = join(home, 'profiles', 'web')
   const profile = loadProfileDirectory('web-harness-source-test', directory, installAnchor)
-  await healProfilesModuleFallback({ installAnchor, profile, home })
-  return { directory, profile, sources: sources(directory) }
+  const resolution = await createRuntimeResolution({ installAnchor, profile, home })
+  return { directory, profile, resolution, sources: sources(directory, resolution) }
 }
 
 function assertLocalSources(actual) {
@@ -126,8 +142,9 @@ test('createHome selects this checkout bundle, Host, UI and client through the r
     'the test alias must keep the real bundle manifest, not copy or rename its package')
   assert.equal(realpathSync(resolveBundleDir('source-test', alias, f.installAnchor, directory)), realpathSync(local.get(BUNDLE)))
   const layer = result.profile.layers.find(entry => entry.packageName === alias)
-  assert.equal(realpathSync(layer.patchPath), realpathSync(join(local.get(BUNDLE), 'cordis.patch.yml')))
-  assert.equal(hash(layer.patchPath), hash(join(local.get(BUNDLE), 'cordis.patch.yml')))
+  const patchPath = layer?.patchPaths?.[0] ?? layer?.patchPath
+  assert.equal(realpathSync(patchPath), realpathSync(join(local.get(BUNDLE), 'cordis.patch.yml')))
+  assert.equal(hash(patchPath), hash(join(local.get(BUNDLE), 'cordis.patch.yml')))
   assert.deepEqual(readJson(join(directory, 'package.json')), manifest, 'DSH profile loading must preserve the chosen alias')
 })
 

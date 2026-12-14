@@ -23,10 +23,10 @@
     "url": "git+https://github.com/pearjelly/deep-blend.git"
   },
   "peerDependencies": {
-    "@deepseek-ai/cordis": ">=4.0.0 <5",
-    "@deepseek-ai/schemastery": ">=3.18.0 <4",
-    "@deepseek-ai/cordis-plugin-include": ">=1.0.7 <2",
-    "@deepseek-ai/dsh-app-boot": "0.1.5-rc.2 || 0.2.1-rc.1 || 0.2.2-rc.5"
+    "@deepseek-ai/cordis": ">=4.2.0 <5",
+    "@deepseek-ai/schemastery": ">=3.20.0 <4",
+    "@deepseek-ai/cordis-plugin-include": ">=1.2.0 <2",
+    "@deepseek-ai/dsh-app-boot": ">=0.3.0-rc.2 <0.4.0-0"
   },
   "dependencies": {
     "js-yaml": "4.3.2"
