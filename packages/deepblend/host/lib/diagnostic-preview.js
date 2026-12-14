@@ -8,6 +8,7 @@ import { BlenderError, BlenderErrorCode, BLENDER_ENGINE_BY_KEY, JOB_RECORD_VERSI
 import { streamAsset } from './asset-io.js'
 import { stageAssetBundle, assetPreviewVersion, readGltfDocument, verifyAssetBundle, verifyUnbundledGltfAsset, verifyUnbundledObjAsset } from './asset-bundle.js'
 import { fileSha256, fileSize, isFile, readJsonSafe, removeTree, resolveInside, writeJsonAtomic } from './paths.js'
+import { withArtifactWriter } from './artifact-writer.js'
 
 export const DIAGNOSTIC_VERSION = 'deepblend.diagnostic/v1'
 export const CLAY_TRANSFORM = Object.freeze({ id: 'opaque-clay', version: 1,
@@ -197,7 +198,7 @@ export async function renderDiagnostic(host, request) {
     if (compiled.report?.validation?.ok !== true) refuse('The derived inspection scene failed Blender validation.', BlenderErrorCode.SCENE_VALIDATION_FAILED)
     const polygons = compiled.report?.sceneFingerprint?.totalPolygons
     if (!Number.isFinite(polygons) || polygons > config.maxMeshPolygons) refuse('The derived scene exceeds the mesh budget or has no measured mesh count.', BlenderErrorCode.SCENE_TOO_HEAVY)
-    const run = await runtime.renderViews({ checkpointPath, views: settings.plan, track: [], parts: [],
+    const run = await runtime.renderViews({ checkpointPath, views: settings.plan, track: [], parts: [], measure: false,
       engine: settings.engine, width: settings.width, height: settings.height, samples: settings.samples,
       jobId: `${jobId}-render`, session: false, signal })
     signal?.throwIfAborted()
@@ -244,12 +245,13 @@ export async function renderDiagnostic(host, request) {
     writeJsonAtomic(join(output, 'derived-scene-spec.json'), scene)
     writeJsonAtomic(join(output, 'result.json'), result)
     signal?.throwIfAborted()
-    store.withProjectWrite(projectId, () => {
+    await withArtifactWriter(store.projectDirectory(projectId), store.workspaceRoot, () => {
+      signal?.throwIfAborted()
       store.readRecord(projectId)
       mkdirSync(dirname(destination), { recursive: true })
       renameSync(output, destination)
       published = true
-    })
+    }, { signal })
     const job = store.writeJob(projectId, { ...baseJob, status: 'succeeded', errorCode: null, message: null,
       finishedAt: new Date().toISOString(), durationMs: Date.now() - startedMs, artifacts })
     complete = true
