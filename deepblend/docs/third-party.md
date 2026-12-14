@@ -166,7 +166,7 @@ CHARGE Packbot © Blender Studio / Blender Foundation — CC-BY，来自 [Blende
 
 ## 2026-10-18：新版宿主预设声明解析
 
-Preset 包新增固定版本 `js-yaml@4.3.2`（MIT），仅解析随包的预设元数据与组合；组合使用宿主 cordis-plugin-include 的 entryListSchema 保留表达式，不执行远端文档。传递依赖 argparse（Python-2.0）；许可与版权保留在 npm 包中。来源：https://github.com/nodeca/js-yaml 。DSH 与 cordis-plugin-include 仍为宿主 peer。
+Preset 包新增固定版本 `js-yaml@4.3.2`（MIT），仅解析随包的预设元数据；组合使用宿主 cordis-plugin-include 的 parseEntryYaml 保留表达式，不执行远端文档。传递依赖 argparse（Python-2.0）；许可与版权保留在 npm 包中。来源：https://github.com/nodeca/js-yaml 。DSH 与 cordis-plugin-include 仍为宿主 peer。
 
 
 ## 古塔庭院案例的素材与公开范围
