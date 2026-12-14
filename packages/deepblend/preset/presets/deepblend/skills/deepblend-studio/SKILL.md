@@ -54,7 +54,7 @@ for verification. If the saved controls match the brief, keep the saved model.
 Trial values and alternate geometry require a separate user request.
 
 For the walnut trivet, `slat-spacing` is the center spacing of the crosswise
-slats (`cross-slats`, 横条). The lengthwise slats have their own fixed arrangement.
+slats (`cross-slats`). The lengthwise slats have their own fixed arrangement.
 Change their geometry only when the brief asks to change that group. Read the
 returned receipts before asking for the full scene.
 
@@ -653,14 +653,18 @@ hard to get wrong:
   panel disagrees with you, the panel is reading the host and the host is reading disk —
   find the difference rather than assuming either side.
 
-### 导入模型的部件材质
+### Imported asset part materials
 
-先保存导入资产的检查点，再读 `blender_scene_get.assetParts` 的准确 partId；slotIndex 使用
-sourceMaterialSlots 的原始 index。materialSlots 只表示当前结果，可能已被整体覆盖合并。
-用 `entity.materialBindings.set` 完整替换局部绑定（保留未修改项），每项是
-`{partId,materialId,slotIndex?}`。省略槽位表示这个网格的全部槽，指定槽覆盖优先。
-保持原几何、UV 和面的材质索引；部件父路径不隐式选择后代。空数组恢复原材质或现有
-entity.materialId 的整体覆盖。局部图片材质同样要求被使用网格有对应 UV；不要猜选择器。
+Save a checkpoint of the imported asset first, then read exact `partId` values from
+`blender_scene_get.assetParts`. Use the original `index` from `sourceMaterialSlots` as
+`slotIndex`; `materialSlots` reflects only the current result and may already be merged by a
+whole-entity override. Replace local bindings completely with `entity.materialBindings.set`
+(keeping unchanged entries), where each item is `{partId,materialId,slotIndex?}`. Omitting
+`slotIndex` targets all slots on that mesh, and explicit slot overrides take precedence.
+Original geometry, UVs and per-face material indices are preserved; a parent part path does not
+implicitly select descendants. Passing an empty array restores original materials or any existing
+whole-entity `entity.materialId` override. Local image-textured materials likewise require valid
+UVs on the target mesh; do not guess selectors.
 
 ### Repeated details attached to static closed meshes
 

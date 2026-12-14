@@ -1,13 +1,13 @@
 {
   "passed": true,
   "interaction": "cdp-browser-ui",
-  "uiSha256": "9d9ca8c2bae69f66d5ffaa3570c7f5f5573c2107b4d42af74d915c4aea28e555",
-  "bundleUiSha256": "f52a133ed55864eeae785ca3880aa3abd4d2ddd7345268b3158af52a7bc231ba",
-  "browserLoadedBatchSha256": "cfb658032223ee9087fe36dc4c10c0fdc64ead4dd114bc84f20a335b83642446",
-  "servedBatchSha256": "cfb658032223ee9087fe36dc4c10c0fdc64ead4dd114bc84f20a335b83642446",
+  "uiSha256": "19320072f1f77d8955d72e1f2424502aa389d359d14b0089f236aa1634f011fa",
+  "bundleUiSha256": "2973dd8c53dd0fae962359207208f7d1c727cb8e6792db5bd289cc22e29e0b4f",
+  "browserLoadedBatchSha256": "246595dd65d7d8198d8fe7d5a0840f40a1de2377624cd5f31927af2f5c05aa74",
+  "servedBatchSha256": "246595dd65d7d8198d8fe7d5a0840f40a1de2377624cd5f31927af2f5c05aa74",
   "browserLoadedBatchIdentical": true,
   "allHostBytesUnchanged": true,
-  "protectedHostFiles": 159,
+  "protectedHostFiles": 30,
   "nativeRegressionRerun": false,
   "dom": {
     "applied": true,

@@ -1,8 +1,8 @@
 {
   "schemaVersion": "deepblend.photography-docs/v1",
-  "at": "2026-12-01T20:48:57.500089+00:00",
+  "at": "2026-12-13T12:22:18.840Z",
   "sourceBase": "d68f6d452b476c8c0b4c8fb6739b13c7ef59112f",
-  "uiSha256": "9d9ca8c2bae69f66d5ffaa3570c7f5f5573c2107b4d42af74d915c4aea28e555",
+  "uiSha256": "19320072f1f77d8955d72e1f2424502aa389d359d14b0089f236aa1634f011fa",
   "nativeSource": ".tmp-photography-reuse-1022-v1",
   "nativeChecks": 36,
   "viewed": true,
@@ -11,44 +11,44 @@
     {
       "file": "draft.png",
       "original": "photography-desktop.jpg",
-      "sha256": "27f86ada1b6fb39abc82744d8f927df6cac6f9bd5aeeeb44abc8d5ed2c472224",
-      "bytes": 402085,
+      "sha256": "27858b8881b40bb0b98a5fdd357c5538852b77bf17ee8d8e5854d46a2c0e8f26",
+      "bytes": 378610,
       "width": 1440,
       "height": 1013,
       "postProcessed": false,
       "encodingConversion": {
         "sourceFile": "photography-desktop.jpg",
         "sourceFormat": "JPEG",
-        "sourceSha256": "5d28e04c179e427b4bdbc0bd58b844aaba4967dd67e86f8c1d65b373bf5e4f93",
-        "decodedPixelsSha256": "41c93c9a3fbc4e431a7cae1be8e360ba4a57d679b7043e370a6c26d1f1873b58",
+        "sourceSha256": "2d2d34f188a30361ac9b8cc79b49a151967e2f10a210f7479417f700084ae76f",
+        "decodedPixelsSha256": "584dcdb6d7e4f0ea7dc9a8c38907d695f75fd99d6d11c917e64f52585e67584f",
         "pixelMode": "RGB",
         "decodedPixelsIdentical": true,
         "cropped": false,
         "resized": false,
         "colorAdjusted": false,
-        "pngSha256": "27f86ada1b6fb39abc82744d8f927df6cac6f9bd5aeeeb44abc8d5ed2c472224"
+        "pngSha256": "27858b8881b40bb0b98a5fdd357c5538852b77bf17ee8d8e5854d46a2c0e8f26"
       },
       "metadataOnlyOriginEmbedded": true
     },
     {
       "file": "narrow.png",
       "original": "photography-narrow.jpg",
-      "sha256": "0ecafe31a67df24d96bacdd9b2174ec80e630ad899d0236772e341426038ee3b",
-      "bytes": 174705,
+      "sha256": "3fecf1f48901e9d622cfdad0947c54c7883264c4c6c697b7411dce802f19ead2",
+      "bytes": 183630,
       "width": 390,
       "height": 844,
       "postProcessed": false,
       "encodingConversion": {
         "sourceFile": "photography-narrow.jpg",
         "sourceFormat": "JPEG",
-        "sourceSha256": "16653e7493848e5238f18ff1f058d6995e3a90a9e66b5f38aca9681a2f9c8039",
-        "decodedPixelsSha256": "7e831913a8723904086a8f67de3b32923ce2f3d6c6a872c657ff3bcdf067ce33",
+        "sourceSha256": "e3d680462fbfeda6adee4ad9522c5a9ac1bdb1370d4fb8033c2435a73231a0d4",
+        "decodedPixelsSha256": "450a335ada4ff1702a4f22f04accb31916b5157073432852c4ceb7a8389e5738",
         "pixelMode": "RGB",
         "decodedPixelsIdentical": true,
         "cropped": false,
         "resized": false,
         "colorAdjusted": false,
-        "pngSha256": "0ecafe31a67df24d96bacdd9b2174ec80e630ad899d0236772e341426038ee3b"
+        "pngSha256": "3fecf1f48901e9d622cfdad0947c54c7883264c4c6c697b7411dce802f19ead2"
       },
       "metadataOnlyOriginEmbedded": true
     }
@@ -74,14 +74,14 @@
   },
   "capture": {
     "interaction": "cdp-browser-ui",
-    "source": ".tmp-recipe-039-checks/photography-final",
+    "source": ".tmp-issue45-i18n-checks/photography-final",
     "report": "capture-report.json",
-    "reportSha256": "9146917d85096615431a9242939dc66e7e797f21b96aef492885b1b6c7f0ba54",
-    "uiSha256": "9d9ca8c2bae69f66d5ffaa3570c7f5f5573c2107b4d42af74d915c4aea28e555",
+    "reportSha256": "13977118dbc5c7fc4c014ee87b65192233aa545bea985bd6a01c51cabbabfafe",
+    "uiSha256": "19320072f1f77d8955d72e1f2424502aa389d359d14b0089f236aa1634f011fa",
     "nativeRegressionRerun": false,
     "scope": "Actual current-client saved-source photography draft capture, with an existing target preview. No save or model request during capture; historical native regression remains separately pinned.",
     "encodingNote": "Actual CDP JPEG screenshots converted at the same dimensions and RGB mode with every decoded pixel identical; source metadata embedded separately.",
-    "at": "2026-12-01T20:48:57.500089+00:00"
+    "at": "2026-12-13T12:22:18.840Z"
   },
-  "viewedAt": "2026-12-01T20:48:57.500089+00:00"
+  "viewedAt": "2026-12-13T12:22:18.840Z"
 }
