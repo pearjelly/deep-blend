@@ -382,7 +382,7 @@ async function verifyServedClient() {
   const bytes = readFileSync(join(REPO_ROOT, 'packages/deepblend/bundle/lib/client.js'))
   let source = bytes.toString('utf8').replace(/(?:\r?\n)?\/\/# sourceURL=([^\r\n]+)(?:\r?\n)?$/, '').replace(/(?:\r?\n)?\/\/# sourceMappingURL=[^\r\n]*(?:\r?\n)?$/, '')
   if (!source.endsWith('\n')) source += '\n'
-  const expected = Buffer.from(`${source};\n//# sourceMappingURL=${provenance.row.url.replace(/\/client\.js(?=&rev=)/, '/client.js.map')}\n`)
+  const expected = Buffer.from(`${source};\n//# sourceMappingURL=${provenance.row.url.replace(/^plugins\//, '').replace(/\/client\.js(?=&rev=)/, '/client.js.map')}\n`)
   const response = await fetch(new URL(provenance.row.url, base), { signal: AbortSignal.timeout(10000) }), served = Buffer.from(await response.arrayBuffer())
   write(join(directory, 'served-client.js'), served)
   json('client-source.json', { ...provenance, sourceSha256: sha(bytes), servedSha256: sha(served), expectedSha256: sha(expected) })
