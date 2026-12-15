@@ -125,7 +125,7 @@ export interface GeometryInspectionReport {
 /** Read-only proposal or verification of a new static camera over complete selected mesh sets. */
 export type CameraFitRequest = RuntimeOptions & {
   checkpointPath: string; checkpointSha256: string; entityIds: string[]; assetInstanceIds: string[];
-  frame: number; cameraId: string; fittedCameraId: string; margin: number; jobId?: string;
+  frame: number; cameraId: string; fittedCameraId: string; margin: number; framingMode?: 'exterior' | 'interior'; jobId?: string;
   photography?: { lightIds: string[]; cameraMustBeStatic: boolean };
 } & ({ baselineCheckpointPath: string; baselineCheckpointSha256: string }
   | { baselineCheckpointPath?: never; baselineCheckpointSha256?: never });
@@ -137,7 +137,9 @@ export interface CameraFitMember {
 }
 export interface CameraFitReport {
   schemaVersion: 'deepblend.camera-fit/v1'; entityIds: string[]; assetInstanceIds: string[];
-  frame: number; cameraId: string; fittedCameraId: string; margin: number;
+  frame: number; cameraId: string; fittedCameraId: string; margin: number; framingMode?: 'exterior' | 'interior';
+  interiorConstraint?: { wallClamped: boolean; wallHitEntityId: string | null; wallDistanceMeters: number | null;
+    originalLens: number; adjustedLens: number };
   checkpointSha256: string; checkpointUnchanged: true; blenderVersion: string; members: CameraFitMember[];
   view: { resolution: [number, number]; percentage: number; pixelAspect: [number, number]; activeCamera: string | null };
   camera: { id: string; lens: number; sensorWidth: number; sensorHeight: number; sensorFit: 'AUTO' | 'HORIZONTAL' | 'VERTICAL';
@@ -153,21 +155,22 @@ export interface CameraFitReport {
 /** Read-only world-Z placement over complete evaluated meshes at one explicit frame. */
 export type SurfacePlacementRequest = RuntimeOptions & {
   checkpointPath: string; checkpointSha256: string; subjectEntityId: string; supportEntityId: string;
-  frame: number; clearanceMm?: number; jobId?: string;
-} & ({ baselineCheckpointPath: string; baselineCheckpointSha256: string; expectedTranslationMeters: [0, 0, number] }
+  frame: number; clearanceMm?: number; alignMode?: 'support-z' | 'flush-wall'; wallAxis?: '+x' | '-x' | '+y' | '-y'; jobId?: string;
+} & ({ baselineCheckpointPath: string; baselineCheckpointSha256: string; expectedTranslationMeters: [number, number, number] }
   | { baselineCheckpointPath?: never; baselineCheckpointSha256?: never; expectedTranslationMeters?: never });
 export interface SurfacePlacementObject {
   meshObjectCount: number; vertexCount: number; triangleCount: number;
   rootWorldMatrix: number[][]; worldBoundsMeters: { min: Vec3; max: Vec3 };
 }
 export interface SurfacePlacementReport {
-  schemaVersion: 'deepblend.surface-placement/v1'; axis: 'world-z';
+  schemaVersion: 'deepblend.surface-placement/v1'; axis: 'world-x' | 'world-y' | 'world-z';
+  alignMode?: 'support-z' | 'flush-wall'; wallAxis?: '+x' | '-x' | '+y' | '-y';
   checkpointSha256: string; checkpointUnchanged: true; frame: number; blenderVersion: string;
-  subjectEntityId: string; supportEntityId: string; clearanceMm: number; translationMeters: [0, 0, number];
+  subjectEntityId: string; supportEntityId: string; clearanceMm: number; translationMeters: Vec3;
   subjectContactMeters: Vec3; supportContactMeters: Vec3; placedSubjectContactMeters: Vec3;
   subjectTriangleIndex: number; supportTriangleIndex: number; statistics: { candidatePairs: number };
   subject: SurfacePlacementObject; support: SurfacePlacementObject;
-  baselineVerification?: { checkpointSha256: string; checkpointUnchanged: true; translationMeters: [0, 0, number];
+  baselineVerification?: { checkpointSha256: string; checkpointUnchanged: true; translationMeters: Vec3;
     subjectRigidTranslation: true; supportUnchanged: true; subjectMaxErrorMeters: number; supportMaxErrorMeters: number;
     toleranceMeters: number };
 }

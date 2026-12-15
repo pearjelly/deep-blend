@@ -643,6 +643,10 @@
         "visible": {
           "type": "boolean"
         },
+        "shadowCatcher": {
+          "type": "boolean",
+          "description": "When true, marks the entity's mesh objects as Cycles shadow catchers (obj.is_shadow_catcher) for transparent-film compositing."
+        },
         "modifiers": {
           "type": "array",
           "maxItems": 8,
@@ -1903,6 +1907,27 @@
               "description": "World-space convex-edge bevel offset in metres. Zero removes finishing; omission preserves an existing width when changing the two groups or their roles."
             }
           }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "op",
+            "reviewMode"
+          ],
+          "properties": {
+            "op": {
+              "const": "project.reviewMode.set"
+            },
+            "reviewMode": {
+              "type": "string",
+              "enum": [
+                "product",
+                "scene"
+              ],
+              "description": "Visual review scoring mode: 'product' (single centered product) or 'scene' (multi-subject / interior room)."
+            }
+          }
         }
       ]
     },
@@ -2301,17 +2326,23 @@
         "purposes": {
           "type": "array",
           "minItems": 1,
-          "maxItems": 4,
+          "maxItems": 6,
           "items": {
             "type": "string",
             "enum": [
               "geometry",
               "materials",
               "lighting",
-              "goalFit"
+              "goalFit",
+              "layout",
+              "atmosphere"
             ]
           },
           "description": "Distinct review dimensions this reference informs; duplicate purposes are rejected semantically."
+        },
+        "targetCameraId": {
+          "$ref": "#/$defs/id",
+          "description": "Optional camera ID this reference pairs with for side-by-side layout and perspective checks."
         },
         "notes": {
           "type": "string",

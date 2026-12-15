@@ -1,7 +1,7 @@
 /** Semantic checks shared by a SceneSpec and a project.brief.set operation.
  * Shape validation runs first. With assets omitted, only local invariants apply.
  */
-export function referenceImageIssues(references, assets) {
+export function referenceImageIssues(references, assets, cameras) {
   const issues = []
   const ids = new Set()
   for (const [index, reference] of references.entries()) {
@@ -11,6 +11,10 @@ export function referenceImageIssues(references, assets) {
     ids.add(reference.id)
     if (new Set(reference.purposes).size !== reference.purposes.length) {
       add('purposes', 'reference image purposes must be unique')
+    }
+    if (cameras !== undefined && reference.targetCameraId !== undefined &&
+      !cameras.some(camera => camera.id === reference.targetCameraId)) {
+      add('targetCameraId', `reference image target camera "${reference.targetCameraId}" does not exist`, 'SCENE_REFERENCE_MISSING')
     }
     if (assets === undefined) continue
     const asset = assets.find(entry => entry.id === reference.assetId)

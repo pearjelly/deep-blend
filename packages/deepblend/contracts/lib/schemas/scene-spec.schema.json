@@ -251,6 +251,15 @@
         },
         "reviewSubjectId": {
           "$ref": "#/$defs/id"
+        },
+        "reviewMode": {
+          "type": "string",
+          "enum": [
+            "product",
+            "scene"
+          ],
+          "default": "product",
+          "description": "Visual review scoring mode. 'product' (default) enforces single-subject framing and centering; 'scene' scores multi-subject and interior layouts by combined tracked coverage without single-item centering penalties."
         }
       }
     },
@@ -862,6 +871,10 @@
         },
         "visible": {
           "type": "boolean"
+        },
+        "shadowCatcher": {
+          "type": "boolean",
+          "description": "When true, marks the entity's mesh objects as Cycles shadow catchers (obj.is_shadow_catcher) for transparent-film compositing."
         },
         "modifiers": {
           "type": "array",
@@ -1773,17 +1786,23 @@
         "purposes": {
           "type": "array",
           "minItems": 1,
-          "maxItems": 4,
+          "maxItems": 6,
           "items": {
             "type": "string",
             "enum": [
               "geometry",
               "materials",
               "lighting",
-              "goalFit"
+              "goalFit",
+              "layout",
+              "atmosphere"
             ]
           },
           "description": "Distinct review dimensions this reference informs; duplicate purposes are rejected semantically."
+        },
+        "targetCameraId": {
+          "$ref": "#/$defs/id",
+          "description": "Optional camera ID this reference pairs with for side-by-side layout and perspective checks."
         },
         "notes": {
           "type": "string",

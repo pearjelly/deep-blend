@@ -747,6 +747,7 @@ export {
 
 export {
   VISUAL_REVIEW_VERSION,
+  REVIEW_MODES,
   VISUAL_ISSUE_CATEGORIES,
   VISUAL_SEVERITIES,
   VISUAL_PASS_SCORE,
@@ -782,7 +783,10 @@ export {
 
 export {
   CAPTION_BAND_COLOR,
+  REFERENCE_COMPARISON_VERSION,
   composeContactSheet,
+  computeReferenceComparisonLayout,
+  composeReferenceComparison,
   viewCaption,
 } from './contact-sheet.js'
 
@@ -893,6 +897,7 @@ export { ASSET_BOUNDS_INSPECTION_VERSION, ASSET_BOUNDS_LIMITS, OBJECT_AXES_INSPE
 export { SHOT_CAMERA_SELECTION_VERSION, SHOT_CAMERA_SELECTION_LIMITS, buildShotCameraSelection,
   normalizeShotCameraSelection, shotCameraForFrame } from './shot-render-selection.js'
 export { SURFACE_PLACEMENT_VERSION, SURFACE_PLACEMENT_LIMITS,
+  SURFACE_PLACEMENT_ALIGN_MODES, SURFACE_PLACEMENT_WALL_AXES,
   validateSurfacePlacementSelection, verifySurfacePlacementReport } from './surface-placement.js'
 export { CAMERA_FIT_VERSION, CAMERA_FIT_LIMITS, validateCameraFitSelection, verifyCameraFitReport } from './camera-fit.js'
 export { ASSEMBLY_PLACEMENT_VERSION, ASSEMBLY_PLACEMENT_BASIS_TOLERANCE, ASSEMBLY_PLACEMENT_UV_TOLERANCE, normalizeAssemblyPose,
