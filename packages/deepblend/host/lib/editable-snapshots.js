@@ -92,6 +92,7 @@ const statusBase = plan => ({ exportId: plan.exportId, projectId: plan.request.p
   videoJobId: plan.request.videoJobId, requestId: plan.request.requestId, createdAt: plan.createdAt,
   ...(plan.request.imageJobIds?.length ? { imageJobIds: plan.request.imageJobIds } : {}),
   ...(plan.request.preview ? { preview: plan.request.preview } : {}),
+  ...(plan.request.includePosters ? { includePosters: true } : {}),
   totalBytes: plan.files.reduce((sum, file) => sum + file.bytes, 0) })
 
 export class EditableSnapshots {
@@ -161,6 +162,8 @@ export class EditableSnapshots {
       fail('SNAPSHOT_METADATA_INVALID', 'The saved image selection does not match its fixed plan.')
     if (receipt && JSON.stringify(receipt.preview) !== JSON.stringify(plan.request.preview))
       fail('SNAPSHOT_METADATA_INVALID', 'The saved preview selection does not match its fixed plan.')
+    if (receipt && Boolean(receipt.includePosters) !== Boolean(plan.request.includePosters))
+      fail('SNAPSHOT_METADATA_INVALID', 'The saved poster selection does not match its fixed plan.')
     const progress = receipt ? { phase: receipt.phase, writtenBytes: receipt.writtenBytes, verifiedBytes: receipt.verifiedBytes,
       ...(receipt.failureDirectory ? { failureDirectory: receipt.failureDirectory, partialPayloadRemoved: receipt.partialPayloadRemoved === true } : {}) } : {}
     const ownership = projectWriterState(join(root, requestPath(exportId)), this.store.workspaceRoot)
@@ -171,7 +174,7 @@ export class EditableSnapshots {
     return { ...statusBase(plan), state: 'failed', phase: 'interrupted', error: {
       code: 'SNAPSHOT_INTERRUPTED', message: 'Preparation stopped before publication. Repeat the original request to resume the fixed plan.' } }
   }
-  async createForAgent({ projectId, revision, includePreview = false, cameraId }) {
+  async createForAgent({ projectId, revision, includePreview = false, cameraId, includePosters = false }) {
     const selectedRevision = revision ?? this.store.currentRevision(projectId)
     let preview
     if (includePreview || cameraId !== undefined) {
@@ -188,9 +191,15 @@ export class EditableSnapshots {
       if (!asset) fail('SNAPSHOT_PREVIEW_CONFLICT', 'There is no matching saved PNG for the selected revision.')
       preview = { path: asset.path, sha256: asset.sha256 }
     }
-    const identity = JSON.stringify([selectedRevision, preview])
+    const identity = includePosters ? JSON.stringify([selectedRevision, preview, true]) : JSON.stringify([selectedRevision, preview])
     const requestId = `agent-${createHash('sha256').update(identity).digest('hex')}`
-    return this.create({ projectId, requestId, revision: selectedRevision, ...(preview ? { preview } : {}) })
+    return this.create({
+      projectId,
+      requestId,
+      revision: selectedRevision,
+      ...(preview ? { preview } : {}),
+      ...(includePosters ? { includePosters: true } : {}),
+    })
   }
   async create(input) {
     this.assertStore(input?.expectedStoreIdentity)

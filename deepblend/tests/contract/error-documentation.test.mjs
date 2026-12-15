@@ -78,6 +78,7 @@ const EXPLAINED = new Map([
   // A configuration a user can fix, and the refusal names the fix — so it needs a page.
   ['VISUAL_REVIEW_MODEL_UNAVAILABLE', ['deepblend/docs/recovery.md', '## 10. 按错误码查']],
   ['ENGINE_UNAVAILABLE', ['deepblend/docs/recovery.md', '## 10. 按错误码查']],
+  ['POSTER_SOURCE_MISSING', ['deepblend/docs/recovery.md', '## 10. 按错误码查']],
   // The ones with a section of their own, which the index points at rather than repeating.
   ['RENDER_APPROVAL_REQUIRED', ['deepblend/docs/recovery.md', '## 8. 正式渲染要批准']],
   ['ENCODE_VERIFY_FAILED', ['deepblend/docs/recovery.md', '## 3. 帧都渲完了，但没有视频']],
@@ -105,6 +106,7 @@ const NOT_EXPLAINED = new Map([
     // The name and the message are the instruction: it says which call is already encoding, where, and what to
     // do instead (wait, or cancel and start again). A manual entry would repeat it.
     'EXPORT_IN_PROGRESS',
+    'POSTER_REQUEST_INVALID', 'POSTER_NOT_FOUND', 'POSTER_COMPOSE_FAILED',
     'ARTIFACT_NOT_FOUND', 'UI_ROUTE_NOT_FOUND', 'UI_REQUEST_FAILED',
   ]],
   ['Between the host and Blender: a tool call fails, and the fix is the deployment (which Blender, which engine, whether the bundle is composed) rather than anything in the project.', [

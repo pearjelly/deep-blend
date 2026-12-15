@@ -60,12 +60,26 @@ export function describeRenderCost(frames) {
  * Owner: DeepBlend Studio — M3
  */
 
+import { createHash } from 'node:crypto'
 import { defineTool } from '@deepseek-ai/dsh-tools'
 
-import { BlenderError, BlenderErrorCode, HOST_API_VERSION, warning } from '@deepblend/dsh-blender-contracts'
+import {
+  BlenderError,
+  BlenderErrorCode,
+  HOST_API_VERSION,
+  POSTER_ALIGNMENTS,
+  POSTER_IMAGE_FITS,
+  POSTER_SIZE_PRESETS,
+  POSTER_TEMPLATES,
+  POSTER_THEME_MODES,
+  warning,
+} from '@deepblend/dsh-blender-contracts'
 
+import { persistVerifiedPng } from './attachment-image.js'
+import { imageForCallingModel } from './image-delivery.js'
 import {
   TOOL_OUTPUT,
+  TOOL_OUTPUT_WITH_IMAGE,
   canonicalCall,
   definedFields,
   renderFailure,
@@ -74,6 +88,9 @@ import {
   resolveStudio,
 } from './shared.js'
 
+const MAX_POSTER_ATTACHMENT_BYTES = 32 * 1024 * 1024
+const PNG_SIGNATURE = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])
+
 /**
  * Register every M3 DeepBlend tool for the calling agent scope.
  * @param {import('@deepseek-ai/cordis').Context} ctx
@@ -81,6 +98,7 @@ import {
 export function applyRenderTools(ctx) {
   ctx.tools.register(finalRender(ctx))
   ctx.tools.register(exportDelivery(ctx))
+  ctx.tools.register(posterCompose(ctx))
   ctx.tools.register(jobStatus(ctx))
   ctx.tools.register(jobCancel(ctx))
 }
@@ -422,6 +440,210 @@ function finalRender(ctx) {
 // blender_export
 // ---------------------------------------------------------------------------
 
+function requirePosterMethod(studio, method) {
+  if (typeof studio?.[method] === 'function') return
+  throw new BlenderError('BLENDER_RUNTIME_UNAVAILABLE', 'Poster composition requires a newer Host service; restart the profile.')
+}
+
+async function attachComposedPoster(ctx, exec, resolved, value, data) {
+  const poster = data?.poster
+  if (!poster || typeof resolved.studio?.readArtifact !== 'function') return value
+  const cancelled = () => {
+    if (exec?.signal?.aborted) {
+      throw new BlenderError(BlenderErrorCode.ABORTED, 'Poster attachment cancelled; the saved poster remains in the project.')
+    }
+  }
+  try {
+    cancelled()
+    const path = poster.path
+    const sha = poster.sha256
+    const bytes = poster.bytes
+    const width = poster.width
+    const height = poster.height
+    if (typeof path !== 'string' || !path.startsWith(`revisions/${data.revision}/posters/`) ||
+        !/^[a-f0-9]{64}$/.test(sha ?? '') || !Number.isSafeInteger(bytes) || bytes <= 0 ||
+        bytes > MAX_POSTER_ATTACHMENT_BYTES || !Number.isSafeInteger(width) || width <= 0 ||
+        !Number.isSafeInteger(height) || height <= 0) {
+      throw new Error('Invalid poster receipt')
+    }
+    const read = await resolved.studio.readArtifact({ projectId: data.projectId, path })
+    cancelled()
+    if (read?.path !== path || read.contentType !== 'image/png' || !Buffer.isBuffer(read.bytes) ||
+        read.size !== bytes || read.bytes.length !== bytes || read.bytes.length < 24 ||
+        !read.bytes.subarray(0, 8).equals(PNG_SIGNATURE) ||
+        read.bytes.readUInt32BE(16) !== width || read.bytes.readUInt32BE(20) !== height ||
+        createHash('sha256').update(read.bytes).digest('hex') !== sha) {
+      throw new Error('Composed poster PNG differs from its receipt')
+    }
+    const attached = await persistVerifiedPng(
+      resolved.attachments,
+      read.bytes,
+      { bytes, width, height, sha256: sha },
+      `${poster.posterId ?? 'poster'}-${data.revision}.png`,
+      exec?.signal,
+    )
+    cancelled()
+    return await imageForCallingModel(ctx, exec, {
+      ...value,
+      image: attached.image,
+      imageSource: {
+        kind: 'poster',
+        projectId: data.projectId,
+        revision: data.revision,
+        posterId: poster.posterId,
+        path,
+        sha256: sha,
+        bytes,
+        width,
+        height,
+      },
+      text: value.text +
+        '\n\nThe composed poster PNG is saved in the project and attached for inspection.' +
+        (attached.note ? '\n' + attached.note : ''),
+    })
+  } catch (cause) {
+    cancelled()
+    if (cause?.code === BlenderErrorCode.ABORTED) throw cause
+    return {
+      ...value,
+      image: null,
+      text: value.text +
+        '\n\nThe composed poster stays saved at poster.path, though its image attachment could not be verified here.',
+    }
+  }
+}
+
+function posterCompose(ctx) {
+  return defineTool({
+    name: 'blender_poster_compose',
+    description:
+      'Compose a high-resolution commercial or architectural poster PNG from an existing saved 3D render or preview ' +
+      'using native sharp SVG compositing, with zero Blender or browser relaunch. Choose an aspect/size preset ' +
+      '(poster-3x4, poster-9x16, poster-16x9, or poster-1x1) and a layout template (editorial-minimal, product-hero, ' +
+      'architectural-split, or social-vertical), plus headline, optional subheadline, eyebrow, badges, specs, footer, ' +
+      'theme colors, and safe margin guides. Source images resolve automatically from the named renderJobId, ' +
+      'cameraId preview, explicit project-relative sourcePath, or the latest saved preview/render on the revision. ' +
+      'The poster PNG and PosterSpec manifest are saved durably under revisions/<revision>/posters/ and the composed ' +
+      'PNG is attached so you can inspect typography contrast and layout before delivering.',
+    parameters: {
+      projectId: { type: 'string', required: true, description: 'The project whose saved 3D render supplies the poster artwork.' },
+      revision: { type: 'string', description: 'Saved revision id (defaults to the project current revision).' },
+      renderJobId: { type: 'string', description: 'Optional completed render job id to use as the source image.' },
+      cameraId: { type: 'string', description: 'Optional camera id to choose a saved preview or camera still.' },
+      frame: { type: 'integer', description: 'Optional frame number within a render job or preview (0 to 1000000).' },
+      sourcePath: { type: 'string', description: 'Optional project-relative PNG path inside the revision.' },
+      posterId: { type: 'string', description: 'Optional stable identifier for updating or versioning a poster file.' },
+      template: {
+        type: 'string',
+        enum: [...POSTER_TEMPLATES],
+        description: 'Layout template: editorial-minimal, product-hero, architectural-split, or social-vertical.',
+      },
+      sizePreset: {
+        type: 'string',
+        enum: Object.keys(POSTER_SIZE_PRESETS),
+        description: 'Output poster aspect and pixel size preset: poster-3x4, poster-9x16, poster-16x9, or poster-1x1.',
+      },
+      headline: { type: 'string', required: true, description: 'Primary display headline rendered in CJK/Latin typography.' },
+      subheadline: { type: 'string', description: 'Optional supporting subtitle below the headline.' },
+      eyebrow: { type: 'string', description: 'Optional short kicker or collection label above the headline.' },
+      badges: {
+        type: 'array',
+        description: 'Up to 4 short selling-point badges.',
+        items: { type: 'string' },
+      },
+      specs: {
+        type: 'array',
+        description: 'Up to 4 key-value specification items (label and value).',
+        items: {
+          type: 'object',
+          additionalProperties: false,
+          properties: {
+            label: { type: 'string', required: true, description: 'Specification label.' },
+            value: { type: 'string', required: true, description: 'Specification value.' },
+          },
+        },
+      },
+      footer: { type: 'string', description: 'Optional footer credit, brand mark text, or specification note.' },
+      theme: {
+        type: 'object',
+        additionalProperties: false,
+        description: 'Color palette and scrim configuration.',
+        properties: {
+          mode: { type: 'string', enum: [...POSTER_THEME_MODES], description: 'auto adapts to source brightness; dark or light forces palette.' },
+          accentColor: { type: 'string', description: 'Optional hex accent color such as #EAB308.' },
+          textColor: { type: 'string', description: 'Optional hex primary text color such as #FAFAFA.' },
+          backgroundColor: { type: 'string', description: 'Optional hex backdrop color used behind transparent or letterboxed renders.' },
+          scrimOpacity: { type: 'number', description: 'Gradient scrim opacity from 0 to 1.' },
+        },
+      },
+      layout: {
+        type: 'object',
+        additionalProperties: false,
+        description: 'Typography alignment, image fit, and safe-zone options.',
+        properties: {
+          align: { type: 'string', enum: [...POSTER_ALIGNMENTS], description: 'Text horizontal alignment: left, center, or right.' },
+          imageFit: { type: 'string', enum: [...POSTER_IMAGE_FITS], description: 'Image scaling fit: cover or contain.' },
+          safeMargin: { type: 'number', description: 'Normalized safe margin ratio between 0.02 and 0.2.' },
+          showSafeGuides: { type: 'boolean', description: 'Overlay dashed crop/safe-zone guides when inspecting print margins.' },
+        },
+      },
+    },
+    output: TOOL_OUTPUT_WITH_IMAGE,
+    async execute(args, exec) {
+      const resolved = resolveStudio(ctx)
+      if (resolved.unavailable !== undefined) {
+        return { ok: false, text: `Poster composition unavailable.\n${resolved.unavailable.text}`, data: resolved.unavailable.data }
+      }
+      const stale = hostPlaneIsCurrent(resolved.studio, ['composePoster', 'readArtifact'])
+      if (stale !== null) return { ok: false, ...stale }
+      try {
+        requirePosterMethod(resolved.studio, 'composePoster')
+        const request = definedFields({
+          projectId: args?.projectId,
+          revision: args?.revision,
+          renderJobId: args?.renderJobId,
+          cameraId: args?.cameraId,
+          frame: args?.frame,
+          sourcePath: args?.sourcePath,
+          posterId: args?.posterId,
+          template: args?.template,
+          sizePreset: args?.sizePreset,
+          headline: args?.headline,
+          subheadline: args?.subheadline,
+          eyebrow: args?.eyebrow,
+          badges: args?.badges,
+          specs: args?.specs,
+          footer: args?.footer,
+          theme: args?.theme ? definedFields(args.theme) : undefined,
+          layout: args?.layout ? definedFields(args.layout) : undefined,
+        })
+        const { data, canonicalWarnings } = await canonicalCall(
+          resolved.studio.composePoster(request, { signal: exec?.signal }),
+          warning,
+        )
+        const base = {
+          ok: true,
+          text: renderSuccess(
+            `Composed ${data.poster?.sizePreset ?? 'poster'} (${data.poster?.width ?? '?'}×${data.poster?.height ?? '?'}) for ${data.projectId} @ ${data.revision}.`,
+            data,
+            { warnings: canonicalWarnings },
+          ),
+          data,
+        }
+        return await attachComposedPoster(ctx, exec, resolved, base, data)
+      } catch (cause) {
+        return { ok: false, ...renderFailure(cause, BlenderErrorCode.POSTER_COMPOSE_FAILED) }
+      }
+    },
+    presentCall: args => ({
+      card: 'generic',
+      title: `Compose poster "${args?.headline ?? ''}" for "${args?.projectId ?? ''}"`,
+      kind: 'edit',
+      projectId: args?.projectId,
+    }),
+  })
+}
+
 function editableSnapshotResult(status) {
   const subject = `${status.projectId} @ ${status.revision}`
   switch (status.state) {
@@ -459,7 +681,8 @@ function exportDelivery(ctx) {
       'the job claimed. A mismatch fails the export with ENCODE_VERIFY_FAILED and publishes nothing, rather ' +
       'than shipping a video whose duration or frame count disagrees with its own manifest. ' +
       'To deliver an editable Blender ZIP, pass editable instead of jobId. It binds the requested or current saved revision. ' +
-      'Pass editable.includePreview to include the latest saved PNG from that revision, or editable.cameraId to choose a saved camera. ' +
+      'Pass editable.includePreview to include the latest saved PNG from that revision, editable.cameraId to choose a saved camera, ' +
+      'or editable.includePosters to include composed posters stored for that revision. ' +
       'No new render is started. Check blender_job_status with the returned exportId until the ZIP is ready.',
     parameters: {
       projectId: { type: 'string', required: true, description: 'The project to package.' },
@@ -475,6 +698,7 @@ function exportDelivery(ctx) {
         properties: {
           includePreview: { type: 'boolean', description: 'Include the latest saved PNG from the selected revision.' },
           cameraId: { type: 'string', description: 'Include the latest saved PNG from this camera on the selected revision.' },
+          includePosters: { type: 'boolean', description: 'Include composed posters saved for the selected revision.' },
         },
       },
     },
@@ -495,6 +719,7 @@ function exportDelivery(ctx) {
             revision: args.revision,
             includePreview: args.editable.includePreview,
             cameraId: args.editable.cameraId,
+            includePosters: args.editable.includePosters,
           })))
         }
         const stale = hostPlaneIsCurrent(resolved.studio, ['exportProject', 'getJob'])

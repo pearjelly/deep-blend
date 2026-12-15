@@ -376,10 +376,10 @@ export default class BlenderUiHost extends Service {
 
     let releaseSignal = () => {}
     try {
-      if (matched.route.id.startsWith('project.editableSnapshots.') || matched.route.id.startsWith('project.motionPreview.') || matched.route.id === 'project.job.video' || matched.route.id === 'project.job.frame' || matched.route.id === 'readiness.imageInput') assertSnapshotHttpRequest(request)
+      if (matched.route.id.startsWith('project.editableSnapshots.') || matched.route.id.startsWith('project.motionPreview.') || matched.route.id === 'project.job.video' || matched.route.id === 'project.job.frame' || matched.route.id === 'project.posters.download' || matched.route.id === 'readiness.imageInput') assertSnapshotHttpRequest(request)
       if (matched.route.id === 'project.halfLap.preview') assertSnapshotHttpRequest(request, 'Slot previews')
       if (matched.route.id === 'project.timberUv.preview') assertSnapshotHttpRequest(request, 'Timber UV previews')
-      if (matched.route.id === 'project.editableSnapshots.download' || matched.route.id === 'project.job.video' || matched.route.id === 'project.job.frame' || matched.route.id === 'project.motionPreview.video') {
+      if (matched.route.id === 'project.editableSnapshots.download' || matched.route.id === 'project.job.video' || matched.route.id === 'project.job.frame' || matched.route.id === 'project.posters.download' || matched.route.id === 'project.motionPreview.video') {
         if (request.headers?.range && matched.route.id !== 'project.motionPreview.video') {
           response.setHeader('accept-ranges', 'none')
           this._sendJson(response, 416, { ok: false, error: { code: 'SNAPSHOT_RANGE_UNSUPPORTED', message: 'Snapshot downloads require a complete transfer.' } })
@@ -424,7 +424,7 @@ export default class BlenderUiHost extends Service {
         return
       }
       const cancellable = ['project.assets.upload', 'project.assets.preview', 'project.preview',
-        'project.assetUploads.create', 'project.assetUploads.file', 'project.assetUploads.complete', 'project.motionPreview.create', 'project.halfLap.preview', 'project.timberUv.preview', 'readiness.imageInput'].includes(matched.route.id)
+        'project.assetUploads.create', 'project.assetUploads.file', 'project.assetUploads.complete', 'project.motionPreview.create', 'project.halfLap.preview', 'project.timberUv.preview', 'project.posters.compose', 'readiness.imageInput'].includes(matched.route.id)
       let signal
       if (cancellable) {
         const controller = new AbortController()
@@ -580,7 +580,8 @@ export function statusForError(error) {
   const referenceStatuses = { ASSET_REQUEST_INVALID: 400, ASSET_CONTENT_MISMATCH: 415, ASSET_TOO_LARGE: 413,
     CREATION_REQUEST_INVALID: 400, CREATION_REQUEST_CONFLICT: 409, PROJECT_ID_INVALID: 400,
     ASSET_FORMAT_UNAVAILABLE: 415, SCENE_VALIDATION_FAILED: 422, SCENE_SPEC_INVALID: 422, SCENE_CAMERA_MISSING: 422, PATCH_TARGET_MISSING: 422,
-    PATH_SEGMENT_INVALID: 400, ASSET_HASH_MISMATCH: 409, ASSET_SOURCE_NOT_FOUND: 404 }
+    PATH_SEGMENT_INVALID: 400, ASSET_HASH_MISMATCH: 409, ASSET_SOURCE_NOT_FOUND: 404,
+    POSTER_REQUEST_INVALID: 400, POSTER_SOURCE_MISSING: 404, POSTER_NOT_FOUND: 404, POSTER_COMPOSE_FAILED: 500 }
   if (referenceStatuses[error.code]) return referenceStatuses[error.code]
   if (error.code === 'RECIPE_NOT_FOUND') return 404
   if (error.code === 'RECIPE_CHANGED' || error.code === 'RECIPE_ID_CONFLICT') return 409
@@ -684,6 +685,7 @@ export function createHandlers(ctx) {
         projectId: params.projectId, requestId: body.requestId, revision: body.revision, ...(body.videoJobId == null ? {} : { videoJobId: body.videoJobId }),
         ...(body.imageJobIds === undefined ? {} : { imageJobIds: body.imageJobIds }),
         ...(body.preview === undefined ? {} : { preview: body.preview }),
+        ...(body.includePosters === undefined ? {} : { includePosters: body.includePosters }),
         ...(body.expectedStoreIdentity === undefined ? {} : { expectedStoreIdentity: body.expectedStoreIdentity }),
       }) }
     },
@@ -696,6 +698,24 @@ export function createHandlers(ctx) {
       revision: query.revision, sha256: query.sha256, expectedStoreIdentity: query.storeIdentity }),
     'project.job.frame': async ({ params, query, signal }) => snapshotStudio('openRenderFrame').openRenderFrame({ ...params, signal,
       revision: query.revision, sha256: query.sha256, expectedStoreIdentity: query.storeIdentity }),
+    'project.posters.list': async ({ params, query }) => snapshotStudio('listPosters').listPosters({
+      projectId: params.projectId,
+      ...(query?.revision ? { revision: query.revision } : {}),
+    }),
+    'project.posters.compose': async ({ params, body, signal }) => {
+      if (studio()?.posterComposeSupported !== true || typeof studio()?.composePoster !== 'function') {
+        throw new BlenderError('UI_HOST_API_STALE', 'Update the Host to compose posters.')
+      }
+      return studio().composePoster({ ...(body ?? {}), projectId: params.projectId }, { signal })
+    },
+    'project.posters.download': async ({ params, query, signal }) => snapshotStudio('openPoster').openPoster({
+      projectId: params.projectId,
+      posterId: params.posterId,
+      revision: query?.revision,
+      sha256: query?.sha256,
+      expectedStoreIdentity: query?.storeIdentity,
+      signal,
+    }),
     'project.motionPreview.create': async ({ params, body, signal }) => ({ preview: await snapshotStudio('previewMotion').previewMotion({
       projectId: params.projectId, baseRevision: body.baseRevision, projectsRoot: body.projectsRoot, sourceCameraId: body.sourceCameraId,
       seconds: body.seconds, fraction: body.fraction, direction: body.direction, entityIds: body.entityIds,
@@ -848,6 +868,7 @@ export function createHandlers(ctx) {
         videoDeliveryPresetSupported: studio().videoDeliveryPresetSupported === true,
         deliveryAspectPresetSupported: studio().deliveryAspectPresetSupported === true,
         stillImageDeliverySupported: studio().stillImageDeliverySupported === true,
+        posterComposeSupported: studio().posterComposeSupported === true && typeof studio().composePoster === 'function',
         motionPreviewSupported: typeof studio().previewMotion === 'function' && typeof studio().openMotionPreview === 'function'
           && typeof studio().saveMotionPreview === 'function' && typeof studio().discardMotionPreview === 'function',
         imageInputProbeSupported: typeof studio().probeImageInput === 'function',
@@ -1260,6 +1281,7 @@ async function buildProjectState(studio, projectId, revision, threshold) {
       assetParts: scene.assetParts ?? [],
     }),
     revisions: overview.revisions ?? [],
+    posters: typeof studio.listPosters === 'function' ? (await studio.listPosters({ projectId })).posters : [],
     jobs: jobs.jobs.map(job => buildJobView(job, { threshold })),
     unfinishedJobs: jobs.unfinished,
     qa: buildQaView({

@@ -27,6 +27,11 @@ export { planRecipeGeometryEdit, recipeGeometryParameters } from './recipe-param
 export { ASSEMBLY_PLACEMENT_VERSION, ASSEMBLY_PLACEMENT_BASIS_TOLERANCE, ASSEMBLY_PLACEMENT_UV_TOLERANCE,
   normalizeAssemblyPose, assemblyPoseMatrixMeters, planLampAssemblyPlacement,
   validateAssemblyPlacementSelection, verifyAssemblyPlacementReport } from './assembly-placement.js'
+export {
+  POSTER_SPEC_VERSION, POSTER_MANIFEST_VERSION, POSTER_TEMPLATES, POSTER_SIZE_PRESETS,
+  POSTER_THEME_MODES, POSTER_ALIGNMENTS, POSTER_IMAGE_FITS, POSTER_LIMITS,
+  normalizePosterSizePreset, validatePosterComposeRequest, validatePosterSpec,
+} from './poster-spec.js'
 
 /** Validate untrusted JSON and return a separate document; never assert a type without checking it. */
 export function parseSceneSpec(input) {

@@ -90,9 +90,11 @@ In Revisions, compare a historical version with the current version. Viewing a c
 
 The editor's restore action restores the **entire scene** from before the edit. It refuses if another version has since become current. For a deliberate historical restore, inspect the history, confirm the target, and then reread the scene before editing. Restore moves the current pointer and keeps all versions; it does not delete the work you left.
 
-## Save a preview PNG
+## Save a preview PNG or compose a poster
 
 Use the save-PNG control above a rendered image. It downloads that existing image at its displayed size and sample count, without rerendering or using FFmpeg. The filename identifies the version, camera/inspection mode, frame and image digest. Historical, comparison, contact-sheet and beauty/clay images can be saved separately. If provenance is missing or the image was replaced, refresh and follow the displayed reason before retrying. Higher quality output requires a new render.
+
+From Preview or Export (**Poster Studio**), or by asking the agent (`blender_poster_compose`), you can turn any saved preview or completed render frame into a `3:4`, `9:16`, `16:9` or `1:1` commercial poster PNG with native `sharp` + SVG typography, badges and adaptive dark/light themes. Composed posters stay saved under `revisions/<rev>/posters/` and can be included in an editable copy.
 
 <a id="editable-snapshot"></a>
 

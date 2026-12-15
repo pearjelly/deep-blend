@@ -1,0 +1,396 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://deepblend.local/schemas/poster-spec.schema.json",
+  "title": "DeepBlend PosterSpec v1",
+  "description": "Declarative poster composition specification bound to a saved revision and verified 3D render source.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "posterId",
+    "projectId",
+    "revision",
+    "template",
+    "sizePreset",
+    "width",
+    "height",
+    "source",
+    "content",
+    "theme",
+    "layout",
+    "output",
+    "createdAt"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "type": "string",
+      "const": "deepblend.poster/v1"
+    },
+    "posterId": {
+      "$ref": "#/$defs/posterId"
+    },
+    "projectId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "revision": {
+      "type": "string",
+      "pattern": "^r[0-9]{4,}$"
+    },
+    "template": {
+      "$ref": "#/$defs/template"
+    },
+    "sizePreset": {
+      "$ref": "#/$defs/sizePreset"
+    },
+    "width": {
+      "type": "integer",
+      "minimum": 256,
+      "maximum": 8192
+    },
+    "height": {
+      "type": "integer",
+      "minimum": 256,
+      "maximum": 8192
+    },
+    "source": {
+      "$ref": "#/$defs/source"
+    },
+    "content": {
+      "$ref": "#/$defs/content"
+    },
+    "theme": {
+      "$ref": "#/$defs/theme"
+    },
+    "layout": {
+      "$ref": "#/$defs/layout"
+    },
+    "output": {
+      "$ref": "#/$defs/output"
+    },
+    "createdAt": {
+      "type": "string",
+      "minLength": 10,
+      "maxLength": 64
+    }
+  },
+  "$defs": {
+    "posterId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$"
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "hexColor": {
+      "type": "string",
+      "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$"
+    },
+    "template": {
+      "type": "string",
+      "enum": [
+        "editorial-minimal",
+        "product-hero",
+        "architectural-split",
+        "social-vertical"
+      ]
+    },
+    "sizePreset": {
+      "type": "string",
+      "enum": [
+        "poster-3x4",
+        "poster-9x16",
+        "poster-16x9",
+        "poster-1x1"
+      ]
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "projectId",
+        "revision",
+        "path",
+        "sha256",
+        "width",
+        "height"
+      ],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "preview",
+            "render-frame",
+            "diagnostic",
+            "contact-sheet"
+          ]
+        },
+        "projectId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^r[0-9]{4,}$"
+        },
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "width": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 16384
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 16384
+        },
+        "cameraId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "frame": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "renderJobId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "sceneSpecDigest": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "specItem": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "label",
+        "value"
+      ],
+      "properties": {
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "value": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        }
+      }
+    },
+    "content": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "headline",
+        "badges",
+        "specs"
+      ],
+      "properties": {
+        "headline": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "subheadline": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 240
+        },
+        "eyebrow": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 80
+        },
+        "badges": {
+          "type": "array",
+          "maxItems": 4,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32
+          }
+        },
+        "specs": {
+          "type": "array",
+          "maxItems": 4,
+          "items": {
+            "$ref": "#/$defs/specItem"
+          }
+        },
+        "footer": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 120
+        }
+      }
+    },
+    "theme": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "mode",
+        "resolvedMode",
+        "accentColor",
+        "textColor",
+        "backgroundColor",
+        "scrimOpacity"
+      ],
+      "properties": {
+        "mode": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "dark",
+            "light"
+          ]
+        },
+        "resolvedMode": {
+          "type": "string",
+          "enum": [
+            "dark",
+            "light"
+          ]
+        },
+        "accentColor": {
+          "$ref": "#/$defs/hexColor"
+        },
+        "textColor": {
+          "$ref": "#/$defs/hexColor"
+        },
+        "backgroundColor": {
+          "$ref": "#/$defs/hexColor"
+        },
+        "scrimOpacity": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      }
+    },
+    "layout": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "align",
+        "imageFit",
+        "safeMargin",
+        "showSafeGuides"
+      ],
+      "properties": {
+        "align": {
+          "type": "string",
+          "enum": [
+            "left",
+            "center",
+            "right"
+          ]
+        },
+        "imageFit": {
+          "type": "string",
+          "enum": [
+            "cover",
+            "contain"
+          ]
+        },
+        "safeMargin": {
+          "type": "number",
+          "minimum": 0.02,
+          "maximum": 0.2
+        },
+        "showSafeGuides": {
+          "type": "boolean"
+        }
+      }
+    },
+    "output": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "manifestPath",
+        "specPath",
+        "mime",
+        "sha256",
+        "bytes",
+        "width",
+        "height",
+        "renderer"
+      ],
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "manifestPath": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "specPath": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "mime": {
+          "type": "string",
+          "const": "image/png"
+        },
+        "sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "bytes": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "width": {
+          "type": "integer",
+          "minimum": 256,
+          "maximum": 8192
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 256,
+          "maximum": 8192
+        },
+        "renderer": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        }
+      }
+    }
+  }
+}

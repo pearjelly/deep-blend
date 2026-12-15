@@ -292,6 +292,17 @@ export const BlenderErrorCode = Object.freeze({
    * `TypeError` that names neither the cause nor the fix.
    */
   UI_HOST_API_STALE: 'UI_HOST_API_STALE',
+
+  // ---- V4.1-Flash PR 4: native sharp + SVG poster composition -------------
+
+  /** A poster composition request was malformed or violated bounds. */
+  POSTER_REQUEST_INVALID: 'POSTER_REQUEST_INVALID',
+  /** No verified saved 3D render or preview source could be resolved for the poster. */
+  POSTER_SOURCE_MISSING: 'POSTER_SOURCE_MISSING',
+  /** Sharp + SVG rasterization or output validation failed. */
+  POSTER_COMPOSE_FAILED: 'POSTER_COMPOSE_FAILED',
+  /** No composed poster exists under that id in the selected project/revision. */
+  POSTER_NOT_FOUND: 'POSTER_NOT_FOUND',
 })
 
 /** Warning codes surface on the successful path, where nothing threw. */
@@ -382,8 +393,9 @@ export const BlenderWarningCode = Object.freeze({
  * `TypeError` (D59). 5 adds the asset library's upload, inventory and isolated
  * preview methods; an older Host cannot serve that UI workflow. 6 adds isolated
  * beauty/clay diagnostics; an older Host must not silently ignore that mode.
+ * 7 adds native sharp+SVG poster composition, listing and download.
  */
-export const HOST_API_VERSION = 6
+export const HOST_API_VERSION = 7
 /** Explicit capability for recovering a keyed creation; older Hosts ignore that input. */
 export const CREATION_REQUEST_VERSION = 'deepblend.creation-request/v1'
 
@@ -903,3 +915,20 @@ export { CAMERA_FIT_VERSION, CAMERA_FIT_LIMITS, validateCameraFitSelection, veri
 export { ASSEMBLY_PLACEMENT_VERSION, ASSEMBLY_PLACEMENT_BASIS_TOLERANCE, ASSEMBLY_PLACEMENT_UV_TOLERANCE, normalizeAssemblyPose,
   assemblyPoseMatrixMeters, planLampAssemblyPlacement, validateAssemblyPlacementSelection,
   verifyAssemblyPlacementReport } from './assembly-placement.js'
+
+export {
+  POSTER_SPEC_VERSION,
+  POSTER_MANIFEST_VERSION,
+  POSTER_TEMPLATES,
+  POSTER_SIZE_PRESETS,
+  POSTER_THEME_MODES,
+  POSTER_ALIGNMENTS,
+  POSTER_IMAGE_FITS,
+  POSTER_LIMITS,
+  escapeXml,
+  normalizePosterSizePreset,
+  wrapPosterText,
+  validatePosterComposeRequest,
+  validatePosterSpec,
+  buildPosterDownloadUrl,
+} from './poster-spec.js'

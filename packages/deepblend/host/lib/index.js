@@ -125,6 +125,7 @@ import { listDiagnostics, renderDiagnostic } from './diagnostic-preview.js'
 import { inspectRevisionGeometry } from './geometry-inspection.js'
 import { planPhotographyReuse } from './photography-reuse.js'
 import { inspectReferenceImage, REFERENCE_IMAGE_MAX_BYTES } from './reference-image.js'
+import { composeAndPersistPoster, listProjectPosters, openProjectPoster } from './poster-store.js'
 import { createReadStream, linkSync } from 'node:fs'
 import { createHash, randomUUID } from 'node:crypto'
 import { closeSync, copyFileSync, existsSync, fstatSync, mkdirSync, openSync, readFileSync, readSync, renameSync, rmdirSync, statSync, writeFileSync } from 'node:fs'
@@ -725,6 +726,7 @@ export default class BlenderStudio extends Service {
   get cameraFitSupported() { return true }
   get halfLapPreviewSupported() { return typeof this.runtime?.compileHalfLapInspection === 'function' }
   get stillDeliveryPresetSupported() { return true }
+  get posterComposeSupported() { return true }
   get videoDeliveryPresetSupported() { return true }
   get stillImageDeliverySupported() { return true }
   get snapshotImagesSupported() { return true }
@@ -4629,6 +4631,35 @@ export default class BlenderStudio extends Service {
   async saveMotionPreview(request) { return this.motionPreviews.commit(request) }
   discardMotionPreview(request) { return this.motionPreviews.discard(request) }
   async probeImageInput(request) { return this.visionReadiness.check(request) }
+  async composePoster(request, options = {}) {
+    return composeAndPersistPoster({
+      store: this.store,
+      renderJobs: this.renderJobs,
+      storeIdentity: this.editableSnapshots.storeIdentity,
+      request,
+      signal: options?.signal,
+    })
+  }
+  async listPosters(request) {
+    return listProjectPosters({
+      store: this.store,
+      storeIdentity: this.editableSnapshots.storeIdentity,
+      projectId: request?.projectId,
+      revision: request?.revision,
+    })
+  }
+  async openPoster(request) {
+    return openProjectPoster({
+      store: this.store,
+      storeIdentity: this.editableSnapshots.storeIdentity,
+      projectId: request?.projectId,
+      posterId: request?.posterId,
+      revision: request?.revision,
+      sha256: request?.sha256,
+      expectedStoreIdentity: request?.expectedStoreIdentity,
+      signal: request?.signal,
+    })
+  }
 
   async exportProject(request) {
     const projectId = request?.projectId

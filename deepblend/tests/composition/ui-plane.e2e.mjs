@@ -88,6 +88,7 @@ const READ_METHODS = new Set([
   'productVersion', 'describeConfiguration',
   'listRecipes', 'readRecipePreview', 'getRecipeParameters', 'listAssets', 'getAssetUpload',
   'getEditableSnapshot', 'openEditableSnapshot', 'openRenderVideo', 'openRenderFrame', 'openMotionPreview',
+  'listPosters', 'openPoster',
 ])
 /** The method each write route must call, and no other. */
 const WRITE_METHOD = {
@@ -118,6 +119,7 @@ const WRITE_METHOD = {
   'project.render': 'startFinalRender',
   'project.editableSnapshots.create': 'exportEditableSnapshot',
   'project.editableSnapshots.cancel': 'cancelEditableSnapshot',
+  'project.posters.compose': 'composePoster',
 }
 /**
  * Every method that writes.
@@ -150,6 +152,10 @@ function createStudioStub() {
   return {
     calls,
     editableSnapshotProtocol: 1,
+    posterComposeSupported: true,
+    async listPosters(request) { record('listPosters', request); return { projectId: request.projectId, posters: [] } },
+    async composePoster(request) { record('composePoster', request); return { projectId: request.projectId, revision: request.revision ?? 'r0002', poster: { posterId: 'poster-demo', projectId: request.projectId, revision: request.revision ?? 'r0002', template: 'editorial-minimal', sizePreset: 'poster-3x4', width: 1800, height: 2400, path: 'revisions/r0002/posters/poster-demo.png', sha256: 'c'.repeat(64), bytes: 4 }, warnings: [] } },
+    async openPoster(request) { record('openPoster', request); return { bytes: 4, filename: 'poster.png', contentType: 'image/png', stream: Readable.from([Buffer.from([0x89, 0x50, 0x4e, 0x47])]), close: async () => {} } },
     async exportEditableSnapshot(request) { record('exportEditableSnapshot', request); return { ...request, exportId: `snapshot-${'a'.repeat(40)}`, state: 'preparing' } },
     async getEditableSnapshot(request) { record('getEditableSnapshot', request); return { ...request, revision: 'r0001', state: 'preparing' } },
     async cancelEditableSnapshot(request) { record('cancelEditableSnapshot', request); return { ...request, revision: 'r0001', state: 'cancelled' } },
@@ -462,7 +468,7 @@ const routeIds = UI_ROUTES.map(route => route.id).sort()
 // previews do have a registered handler, but HTTP dispatch sends their bytes
 // directly; that binary exception is asserted independently below.
 const ROUTES_WITHOUT_TABLE_HANDLERS = ['artifacts.open', 'workbench.page']
-const BINARY_RESPONSE_ROUTES = ['artifacts.open', 'recipes.preview', 'project.editableSnapshots.download', 'project.job.video', 'project.job.frame', 'project.motionPreview.video']
+const BINARY_RESPONSE_ROUTES = ['artifacts.open', 'recipes.preview', 'project.editableSnapshots.download', 'project.job.video', 'project.job.frame', 'project.posters.download', 'project.motionPreview.video']
 const expectedHandlerIds = routeIds.filter(id => !ROUTES_WITHOUT_TABLE_HANDLERS.includes(id))
 const handlerIds = Object.keys(ui.handlers).sort()
 check('the handler table is exactly the route table, minus the two dedicated dispatch methods',
@@ -491,6 +497,7 @@ function sampleUrl(route) {
     .replace(':projectId', 'demo')
     .replace(':revision', 'r0002')
     .replace(':jobId', 'render-0001')
+    .replace(':posterId', 'poster-demo')
     .replace(':frame', '72')
     .replace(':candidateId', '12345678-1234-4234-8234-123456789abc')
     .replace(':exportId', `snapshot-${'a'.repeat(40)}`)
@@ -501,7 +508,7 @@ function sampleUrl(route) {
     .replace(':version', RECIPE.version)
     .replace(/\/\*$/, '/revisions/r0002/contact-sheets/round-0.png')
   return route.id === 'recipes.preview' ? `${path}?digest=${RECIPE_DIGEST}`
-    : ['project.job.video', 'project.job.frame'].includes(route.id) ? `${path}?revision=r0002&sha256=${'c'.repeat(64)}&storeIdentity=${'a'.repeat(64)}`
+    : ['project.job.video', 'project.job.frame', 'project.posters.download'].includes(route.id) ? `${path}?revision=r0002&sha256=${'c'.repeat(64)}&storeIdentity=${'a'.repeat(64)}`
     : route.id === 'project.referenceImage.upload' ? `${path}?name=study.png`
     : route.id === 'project.assets.upload' ? `${path}?name=model.glb&license=MIT` : path
 }
@@ -547,7 +554,8 @@ for (const route of UI_ROUTES) {
     const motionVideo = route.id === 'project.motionPreview.video'
     const video = route.id === 'project.job.video' || motionVideo
     const frame = route.id === 'project.job.frame'
-    const expectedMethod = snapshot ? 'openEditableSnapshot' : motionVideo ? 'openMotionPreview' : video ? 'openRenderVideo' : frame ? 'openRenderFrame' : route.id === 'recipes.preview' ? 'readRecipePreview' : 'readArtifact'
+    const posterDownload = route.id === 'project.posters.download'
+    const expectedMethod = snapshot ? 'openEditableSnapshot' : motionVideo ? 'openMotionPreview' : video ? 'openRenderVideo' : frame ? 'openRenderFrame' : posterDownload ? 'openPoster' : route.id === 'recipes.preview' ? 'readRecipePreview' : 'readArtifact'
     const expectedBytes = snapshot ? Buffer.from('PK00') : video ? Buffer.from('MP40') : route.id === 'recipes.preview' ? RECIPE_PREVIEW_BYTES : Buffer.from([0x89, 0x50, 0x4e, 0x47])
     check(`${route.id} serves bytes, not JSON`,
       response.statusCode === 200 && response.headers['content-type'] === (snapshot ? 'application/zip' : video ? 'video/mp4' : 'image/png') && response.headers['cache-control'] === 'no-store'

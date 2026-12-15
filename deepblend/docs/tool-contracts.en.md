@@ -114,7 +114,11 @@ Use `resumeJobId` alone with the project to resume a stopped job's frozen revisi
 
 Encode/recheck a saved job's frames and publish its video and delivery manifest. Requires a project and uses the selected job/revision. Complete frames alone do not establish delivery completion. `ffprobe` measurements must match the claims before publication; failures preserve frames for a later retry. See [recovery](recovery.en.md#frames-are-complete-but-there-is-no-video).
 
-Pass `editable` to prepare an editable Blender ZIP for a saved revision. Leaving out `revision` binds the current saved revision at the time of the request. Set `editable.includePreview` to include its latest saved PNG, or give `editable.cameraId` to select the latest saved PNG from that camera. Preparing the archive reuses those files, and a matching repeat request resumes or returns the same ZIP.
+Pass `editable` to prepare an editable Blender ZIP for a saved revision. Leaving out `revision` binds the current saved revision at the time of the request. Set `editable.includePreview` to include its latest saved PNG, give `editable.cameraId` to select the latest saved PNG from that camera, or set `editable.includePosters` to include composed posters stored for that revision. Preparing the archive reuses those files, and a matching repeat request resumes or returns the same ZIP.
+
+### `blender_poster_compose`
+
+Composes a commercial or editorial poster PNG from an existing saved preview, completed render frame, or project-relative image path using native `sharp` + SVG compositing without relaunching Blender. Supports size presets `poster-3x4` (`1800×2400`), `poster-9x16` (`1440×2560`), `poster-16x9` (`2560×1440`), and `poster-1x1` (`2048×2048`), layout templates (`editorial-minimal`, `product-hero`, `architectural-split`, `social-vertical`), CJK/English typography, badges, specs, footer, adaptive dark/light themes, and safe margin guides. Persists `revisions/<revision>/posters/<posterId>.png`, `<posterId>.json`, and `poster-manifest.json`, returns a verified download URL, and attaches the composed PNG when readable.
 
 ### `blender_job_status`
 
@@ -202,6 +206,7 @@ The following lists every declared top-level parameter, including optional ones.
 | `blender_asset_ingest` | `projectId`, `sourcePath`, `sourceRoot`, `sourceUrl`, `assetId`, `type`, `license` |
 | `blender_final_render` | `projectId`, `resumeJobId`, `revision`, `frameStart`, `frameEnd`, `frames`, `cameraId`, `useShotCameras`, `profileName`, `samples` |
 | `blender_export` | `projectId`, `jobId`, `revision`, `editable` |
+| `blender_poster_compose` | `projectId`, `revision`, `renderJobId`, `cameraId`, `frame`, `sourcePath`, `posterId`, `template`, `sizePreset`, `headline`, `subheadline`, `eyebrow`, `badges`, `specs`, `footer`, `theme`, `layout` |
 | `blender_job_status` | `projectId`, `jobId`, `limit`, `exportId` |
 | `blender_job_cancel` | `projectId`, `jobId`, `reason` |
 | `blender_preview_views` | `projectId`, `revision`, `subjectId`, `track`, `roles`, `frame`, `width`, `height`, `samples`, `compareReferenceId`, `compareGuides` |

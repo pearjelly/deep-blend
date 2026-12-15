@@ -536,11 +536,19 @@ the current revision and repeat the affected views with the same settings.
     that outlives the process is still there: the store is on disk.
 11. **`blender_export`** — publish the delivery package when you want it verified and
     described rather than merely finished.
+12. **`blender_poster_compose`** — turn a saved preview PNG, completed render frame, or
+    project-relative PNG from a revision into a print- or social-ready commercial poster PNG
+    with native `sharp` + SVG composition (`poster-3x4`, `poster-9x16`, `poster-16x9`,
+    `poster-1x1`; templates `editorial-minimal`, `product-hero`, `architectural-split`,
+    `social-vertical`). It supports CJK and English headlines, badges, specs, adaptive themes,
+    persists `revisions/<rev>/posters/<posterId>.png` and `<posterId>.json`, and attaches
+    the composed poster image for direct visual inspection.
 
 For a request for the editable Blender project, call
 `blender_export {projectId, editable:{}}`. Add an explicit saved `revision` for a
 historical result. To include its saved preview, use
-`editable:{includePreview:true}` or give `editable.cameraId` for a named camera.
+`editable:{includePreview:true}` or give `editable.cameraId` for a named camera. Add
+`editable.includePosters:true` to include composed posters stored for that revision.
 The archive reuses the saved files. If preparation is still running, read
 `blender_job_status {projectId, exportId}` and share the returned `downloadUrl`
 when the archive is ready.

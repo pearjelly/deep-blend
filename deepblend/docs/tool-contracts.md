@@ -35,6 +35,7 @@
 | `blender_visual_autofix` | M2 | 自动，受策略约束 | **写**（提交新 revision；未提高则回退指针） |
 | `blender_final_render` | M3 | 达阈值需审批（SPEC §15.1） | **写**（写帧序列并发布交付包；不改场景） |
 | `blender_export` | M3 | 工作区外需审批 | **写**（发布视频，或准备可编辑 ZIP） |
+| `blender_poster_compose` | 原生海报合成 | 自动 | **写**（用内置 sharp + SVG 合成海报 PNG 并写入 `revisions/<rev>/posters/`；不改场景） |
 | `blender_job_status` | M3 | 自动 | 读（**从磁盘读**，跨重启） |
 | `blender_job_cancel` | M3 | 自动或确认 | **写**（终止进程组并改 job 状态） |
 | `blender_revision_restore` | M5 | 需明确 `confirm:true`；缺失或 `false` 均拒绝 | **写**（移动 current 指针；不删除任何 revision） |
@@ -62,8 +63,8 @@
 `REVISION_RESTORE_CONFIRMATION_REQUIRED`，且不会调用 Host。
 
 **规则**：模型能看到的工具就是运行时要兑现的承诺（SPEC §11.1）。因此未实现的能力
-**不注册**，而不是注册后抛错。`tool-plane-m3.e2e.mjs` 断言目录里恰好是上面这 **20** 个
-（M0/M1 的 7 个 + M2 的 3 个 + M3 的 4 个 + M5 的 2 个 + 配方发现 1 个 + 已有装配参数 1 个 + 实际表面放置 1 个）；`tool-plane-m1.e2e.mjs` 与 `tool-plane-m2.e2e.mjs` 继续断言**它们各自
+**不注册**，而不是注册后抛错。`tool-plane-m3.e2e.mjs` 断言目录里恰好是上面这 **21** 个
+（M0/M1 的 7 个 + M2 的 3 个 + M3 的 4 个 + M5 的 2 个 + 配方发现 1 个 + 已有装配参数 1 个 + 实际表面放置 1 个 + 完整取景/海报合成各 1 个）；`tool-plane-m1.e2e.mjs` 与 `tool-plane-m2.e2e.mjs` 继续断言**它们各自
 那一批**的可兑现性——每个里程碑的套件断言自己那批工具，而不是断言当时的总数，否则
 每加一个里程碑都要改前面所有套件。
 
@@ -957,6 +958,9 @@ M3 新增的：
 | `GET /deepblend/projects/:projectId/editable-snapshots/:exportId` | 读 | 读取请求、文件清单是否冻结、准备进度与就绪下载地址。 |
 | `POST /deepblend/projects/:projectId/editable-snapshots/:exportId/cancel` | **写** | 取消未完成的规划或归档，已就绪副本保持可用。 |
 | `GET /deepblend/projects/:projectId/editable-snapshots/:exportId/download` | 读 | 本机同源下载已核验副本；同一 FD 校验并流式传输，不支持 Range。 |
+| `GET /deepblend/projects/:projectId/posters` | 读 | 列出项目各版本已合成并校验通过的海报 PNG 与下载链接。 |
+| `POST /deepblend/projects/:projectId/posters` | **写** | 基于已保存 3D 预览或渲染帧使用内置 sharp + SVG 合成多比例商业海报并落盘。 |
+| `GET /deepblend/projects/:projectId/posters/:posterId/download` | 读 | 本机同源下载已核验海报 PNG；校验摘要并流式传输，不支持 Range。 |
 | `GET /deepblend/artifacts/:projectId/*` | 读 | Serve one project-relative artifact (a preview PNG). |
 
 ### 2.2 契约要点
