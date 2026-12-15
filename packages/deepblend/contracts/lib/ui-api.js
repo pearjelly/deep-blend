@@ -106,6 +106,9 @@ export const UI_ROUTES = Object.freeze([
   { id: 'project.editableSnapshots.get', method: 'GET', path: '/deepblend/projects/:projectId/editable-snapshots/:exportId', write: false, summary: 'Read the fixed snapshot request and preparation state.' },
   { id: 'project.editableSnapshots.cancel', method: 'POST', path: '/deepblend/projects/:projectId/editable-snapshots/:exportId/cancel', write: true, summary: 'Cancel unfinished snapshot preparation without removing a ready export.' },
   { id: 'project.editableSnapshots.download', method: 'GET', path: '/deepblend/projects/:projectId/editable-snapshots/:exportId/download', write: false, summary: 'Download a verified ready snapshot through a bounded stream.' },
+  { id: 'project.posters.list', method: 'GET', path: '/deepblend/projects/:projectId/posters', write: false, summary: 'List composed PNG posters for a project.' },
+  { id: 'project.posters.compose', method: 'POST', path: '/deepblend/projects/:projectId/posters', write: true, summary: 'Compose a PNG poster from a saved 3D render or preview using native sharp + SVG.' },
+  { id: 'project.posters.download', method: 'GET', path: '/deepblend/projects/:projectId/posters/:posterId/download', write: false, summary: 'Download a verified composed poster PNG.' },
   { id: 'artifacts.open', method: 'GET', path: '/deepblend/artifacts/:projectId/*', write: false, summary: 'Serve one project-relative artifact (a preview PNG).' },
 ])
 
@@ -994,4 +997,5 @@ export const UI_TOOL_CARD_KEYS = Object.freeze([
   'blender_job_status',
   'blender_job_cancel',
   'blender_recipe_parameters',
+  'blender_poster_compose',
 ])

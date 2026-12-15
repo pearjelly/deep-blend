@@ -79,6 +79,7 @@ blender_export                发布交付包（编码 + 校验 + 写清单）
 | `blender_visual_autofix` | **写** | 自动跑「改 → 重渲 → 重测」，技术不退化时可采纳有证据的美术改进 |
 | `blender_final_render` | **写** | 启动正式渲染。**立刻返回 jobId**，不阻塞 |
 | `blender_export` | **写** | 编码已渲好的帧并发布交付包（视频 + 自判完整的清单） |
+| `blender_poster_compose` | **写** | 基于已保存渲染图使用内置 sharp + SVG 生成多比例商业海报 PNG |
 | `blender_job_status` | 读 | 从**磁盘**读任务状态，跨重启 |
 | `blender_job_cancel` | **写** | 取消，并**实测**进程是否真的消失 |
 | `blender_revision_restore` | **写** | 把项目移回某个 revision。需要 `confirm:true` |

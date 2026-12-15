@@ -214,6 +214,7 @@ const MINIMAL_ARGS = {
   blender_visual_autofix: { projectId: 'watch-commercial' },
   blender_final_render: { projectId: 'watch-commercial' },
   blender_export: { projectId: 'watch-commercial' },
+  blender_poster_compose: { projectId: 'watch-commercial', headline: 'Minimal Lamp' },
   blender_job_status: { projectId: 'watch-commercial' },
   blender_job_cancel: { projectId: 'watch-commercial', jobId: 'render-0001' },
 }
@@ -281,6 +282,7 @@ const titleCases = [
   ['blender_final_render', {}, 'Render delivery for "watch-commercial"', 'edit'],
   ['blender_final_render', { resumeJobId: 'render-0001' }, 'Resume delivery render render-0001', 'edit'],
   ['blender_export', {}, 'Package the delivery for "watch-commercial"', 'edit'],
+  ['blender_poster_compose', {}, 'Compose poster "Minimal Lamp" for "watch-commercial"', 'edit'],
   ['blender_job_status', {}, 'List jobs of "watch-commercial"', 'read'],
   ['blender_job_status', { jobId: 'render-0001' }, 'Read job render-0001', 'read'],
   ['blender_job_cancel', {}, 'Cancel job render-0001', 'edit'],
@@ -767,6 +769,70 @@ check('editable and video options cannot be mixed',
 const olderHost = await unverifiedPlane.registered.get('blender_export').execute({ projectId: 'watch-commercial', editable: {} }, {})
 check('editable export reports a stable compatibility error on Host services without that capability',
   olderHost.ok === false && olderHost.data.errorCode === BlenderErrorCode.RUNTIME_UNAVAILABLE)
+
+{
+  const posterPng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aRZkAAAAASUVORK5CYII=', 'base64')
+  const posterSha = createHash('sha256').update(posterPng).digest('hex')
+  const composeCalls = []
+  const posterAttachments = []
+  const posterStudio = stubRenderHost({
+    composePoster: async request => {
+      composeCalls.push(request)
+      return {
+        projectId: request.projectId,
+        revision: 'r0002',
+        poster: {
+          schemaVersion: 'deepblend.poster/v1',
+          posterId: 'poster-1',
+          projectId: request.projectId,
+          revision: 'r0002',
+          template: 'product-hero',
+          sizePreset: 'poster-3x4',
+          width: 1,
+          height: 1,
+          path: 'revisions/r0002/posters/poster-1.png',
+          artifactPath: 'revisions/r0002/posters/poster-1.png',
+          sha256: posterSha,
+          bytes: posterPng.length,
+          downloadUrl: `/deepblend/projects/${request.projectId}/posters/poster-1/download?revision=r0002&sha256=${posterSha}`,
+        },
+        warnings: [],
+      }
+    },
+    readArtifact: async ({ path }) => ({ path, contentType: 'image/png', bytes: posterPng, size: posterPng.length }),
+  })
+  const posterPlane = await composeToolPlane({
+    studio: posterStudio,
+    services: {
+      attachments: {
+        async saveImage(input) {
+          posterAttachments.push(input.name)
+          return { attachmentId: 'att-poster-1', mediaType: 'image/png', bytes: posterPng.length, width: 1, height: 1, name: input.name }
+        },
+      },
+    },
+    label: 'm4-poster-tool',
+    expectAtLeast: 21,
+  })
+  const posterOut = await posterPlane.registered.get('blender_poster_compose').execute({
+    projectId: 'watch-commercial',
+    template: 'product-hero',
+    sizePreset: 'poster-3x4',
+    headline: 'Minimal Lamp',
+    badges: ['Solid Brass', '2700K'],
+  }, {})
+  check('blender_poster_compose forwards request, verifies PNG artifact and attaches image',
+    posterOut.ok === true && composeCalls.length === 1 && composeCalls[0].headline === 'Minimal Lamp'
+    && posterOut.image?.attachmentId === 'att-poster-1' && posterAttachments.length === 1
+    && posterOut.data?.poster?.posterId === 'poster-1',
+    posterOut)
+  const stalePoster = await unverifiedPlane.registered.get('blender_poster_compose').execute({
+    projectId: 'watch-commercial',
+    headline: 'Minimal Lamp',
+  }, {})
+  check('blender_poster_compose reports stale host error when Host lacks current poster capability',
+    stalePoster.ok === false && stalePoster.data?.errorCode === BlenderErrorCode.RUNTIME_UNAVAILABLE, stalePoster)
+}
 
 // A cancel that fails for a reason nobody classified is still a coded failure: the model gets a stable code
 // and the message, never a stack.

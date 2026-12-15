@@ -1089,6 +1089,46 @@ window.__ModuleLoader__.load({
       'settings.value.smokePass': '通过（{engine}，{bytes} 字节）',
       'settings.value.smokeFail': '失败',
       'settings.value.smokeFailReason': '失败：{error}',
+      'snapshot.includePosters': '附带本版本已合成的海报 PNG（若有）',
+      'poster.title': '商业海报工坊（原生 SVG + Sharp）',
+      'poster.hint': '从当前或历史版本的 3D 预览或渲染成品直接排版输出多比例商业海报，无需重启 Blender。',
+      'poster.unsupported': '当前 Host 服务尚未启用海报合成能力，请升级或重启后使用。',
+      'poster.source': '底图来源',
+      'poster.sourceAuto': '自动选择本版本最新预览或渲染图',
+      'poster.revision': '目标版本',
+      'poster.sizePreset': '画幅比例',
+      'poster.ratio3x4': '3:4 竖版海报 (1800×2400)',
+      'poster.ratio9x16': '9:16 移动端竖屏 (1440×2560)',
+      'poster.ratio16x9': '16:9 宽屏横版 (2560×1440)',
+      'poster.ratio1x1': '1:1 方形社媒 (2048×2048)',
+      'poster.template': '排版模板',
+      'poster.tplEditorial': '极简画册 Editorial Minimal',
+      'poster.tplHero': '产品主视觉 Product Hero',
+      'poster.tplSplit': '上下分栏 Architectural Split',
+      'poster.tplSocial': '社媒竖版居中 Social Vertical',
+      'poster.themeMode': '配色模式',
+      'poster.themeAuto': '自适应画面明暗 Auto',
+      'poster.themeDark': '深色暗调 Dark',
+      'poster.themeLight': '浅色明亮 Light',
+      'poster.accentColor': '强调色 (Hex)',
+      'poster.headline': '主标题',
+      'poster.headlinePlaceholder': '输入主标题（支持中英文）',
+      'poster.subheadline': '副标题',
+      'poster.subheadlinePlaceholder': '可选补充说明或卖点描述',
+      'poster.eyebrow': '角标 / 系列标签',
+      'poster.eyebrowPlaceholder': '例如 2026 COLLECTION',
+      'poster.badges': '卖点标签（逗号分隔，最多 4 项）',
+      'poster.badgesPlaceholder': '例如 胡桃木, 手工精修, 限量版',
+      'poster.footer': '底部落款',
+      'poster.footerPlaceholder': '品牌或设计工作室落款',
+      'poster.compose': '生成商业海报',
+      'poster.composing': '正在合成海报…',
+      'poster.created': '已生成 {preset} 海报 ({width}×{height})，保存至 {path}。',
+      'poster.gallery': '已保存海报 ({count})',
+      'poster.empty': '暂无已生成的海报。填写主标题后即可合成 PNG。',
+      'poster.download': '下载成品 PNG',
+      'poster.openStudio': '制作海报',
+      'poster.metaLine': '{revision} · {template} · {width}×{height} · {bytes}',
     },
     en: {
       'workbench.appearance': 'Appearance',
@@ -2072,6 +2112,46 @@ window.__ModuleLoader__.load({
       'settings.value.smokePass': 'Passed ({engine}, {bytes} bytes)',
       'settings.value.smokeFail': 'Failed',
       'settings.value.smokeFailReason': 'Failed: {error}',
+      'snapshot.includePosters': 'Include composed posters saved for this revision',
+      'poster.title': 'Poster Studio (Native SVG + Sharp)',
+      'poster.hint': 'Compose multi-ratio commercial posters from a saved 3D preview or render frame without relaunching Blender.',
+      'poster.unsupported': 'Poster composition requires a newer Host service; restart to enable it.',
+      'poster.source': 'Source render',
+      'poster.sourceAuto': 'Latest saved preview or render on revision',
+      'poster.revision': 'Revision',
+      'poster.sizePreset': 'Aspect ratio',
+      'poster.ratio3x4': '3:4 Poster (1800×2400)',
+      'poster.ratio9x16': '9:16 Vertical (1440×2560)',
+      'poster.ratio16x9': '16:9 Widescreen (2560×1440)',
+      'poster.ratio1x1': '1:1 Square (2048×2048)',
+      'poster.template': 'Template',
+      'poster.tplEditorial': 'Editorial Minimal',
+      'poster.tplHero': 'Product Hero',
+      'poster.tplSplit': 'Architectural Split',
+      'poster.tplSocial': 'Social Vertical',
+      'poster.themeMode': 'Theme',
+      'poster.themeAuto': 'Auto (brightness-adaptive)',
+      'poster.themeDark': 'Dark',
+      'poster.themeLight': 'Light',
+      'poster.accentColor': 'Accent color (Hex)',
+      'poster.headline': 'Headline',
+      'poster.headlinePlaceholder': 'Enter headline (English or CJK)',
+      'poster.subheadline': 'Subheadline',
+      'poster.subheadlinePlaceholder': 'Optional supporting subtitle',
+      'poster.eyebrow': 'Eyebrow label',
+      'poster.eyebrowPlaceholder': 'e.g. 2026 COLLECTION',
+      'poster.badges': 'Badges (comma-separated, up to 4)',
+      'poster.badgesPlaceholder': 'e.g. Walnut, Hand-finished, Limited',
+      'poster.footer': 'Footer note',
+      'poster.footerPlaceholder': 'Brand mark or studio credit',
+      'poster.compose': 'Compose poster',
+      'poster.composing': 'Composing poster…',
+      'poster.created': 'Composed {preset} poster ({width}×{height}), saved to {path}.',
+      'poster.gallery': 'Saved posters ({count})',
+      'poster.empty': 'No composed posters yet. Enter a headline above to generate one.',
+      'poster.download': 'Download poster PNG',
+      'poster.openStudio': 'Create poster',
+      'poster.metaLine': '{revision} · {template} · {width}×{height} · {bytes}',
     },
     }
 
@@ -2321,6 +2401,7 @@ window.__ModuleLoader__.load({
       'blender_scene_validate', 'blender_revision_restore', 'blender_asset_ingest',
       'blender_preview_views', 'blender_visual_review',
       'blender_visual_autofix', 'blender_final_render', 'blender_export',
+      'blender_poster_compose',
       'blender_job_status', 'blender_job_cancel',
     ]
 
@@ -4207,6 +4288,7 @@ window.__ModuleLoader__.load({
     }
     const snapshotSameSelection = entry => entry?.handle && entry.revision === entry.handle.revision && entry.videoJobId === entry.handle.videoJobId
       && JSON.stringify(entry.imageJobIds || []) === JSON.stringify(entry.handle.imageJobIds || [])
+      && Boolean(entry.includePosters) === Boolean(entry.handle.includePosters)
       && sameSnapshotPreview(entry.preview, entry.handle.preview)
     const snapshotBytes = value => value >= 1048576 ? `${(value / 1048576).toFixed(1)} MiB` : value >= 1024 ? `${(value / 1024).toFixed(1)} KiB` : `${value} B`
     const snapshotExportId = async requestId => `snapshot-${(await imageByteHash(Uint8Array.from(requestId, char => char.charCodeAt(0)), undefined, true)).slice(0, 40)}`
@@ -4216,6 +4298,7 @@ window.__ModuleLoader__.load({
         && typeof handle.projectId === 'string' && handle.projectId.length > 0 && handle.projectId.length <= 200
         && /^r[0-9]+$/.test(handle.revision || '') && (handle.videoJobId === null || typeof handle.videoJobId === 'string' && handle.videoJobId.length > 0 && handle.videoJobId.length <= 200)
         && (handle.preview === undefined || validSnapshotPreview(handle.preview, handle.revision))
+        && (handle.includePosters === undefined || typeof handle.includePosters === 'boolean')
         && (handle.imageJobIds === undefined || Array.isArray(handle.imageJobIds) && handle.imageJobIds.length > 0 && handle.imageJobIds.length <= 16
           && handle.imageJobIds.every(id => typeof id === 'string' && /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,95}$/.test(id))
           && JSON.stringify([...new Set(handle.imageJobIds)].sort()) === JSON.stringify(handle.imageJobIds))
@@ -4225,6 +4308,7 @@ window.__ModuleLoader__.load({
         || ['requestId', 'exportId', 'storeIdentity', 'projectId', 'revision', 'videoJobId'].some(key => value[key] !== handle[key])
         || value.preview !== undefined && !validSnapshotPreview(value.preview, handle.revision)
         || !sameSnapshotPreview(value.preview, handle.preview)
+        || Boolean(value.includePosters) !== Boolean(handle.includePosters)
         || JSON.stringify(value.imageJobIds || []) !== JSON.stringify(handle.imageJobIds || [])) return false
       if (value.state === 'ready') {
         const expected = projectRoute(handle.projectId, `/editable-snapshots/${handle.exportId}/download?storeIdentity=${handle.storeIdentity}`)
@@ -4255,6 +4339,10 @@ window.__ModuleLoader__.load({
         videoDeliveryPresetSupported: false,
         deliveryAspectPresetSupported: false,
         stillImageDeliverySupported: false,
+        posterComposeSupported: false,
+        posters: [],
+        posterDrafts: {},
+        posterWork: {},
         editableSnapshots: {},
         recipeCatalog: { recipes: [], errors: [] },
         selected: null,
@@ -4621,6 +4709,8 @@ window.__ModuleLoader__.load({
           videoDeliveryPresetSupported: payload.videoDeliveryPresetSupported === true,
           deliveryAspectPresetSupported: payload.deliveryAspectPresetSupported === true,
           stillImageDeliverySupported: payload.stillImageDeliverySupported === true,
+          posterComposeSupported: payload.posterComposeSupported === true,
+          posters: Array.isArray(payload.selected?.posters) ? payload.selected.posters : [],
           motionPreviewSupported: payload.motionPreviewSupported === true,
           halfLapPreviewSupported: payload.halfLapPreviewSupported === true,
           timberUvPreviewSupported: payload.timberUvPreviewSupported === true,
@@ -4802,7 +4892,8 @@ window.__ModuleLoader__.load({
           try { handle = storedSnapshots().find(record => record.key === key)?.handle || null } catch { storageUnavailable = true }
           if (handle && (handle.storeIdentity !== data.storeIdentity || handle.projectId !== data.activeProjectId)) handle = null
           entry = { revision: handle?.revision || data.currentRevision, followCurrentRevision: !handle,
-            videoJobId: handle?.videoJobId || null, imageJobIds: handle?.imageJobIds || [], preview: handle?.preview || null, handle,
+            videoJobId: handle?.videoJobId || null, imageJobIds: handle?.imageJobIds || [], preview: handle?.preview || null,
+            includePosters: handle?.includePosters === true, handle,
             result: null, issue: null, busy: {}, attempt: 0, storageUnavailable }
         }
         changeSnapshot(key, { ...entry, busy: {} })
@@ -4818,7 +4909,8 @@ window.__ModuleLoader__.load({
         const suffix = kind === 'prepare' ? '' : `/${handle.exportId}${kind === 'cancel' ? '/cancel' : ''}`
         const body = kind === 'prepare' ? { requestId: handle.requestId, revision: handle.revision, ...(handle.videoJobId ? { videoJobId: handle.videoJobId } : {}),
           ...(handle.imageJobIds?.length ? { imageJobIds: handle.imageJobIds } : {}),
-          ...(handle.preview ? { preview: handle.preview } : {}), expectedStoreIdentity: handle.storeIdentity }
+          ...(handle.preview ? { preview: handle.preview } : {}),
+          ...(handle.includePosters ? { includePosters: true } : {}), expectedStoreIdentity: handle.storeIdentity }
           : kind === 'cancel' ? { expectedStoreIdentity: handle.storeIdentity } : null
         const response = await fetchImpl(projectRoute(handle.projectId, `/editable-snapshots${suffix}`), {
           method: body ? 'POST' : 'GET', cache: 'no-store', headers: { accept: 'application/json', ...(body ? { 'content-type': 'application/json' } : {}) },
@@ -4854,7 +4946,7 @@ window.__ModuleLoader__.load({
             const requestId = newCreationKey().replace(/^create-/, 'copy-')
             handle = { requestId, exportId: await snapshotExportId(requestId), projectId: data.activeProjectId,
               revision: entry.revision, videoJobId: entry.videoJobId, ...(entry.imageJobIds?.length ? { imageJobIds: [...entry.imageJobIds] } : {}),
-              ...(entry.preview ? { preview: entry.preview } : {}), storeIdentity: data.storeIdentity }
+              ...(entry.preview ? { preview: entry.preview } : {}), ...(entry.includePosters ? { includePosters: true } : {}), storeIdentity: data.storeIdentity }
             if (!stillCurrent()) return
             changeSnapshot(key, { handle, result: null })
             rememberSnapshot(key, handle)
@@ -4891,7 +4983,12 @@ window.__ModuleLoader__.load({
         if (field === 'revision' && !(data.selected?.revisions || []).some(item => item.revision === value)) return
         if (field === 'videoJobId' && value && !snapshotVideos(data, entry.revision).some(job => job.jobId === value)) return
         changeSnapshot(key, { [field]: value || null, followCurrentRevision: false,
-          ...(field === 'revision' ? { videoJobId: null, imageJobIds: [], preview: null } : {}) })
+          ...(field === 'revision' ? { videoJobId: null, imageJobIds: [], preview: null, includePosters: false } : {}) })
+      }
+      function setSnapshotPosters(selected) {
+        const key = snapshotContextKey(data), entry = data.editableSnapshots[key]
+        if (!entry || snapshotWorking(entry)) return
+        changeSnapshot(key, { includePosters: Boolean(selected), followCurrentRevision: false })
       }
       function setSnapshotImage(id, selected) {
         const key = snapshotContextKey(data), entry = data.editableSnapshots[key]
@@ -5280,6 +5377,7 @@ window.__ModuleLoader__.load({
         setSnapshotRevision: value => setSnapshotSelection('revision', value),
         setSnapshotVideo: value => setSnapshotSelection('videoJobId', value),
         setSnapshotImage,
+        setSnapshotPosters,
         setSnapshotPreview: (revision, preview, context) => {
           if (!context || context !== snapshotContextKey(data) || snapshotEntry(data)?.revision !== revision
             || preview && !snapshotPreviewArtifact(data, revision, preview)) return
@@ -6493,6 +6591,101 @@ window.__ModuleLoader__.load({
             ? { ok: true, message: t('revisions.restored', { from: outcome.payload.revision.from || currentRevision, to: outcome.payload.revision.revision }) }
             : { ok: false, message: `${outcome.error.code}: ${outcome.error.message}` })
           reload()
+        },
+
+        setPosterField: (field, value) => {
+          const projectId = data.activeProjectId
+          if (!projectId || data.posterWork[projectId]?.busy) return
+          if (!['revision', 'sourcePath', 'sizePreset', 'template', 'themeMode', 'accentColor', 'headline', 'subheadline', 'eyebrow', 'badgesText', 'footer'].includes(field)) return
+          const current = posterDraftFor(data)
+          const next = { ...current, [field]: value, ...(field === 'revision' ? { sourcePath: '' } : {}) }
+          set({ posterDrafts: { ...data.posterDrafts, [projectId]: next } })
+        },
+
+        openPosterStudio: (revision, sourcePath = '') => {
+          const projectId = data.activeProjectId
+          if (!projectId) return
+          const current = posterDraftFor(data)
+          set({
+            posterDrafts: { ...data.posterDrafts, [projectId]: { ...current, revision: revision || data.currentRevision || current.revision, sourcePath } },
+            view: 'jobs',
+          })
+        },
+
+        composePoster: async () => {
+          const projectId = data.activeProjectId
+          if (!projectId || data.posterWork[projectId]?.busy) return
+          if (!data.posterComposeSupported) {
+            set({ posterWork: { ...data.posterWork, [projectId]: { busy: false, notice: { ok: false, message: t('poster.unsupported') } } } })
+            return
+          }
+          const draft = posterDraftFor(data)
+          const headline = String(draft.headline || '').trim()
+          if (!headline) return
+          const badges = String(draft.badgesText || '')
+            .split(/[,，、]/)
+            .map(item => item.trim())
+            .filter(Boolean)
+            .slice(0, 4)
+          const accent = String(draft.accentColor || '').trim()
+          const theme = {
+            mode: ['auto', 'dark', 'light'].includes(draft.themeMode) ? draft.themeMode : 'auto',
+            ...(/^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(accent) ? { accentColor: accent } : {}),
+          }
+          const body = {
+            ...(draft.revision ? { revision: draft.revision } : {}),
+            ...(draft.sourcePath ? { sourcePath: draft.sourcePath } : {}),
+            sizePreset: draft.sizePreset || 'poster-3x4',
+            template: draft.template || 'editorial-minimal',
+            headline,
+            ...(String(draft.subheadline || '').trim() ? { subheadline: String(draft.subheadline).trim() } : {}),
+            ...(String(draft.eyebrow || '').trim() ? { eyebrow: String(draft.eyebrow).trim() } : {}),
+            ...(badges.length ? { badges } : {}),
+            ...(String(draft.footer || '').trim() ? { footer: String(draft.footer).trim() } : {}),
+            theme,
+          }
+          set({ posterWork: { ...data.posterWork, [projectId]: { busy: true, notice: null } } })
+          const outcome = await postJson(fetchImpl, projectRoute(projectId, '/posters'), body)
+          if (target() !== projectId) {
+            set({ posterWork: { ...data.posterWork, [projectId]: { busy: false, notice: null } } })
+            return
+          }
+          if (outcome.ok && outcome.payload?.poster) {
+            const created = outcome.payload.poster
+            const existing = (data.posters || []).filter(item => item.posterId !== created.posterId)
+            set({
+              posters: [created, ...existing],
+              posterWork: {
+                ...data.posterWork,
+                [projectId]: {
+                  busy: false,
+                  notice: {
+                    ok: true,
+                    message: t('poster.created', {
+                      preset: created.sizePreset,
+                      width: created.width,
+                      height: created.height,
+                      path: created.path,
+                    }),
+                  },
+                },
+              },
+            })
+            reload()
+          } else {
+            set({
+              posterWork: {
+                ...data.posterWork,
+                [projectId]: {
+                  busy: false,
+                  notice: {
+                    ok: false,
+                    message: `${outcome.error?.code || 'POSTER_COMPOSE_FAILED'}: ${outcome.error?.message || ''}`,
+                  },
+                },
+              },
+            })
+          }
         },
       }
 
@@ -8270,6 +8463,173 @@ window.__ModuleLoader__.load({
         path ? el('div', { className: 'db-muted db-mono' }, `video ${path}`) : null)
     }
 
+    function posterDraftFor(state) {
+      const projectId = state.activeProjectId
+      const saved = projectId ? state.posterDrafts?.[projectId] : null
+      const defaultRevision = state.currentRevision || state.selected?.revisions?.at(-1)?.revision || ''
+      const defaultHeadline = state.selected?.project?.title || projectId || 'DeepBlend Studio'
+      if (!saved) {
+        return {
+          revision: defaultRevision,
+          sourcePath: '',
+          sizePreset: 'poster-3x4',
+          template: 'editorial-minimal',
+          themeMode: 'auto',
+          accentColor: '#EAB308',
+          headline: defaultHeadline,
+          subheadline: '',
+          eyebrow: 'DEEPBLEND STUDIO',
+          badgesText: '',
+          footer: '',
+        }
+      }
+      return {
+        ...saved,
+        revision: saved.revision || defaultRevision,
+      }
+    }
+
+    function posterSourceOptions(state, revision) {
+      const targetRev = revision || state.currentRevision
+      const options = []
+      const seen = new Set()
+      const revEntry = (state.previews?.revisions || []).find(item => item.revision === targetRev)
+      for (const item of revEntry?.previews || []) {
+        if (!item?.path || seen.has(item.path)) continue
+        seen.add(item.path)
+        options.push({ path: item.path, label: `${item.cameraId || 'preview'} · f${item.frame ?? '?'} (${item.width ?? '?'}×${item.height ?? '?'})` })
+      }
+      for (const job of state.jobs || []) {
+        if (job.revisionId !== targetRev || job.status !== 'completed') continue
+        const frame = job.delivery?.image?.frame ?? job.frameStart
+        const path = job.delivery?.kind === 'still' && Number.isSafeInteger(frame)
+          ? `renders/${job.jobId}/frames/frame_${String(frame).padStart(4, '0')}.png`
+          : null
+        if (!path || seen.has(path)) continue
+        seen.add(path)
+        options.push({ path, label: `${job.jobId} · ${job.cameraId || 'still'} · f${frame}` })
+      }
+      return options
+    }
+
+    function PosterStudioCard(ctx) {
+      const { state, actions } = ctx
+      const projectId = state.activeProjectId
+      if (!projectId) return null
+      const supported = state.posterComposeSupported === true
+      const draft = posterDraftFor(state)
+      const work = state.posterWork?.[projectId] || {}
+      const busy = Boolean(work.busy)
+      const revisions = state.selected?.revisions || []
+      const sources = posterSourceOptions(state, draft.revision)
+      const posters = state.posters || []
+      const headlineMissing = !String(draft.headline || '').trim()
+
+      return el('section', { className: 'db-card', 'data-poster-studio': projectId },
+        el('h4', null, t('poster.title')),
+        el('p', { className: 'db-muted' }, t('poster.hint')),
+        !supported ? el('p', { className: 'db-muted', 'data-poster-unsupported': true }, t('poster.unsupported')) : null,
+        el('div', { className: 'db-inline', style: { flexWrap: 'wrap', alignItems: 'end', marginTop: '8px' } },
+          el('label', { className: 'db-field', style: { flex: '1 1 160px' } }, t('poster.revision'),
+            el('select', { className: 'db-input', 'data-field': 'poster-revision', value: draft.revision, disabled: !supported || busy,
+              onChange: event => actions.setPosterField('revision', event.target.value) },
+            revisions.map(item => el('option', { key: item.revision, value: item.revision },
+              item.revision + (item.isCurrent ? ` · ${t('revisions.current')}` : ''))))),
+          el('label', { className: 'db-field', style: { flex: '2 1 240px' } }, t('poster.source'),
+            el('select', { className: 'db-input', 'data-field': 'poster-source', value: draft.sourcePath || '', disabled: !supported || busy,
+              onChange: event => actions.setPosterField('sourcePath', event.target.value) },
+            el('option', { value: '' }, t('poster.sourceAuto')),
+            draft.sourcePath && !sources.some(item => item.path === draft.sourcePath)
+              ? el('option', { value: draft.sourcePath }, draft.sourcePath) : null,
+            sources.map(item => el('option', { key: item.path, value: item.path }, item.label)))),
+          el('label', { className: 'db-field', style: { flex: '1 1 200px' } }, t('poster.sizePreset'),
+            el('select', { className: 'db-input', 'data-field': 'poster-size-preset', value: draft.sizePreset, disabled: !supported || busy,
+              onChange: event => actions.setPosterField('sizePreset', event.target.value) },
+            el('option', { value: 'poster-3x4' }, t('poster.ratio3x4')),
+            el('option', { value: 'poster-9x16' }, t('poster.ratio9x16')),
+            el('option', { value: 'poster-16x9' }, t('poster.ratio16x9')),
+            el('option', { value: 'poster-1x1' }, t('poster.ratio1x1')))),
+          el('label', { className: 'db-field', style: { flex: '1 1 200px' } }, t('poster.template'),
+            el('select', { className: 'db-input', 'data-field': 'poster-template', value: draft.template, disabled: !supported || busy,
+              onChange: event => actions.setPosterField('template', event.target.value) },
+            el('option', { value: 'editorial-minimal' }, t('poster.tplEditorial')),
+            el('option', { value: 'product-hero' }, t('poster.tplHero')),
+            el('option', { value: 'architectural-split' }, t('poster.tplSplit')),
+            el('option', { value: 'social-vertical' }, t('poster.tplSocial')))),
+        ),
+        el('div', { className: 'db-inline', style: { flexWrap: 'wrap', alignItems: 'end', marginTop: '8px' } },
+          el('label', { className: 'db-field', style: { flex: '2 1 260px' } }, t('poster.headline'),
+            el('input', { className: 'db-input', 'data-field': 'poster-headline', value: draft.headline, maxLength: 120,
+              placeholder: t('poster.headlinePlaceholder'), disabled: !supported || busy,
+              onChange: event => actions.setPosterField('headline', event.target.value) })),
+          el('label', { className: 'db-field', style: { flex: '2 1 260px' } }, t('poster.subheadline'),
+            el('input', { className: 'db-input', 'data-field': 'poster-subheadline', value: draft.subheadline, maxLength: 240,
+              placeholder: t('poster.subheadlinePlaceholder'), disabled: !supported || busy,
+              onChange: event => actions.setPosterField('subheadline', event.target.value) })),
+          el('label', { className: 'db-field', style: { flex: '1 1 180px' } }, t('poster.eyebrow'),
+            el('input', { className: 'db-input', 'data-field': 'poster-eyebrow', value: draft.eyebrow, maxLength: 80,
+              placeholder: t('poster.eyebrowPlaceholder'), disabled: !supported || busy,
+              onChange: event => actions.setPosterField('eyebrow', event.target.value) })),
+        ),
+        el('div', { className: 'db-inline', style: { flexWrap: 'wrap', alignItems: 'end', marginTop: '8px' } },
+          el('label', { className: 'db-field', style: { flex: '2 1 240px' } }, t('poster.badges'),
+            el('input', { className: 'db-input', 'data-field': 'poster-badges', value: draft.badgesText, maxLength: 140,
+              placeholder: t('poster.badgesPlaceholder'), disabled: !supported || busy,
+              onChange: event => actions.setPosterField('badgesText', event.target.value) })),
+          el('label', { className: 'db-field', style: { flex: '1 1 180px' } }, t('poster.footer'),
+            el('input', { className: 'db-input', 'data-field': 'poster-footer', value: draft.footer, maxLength: 120,
+              placeholder: t('poster.footerPlaceholder'), disabled: !supported || busy,
+              onChange: event => actions.setPosterField('footer', event.target.value) })),
+          el('label', { className: 'db-field', style: { flex: '1 1 180px' } }, t('poster.themeMode'),
+            el('select', { className: 'db-input', 'data-field': 'poster-theme', value: draft.themeMode, disabled: !supported || busy,
+              onChange: event => actions.setPosterField('themeMode', event.target.value) },
+            el('option', { value: 'auto' }, t('poster.themeAuto')),
+            el('option', { value: 'dark' }, t('poster.themeDark')),
+            el('option', { value: 'light' }, t('poster.themeLight')))),
+          el('label', { className: 'db-field', style: { flex: '0 1 130px' } }, t('poster.accentColor'),
+            el('input', { className: 'db-input db-mono', 'data-field': 'poster-accent-color', value: draft.accentColor, maxLength: 7,
+              disabled: !supported || busy, onChange: event => actions.setPosterField('accentColor', event.target.value) })),
+        ),
+        el('div', { className: 'db-inline', style: { marginTop: '10px' } },
+          Button({ tone: 'primary', action: 'compose-poster', disabled: !supported || busy || headlineMissing || !draft.revision,
+            onClick: actions.composePoster, children: busy ? t('poster.composing') : t('poster.compose') }),
+        ),
+        work.notice ? Notice(work.notice, { marginTop: '8px' }) : null,
+        el('h5', { style: { marginTop: '14px' } }, t('poster.gallery', { count: posters.length })),
+        posters.length === 0
+          ? el('p', { className: 'db-muted', 'data-poster-empty': true }, t('poster.empty'))
+          : el('div', { className: 'db-grid', 'data-poster-gallery': true }, posters.map(poster => el('article', {
+            className: 'db-card',
+            key: `${poster.revision}-${poster.posterId}`,
+            'data-poster-id': poster.posterId,
+            'data-poster-preset': poster.sizePreset,
+          },
+          el('strong', null, poster.content?.headline || poster.posterId),
+          el('p', { className: 'db-muted db-mono' }, t('poster.metaLine', {
+            revision: poster.revision,
+            template: poster.template,
+            width: poster.width,
+            height: poster.height,
+            bytes: snapshotBytes(poster.bytes ?? poster.output?.bytes ?? 0),
+          })),
+          state.artifactBase && poster.path ? el('img', {
+            src: artifactUrl(state.artifactBase, poster),
+            alt: poster.content?.headline || poster.posterId,
+            'data-poster-image': poster.path,
+            style: { width: '100%', maxHeight: '320px', objectFit: 'contain', borderRadius: '6px', background: '#111827' },
+          }) : null,
+          el('div', { className: 'db-inline', style: { marginTop: '8px' } },
+            poster.downloadUrl ? el('a', {
+              className: 'db-btn',
+              'data-tone': 'primary',
+              href: poster.downloadUrl,
+              download: true,
+              'data-action': `download-poster:${poster.posterId}`,
+            }, t('poster.download')) : null,
+          )))),
+      )
+    }
+
     /** 任务: live progress, cancel, resume, and the approval threshold. */
     function JobsView(ctx) {
       const state = ctx.state
@@ -8292,6 +8652,7 @@ window.__ModuleLoader__.load({
         ProjectStorageNotice(state),
         WideFramePreparation(ctx),
         MotionEditor(ctx),
+        PosterStudioCard(ctx),
         el('div', { className: 'db-card' },
           el('h4', null, t('tab.jobs')),
           jobs.length === 0
@@ -8509,6 +8870,13 @@ window.__ModuleLoader__.load({
           missingImages.map(id => el('label', { className: 'db-inline db-error', key: id }, el('input', { type: 'checkbox', 'data-field': 'snapshot-image', 'data-job-id': id, checked: true,
             onChange: event => actions.setSnapshotImage(id, event.target.checked) }), el('span', null, t('snapshot.missingImage', { jobId: id })))),
           !images.length && !missingImages.length ? el('p', { className: 'db-muted' }, t('snapshot.noImages')) : null) : null,
+        (state.posterComposeSupported && (state.posters || []).some(item => item.revision === entry?.revision) || entry?.includePosters)
+          ? el('label', { className: 'db-inline', style: { marginTop: '10px' } },
+            el('input', { type: 'checkbox', 'data-field': 'snapshot-include-posters', checked: Boolean(entry?.includePosters),
+              disabled: !enabled || working || preparing,
+              onChange: event => actions.setSnapshotPosters(event.target.checked) }),
+            el('span', null, t('snapshot.includePosters')))
+          : null,
         el('div', { 'aria-live': 'polite', role: 'status', style: { marginTop: '12px' } },
           busy.cancel ? el('p', null, t('snapshot.cancelling')) : busy.check && !result ? el('p', null, t('snapshot.checking')) : busy.prepare || preparing ? el('p', null, phases[result?.phase] || t('snapshot.preparing')) : null,
           same && result?.state === 'ready' ? el('p', null, t('snapshot.ready', { revision: result.revision, bytes: snapshotBytes(result.archive.bytes) })) : null,
@@ -8627,6 +8995,11 @@ window.__ModuleLoader__.load({
         compact ? null : el('div', { className: 'db-result-caption' },
           el('span', { className: 'db-muted' }, artifact?.sourceRevision ? t('lighttable.imageSource', { revision: artifact.sourceRevision }) : t('lighttable.sourceUnknown')),
           el('div', { className: 'db-inline' }, ImageDownload({ state, actions, artifact }),
+            state.posterComposeSupported && artifact && result.revision
+              ? Button({ action: 'poster-from-lighttable',
+                onClick: () => actions.openPosterStudio(result.revision, ''),
+                children: t('poster.openStudio') })
+              : null,
             includePreview ? Button({ action: 'snapshot-include-preview', disabled: snapshotWorking(snapshotEntry(state)),
               onClick: event => {
                 const mount = event?.currentTarget?.closest('.db-root')?.parentElement
@@ -9139,6 +9512,7 @@ window.__ModuleLoader__.load({
 
       const jobShaped = ['blender_final_render', 'blender_export', 'blender_job_status', 'blender_job_cancel'].includes(toolName)
       const reviewShaped = ['blender_visual_review', 'blender_visual_autofix', 'blender_preview_views'].includes(toolName)
+      const posterShaped = toolName === 'blender_poster_compose'
       const canReadJob = projectId !== null && jobId !== null
       const idle = `${ROUTES.state}?t=0`
 
@@ -9185,6 +9559,9 @@ window.__ModuleLoader__.load({
           projectId ? h('span', { className: 'db-muted db-mono' }, projectId) : null,
           jobId ? h(RBadge, null, jobId) : null,
           Array.isArray(args.operations) ? h(RBadge, null, t('visual.operationCount', { count: args.operations.length })) : null,
+          posterShaped && args.sizePreset ? h(RBadge, null, String(args.sizePreset)) : null,
+          posterShaped && args.template ? h(RBadge, null, String(args.template)) : null,
+          posterShaped && args.headline ? h('span', { className: 'db-muted' }, String(args.headline)) : null,
           job && job.approval && job.approval.required ? h(RBadge, { tone: 'warn', name: 'approval' }, t('jobs.approvalShort', { frames: job.approval.frames, threshold: job.approval.threshold })) : null,
           h('span', { style: { flex: 1 } }),
           settled ? h('button', { type: 'button', className: 'db-chip', 'data-action': 'toggle-card', onClick: () => setExpanded(value => !value) }, expanded ? t('common.collapse') : t('common.details')) : null,
@@ -9350,6 +9727,7 @@ window.__ModuleLoader__.load({
       referenceBrief: { createDraft: createBriefDraft, buildPatch: buildBriefPatch, dirty: briefDirty, valid: briefValid },
       photographyEditor: { boundaryRequest: photographyBoundaryRequest, applyBoundary: applyBoundaryPhotography, createDraft: createPhotographyDraft, buildPatch: buildPhotographyPatch, errors: photographyErrors, dirty: photographyDirty, draftFor: photographyDraftFor, reuse: reusePhotography },
       sceneEditor: { createDraft: createEditorDraft, buildPatch: buildEditorPatch, errors: editorErrors, dirty: editorDirty, previewPair: editorPreviewPair, draftFor: editorDraftFor },
+      poster: { draftFor: posterDraftFor, sourcesFor: posterSourceOptions },
       renderView,
       mountStandalone,
       injectStyles,

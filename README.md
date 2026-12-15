@@ -135,7 +135,7 @@ The [lamp walkthrough](deepblend/docs/first-product-creation.md) covers three im
 | **Work with an agent** | Describe a scene, inspect previews and make bounded changes with the DeepBlend Studio preset | [Agent creation guide](deepblend/docs/quick-start.md#work-with-an-agent) |
 | **Build your own recipes or tools** | Validate scene documents and content through the typed public SDK | [Authoring SDK](deepblend/docs/public-api.md) |
 
-The agent preset provides **20 model-visible tools** for scenes, assets, complete fitted views, previews, visual review and delivery.
+The agent preset provides **21 model-visible tools** for scenes, assets, complete fitted views, previews, visual review, poster composition and delivery.
 You can use the gallery and manual workbench controls for your first creation before asking an agent to edit it.
 
 Try this in a session using the DeepBlend Studio preset:

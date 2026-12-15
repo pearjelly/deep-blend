@@ -35,6 +35,7 @@ import packagedRecipe from '../../../packages/deepblend/contracts/lib/schemas/re
 import packagedJobResult from '../../../packages/deepblend/contracts/lib/schemas/job-result.schema.json' with { type: 'json' }
 import packagedScenePatch from '../../../packages/deepblend/contracts/lib/schemas/scene-patch.schema.json' with { type: 'json' }
 import packagedSceneSpec from '../../../packages/deepblend/contracts/lib/schemas/scene-spec.schema.json' with { type: 'json' }
+import packagedPosterSpec from '../../../packages/deepblend/contracts/lib/schemas/poster-spec.schema.json' with { type: 'json' }
 
 /** Where SPEC §5.2 says the schemas live. Authoritative. */
 const AUTHORITATIVE_DIR = resolve(import.meta.dirname, '..', '..', 'schemas')
@@ -48,6 +49,7 @@ const MIRRORED_SCHEMAS = [
   { name: 'scene-spec.schema.json', packaged: packagedSceneSpec },
   { name: 'scene-patch.schema.json', packaged: packagedScenePatch },
   { name: 'job-result.schema.json', packaged: packagedJobResult },
+  { name: 'poster-spec.schema.json', packaged: packagedPosterSpec },
 ]
 
 // ---------------------------------------------------------------------------
@@ -88,9 +90,9 @@ const authoritativeNames = schemaNames(AUTHORITATIVE_DIR)
 const packagedNames = schemaNames(PACKAGED_DIR)
 
 check(
-  'deepblend/schemas holds the four v1 schemas',
+  'deepblend/schemas holds the mirrored v1 schemas',
   JSON.stringify(authoritativeNames) === JSON.stringify([
-    'job-result.schema.json', 'recipe.schema.json', 'scene-patch.schema.json', 'scene-spec.schema.json',
+    'job-result.schema.json', 'poster-spec.schema.json', 'recipe.schema.json', 'scene-patch.schema.json', 'scene-spec.schema.json',
   ]),
   authoritativeNames,
 )

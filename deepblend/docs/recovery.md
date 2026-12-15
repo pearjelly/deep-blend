@@ -299,6 +299,7 @@ blender_final_render {projectId, resumeJobId: "render-0001"}
 | `PATH_OUTSIDE_WORKSPACE` | 路径跑出工作区了，被按 realpath 拦下。检查软链接 | — |
 | `RUNTIME_UNAVAILABLE` | 这个进程里没有可用的 Blender 运行时 | `install.md` §0 |
 | `ENGINE_UNAVAILABLE` | 这一版 Blender 装不出你要求的引擎。先 `blender_capabilities` | — |
+| `POSTER_SOURCE_MISSING` | 所选版本还没有可合成的预览图或完成帧。先渲染预览或完成一次静帧渲染再合成海报 | — |
 
 **两条值得单独说的：**
 

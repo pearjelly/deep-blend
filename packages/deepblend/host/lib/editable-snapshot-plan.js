@@ -23,8 +23,9 @@ function snapshotPreviewSelection(value, revision) {
 }
 export function snapshotRequest(input) {
   if (!input || typeof input !== 'object' || Array.isArray(input)
-    || Object.keys(input).some(key => !['projectId', 'requestId', 'revision', 'videoJobId', 'imageJobIds', 'preview', 'expectedStoreIdentity'].includes(key))
+    || Object.keys(input).some(key => !['projectId', 'requestId', 'revision', 'videoJobId', 'imageJobIds', 'preview', 'includePosters', 'expectedStoreIdentity'].includes(key))
     || input.expectedStoreIdentity !== undefined && !SHA.test(input.expectedStoreIdentity)
+    || input.includePosters !== undefined && typeof input.includePosters !== 'boolean'
     || !/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,95}$/.test(input.requestId ?? '')
     || !/^r[0-9]{4,}$/.test(input.revision ?? '') || Number(input.revision.slice(1)) < 1
     || input.videoJobId !== undefined && input.videoJobId !== null && !/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,95}$/.test(input.videoJobId)
@@ -35,7 +36,8 @@ export function snapshotRequest(input) {
   const images = (input.imageJobIds ?? []).slice().sort()
   return { projectId: input.projectId, requestId: input.requestId, revision: input.revision, videoJobId: input.videoJobId ?? null,
     ...(images.length ? { imageJobIds: images } : {}),
-    ...(input.preview === undefined ? {} : { preview: snapshotPreviewSelection(input.preview, input.revision) }) }
+    ...(input.preview === undefined ? {} : { preview: snapshotPreviewSelection(input.preview, input.revision) }),
+    ...(input.includePosters === true ? { includePosters: true } : {}) }
 }
 export const snapshotExportId = requestId => `snapshot-${digest(Buffer.from(requestId)).slice(0, 40)}`
 export function parseSnapshotJson(source) {
@@ -259,6 +261,55 @@ export async function buildEditableSnapshotPlan({ store, request, temporaryDirec
     images.push({ jobId: imageJobId, frame: image.frame, cameraId: job.cameraId ?? null, path: imagePath,
       bytes: image.bytes, sha256: image.sha256, width: image.width, height: image.height })
   }
+  const includedPosters = []
+  if (request.includePosters === true) {
+    const manifestRel = `${prefix}/posters/poster-manifest.json`
+    let posterManifestSource = null
+    try {
+      posterManifestSource = await json(manifestRel)
+    } catch (error) {
+      if (error.code !== 'SNAPSHOT_MISSING') throw error
+    }
+    if (posterManifestSource) {
+      const posterManifest = posterManifestSource.value
+      if (posterManifest?.schemaVersion !== 'deepblend.poster-manifest/v1'
+        || posterManifest?.projectId !== projectId
+        || posterManifest?.revision !== revision
+        || !Array.isArray(posterManifest.posters)) {
+        fail('SNAPSHOT_METADATA_INVALID', 'Saved poster manifest does not match the selected revision.')
+      }
+      await copyMetadata(posterManifestSource, manifestRel, 'poster-manifest')
+      for (const entry of posterManifest.posters) {
+        checkAbort()
+        if (!entry || entry.projectId !== projectId || entry.revision !== revision
+          || typeof entry.posterId !== 'string' || !/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$/.test(entry.posterId)
+          || entry.output?.path !== `${prefix}/posters/${entry.posterId}.png`) {
+          fail('SNAPSHOT_METADATA_INVALID', 'Saved poster entry does not belong to the selected revision.')
+        }
+        const specRel = `${prefix}/posters/${entry.posterId}.json`
+        const specEntrySource = await json(specRel)
+        if (specEntrySource.value?.posterId !== entry.posterId
+          || specEntrySource.value?.output?.sha256 !== entry.output?.sha256
+          || specEntrySource.value?.output?.bytes !== entry.output?.bytes) {
+          fail('SNAPSHOT_METADATA_INVALID', `Saved poster spec ${entry.posterId} does not match poster-manifest.json.`)
+        }
+        identity(entry.output, `Poster ${entry.posterId}`)
+        await addPinned(entry.output.path, entry.output, 'poster-image')
+        await copyMetadata(specEntrySource, specRel, 'poster-spec')
+        includedPosters.push({
+          posterId: entry.posterId,
+          path: entry.output.path,
+          specPath: specRel,
+          template: entry.template,
+          sizePreset: entry.sizePreset,
+          width: entry.output.width,
+          height: entry.output.height,
+          bytes: entry.output.bytes,
+          sha256: entry.output.sha256,
+        })
+      }
+    }
+  }
   const sharedObservationAssets = excluded.filter(asset => files.has(asset.path)).map(asset => ({
     assetId: asset.assetId, path: asset.path, reason: 'shared-with-retained-scene-asset', sha256: files.get(asset.path).sha256,
   }))
@@ -266,7 +317,9 @@ export async function buildEditableSnapshotPlan({ store, request, temporaryDirec
   const snapshotManifest = {
     schemaVersion: 'deepblend.editable-snapshot/v1', exportId, projectId, revision, sceneSpecDigest: specDigest,
     sceneSpecSha256: specSource.file.sha256, native: { path: `${prefix}/scene.blend`, producer: nativeProducer, bytes: nativeBinding.bytes, sha256: nativeBinding.sha256 },
-    selectedVideo: video, selectedImages: images, ...(selectedPreview ? { selectedPreview } : {}), assets: assetSources, excludedObservationAssets, sharedObservationAssets,
+    selectedVideo: video, selectedImages: images, ...(selectedPreview ? { selectedPreview } : {}),
+    ...(request.includePosters === true ? { includePosters: true, includedPosters } : {}),
+    assets: assetSources, excludedObservationAssets, sharedObservationAssets,
     guarantees: { originalSourceBytesPreserved: true, externalAssetProfile: 'managed-raster-or-locked-gltf-glb-obj',
       assetSelection: 'all-revision-declarations-except-observation-only',
       nativePackedImagesInspected: false, nativeExternalReferencesInspected: false, relocatedReopenVerified: false, licensesVerified: false,
@@ -295,7 +348,10 @@ export async function buildEditableSnapshotPlan({ store, request, temporaryDirec
   const previewNote = selectedPreview
     ? `\n附带的已保存预览位于 ${selectedPreview.path}。机位、帧和 SHA256 见 snapshot-manifest.json。\n\nThe saved preview is included at ${selectedPreview.path}. Its camera, frame and SHA256 are recorded in snapshot-manifest.json.\n`
     : ''
-  for (const [path, value, sourceType] of [['snapshot-manifest.json', snapshotManifest, 'snapshot-manifest'], ['licenses.json', licenses, 'license-declarations'], ['README.md', readme + previewNote, 'readme']]) {
+  const posterNote = includedPosters.length
+    ? `\n附带的已合成海报位于 revisions/${revision}/posters/（共 ${includedPosters.length} 张）。尺寸、模板与 SHA256 见 snapshot-manifest.json。\n\nIncluded composed posters are saved under revisions/${revision}/posters/ (${includedPosters.length} file(s)); see snapshot-manifest.json for dimensions, templates and SHA256.\n`
+    : ''
+  for (const [path, value, sourceType] of [['snapshot-manifest.json', snapshotManifest, 'snapshot-manifest'], ['licenses.json', licenses, 'license-declarations'], ['README.md', readme + previewNote + posterNote, 'readme']]) {
     const bytes = Buffer.from(typeof value === 'string' ? value : `${JSON.stringify(value, null, 2)}\n`), name = `${generated.length}.json`
     if (bytes.length > META_LIMIT) fail('SNAPSHOT_LIMIT', 'Generated snapshot metadata exceeds 8 MiB.')
     const sourcePath = `${temporaryDirectory}/${name}`
