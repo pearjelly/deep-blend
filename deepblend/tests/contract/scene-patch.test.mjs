@@ -461,6 +461,11 @@ check('project.reviewSubject.set changes only the saved subject and preserves pa
   subjectEdit.next?.project.reviewSubjectId === 'watch-body' && subjectEdit.specUnchanged && subjectEdit.patchUnchanged &&
   JSON.stringify(subjectEdit.result.operations[0].changedPaths) === JSON.stringify(['project.reviewSubjectId']))
 for (const operation of subjectEdit.result?.operations ?? []) exercisedOperations.add(operation.op)
+const reviewModeEdit = runPatch([{ op: 'project.reviewMode.set', reviewMode: 'scene' }])
+check('project.reviewMode.set changes only project.reviewMode and preserves patch/spec inputs',
+  reviewModeEdit.next?.project.reviewMode === 'scene' && reviewModeEdit.specUnchanged && reviewModeEdit.patchUnchanged &&
+  JSON.stringify(reviewModeEdit.result.operations[0].changedPaths) === JSON.stringify(['project.reviewMode']))
+for (const operation of reviewModeEdit.result?.operations ?? []) exercisedOperations.add(operation.op)
 const anisotropicEdit = runPatch([
   { op: 'material.tangent.set', materialId: 'hero-steel', tangent: { mode: 'radial', axis: 'z' } },
   { op: 'material.parameter.update', materialId: 'hero-steel', parameter: 'anisotropic', value: 0.8 },
@@ -1252,8 +1257,8 @@ check('SCENE_OPERATION_NAMES is frozen', Object.isFrozen(SCENE_OPERATION_NAMES))
 }
 
 check(
-  'SCENE_OPERATION_NAMES lists the 34 operations in their documented order',
-  SCENE_OPERATION_NAMES.length === 34 && SCENE_OPERATION_NAMES[33] === 'joint.halfLap.set' && SCENE_OPERATION_NAMES[32] === 'project.aspectRatio.set' && SCENE_OPERATION_NAMES[31] === 'entity.uv.project' && SCENE_OPERATION_NAMES[30] === 'project.reviewSubject.set'
+  'SCENE_OPERATION_NAMES lists the 35 operations in their documented order',
+  SCENE_OPERATION_NAMES.length === 35 && SCENE_OPERATION_NAMES[34] === 'project.reviewMode.set' && SCENE_OPERATION_NAMES[33] === 'joint.halfLap.set' && SCENE_OPERATION_NAMES[32] === 'project.aspectRatio.set' && SCENE_OPERATION_NAMES[31] === 'entity.uv.project' && SCENE_OPERATION_NAMES[30] === 'project.reviewSubject.set'
     && SCENE_OPERATION_NAMES[29] === 'project.brief.set'
     && SCENE_OPERATION_NAMES[0] === 'entity.transform.update'
     && SCENE_OPERATION_NAMES[2] === 'entity.tags.set'

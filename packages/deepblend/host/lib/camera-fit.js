@@ -16,11 +16,13 @@ export function normalizeCameraFitRequest(request, projectsRoot) {
       request.renderPreview !== undefined && typeof request.renderPreview !== 'boolean' ||
       request.idempotencyKey !== undefined && (typeof request.idempotencyKey !== 'string' || !request.idempotencyKey.trim() || request.idempotencyKey.length > 128) ||
       Object.keys(request).some(k => !['projectId', 'baseRevision', 'entityIds', 'cameraId', 'fittedCameraId', 'frame', 'margin',
-        'renderPreview', 'idempotencyKey', 'projectsRoot', 'signal'].includes(k))) fail('expected one bounded fitted-view request.')
+        'framingMode', 'renderPreview', 'idempotencyKey', 'projectsRoot', 'signal'].includes(k))) fail('expected one bounded fitted-view request.')
   if (request.projectsRoot !== undefined && request.projectsRoot !== projectsRoot) fail('the active project store changed; read the selected work again.', BlenderErrorCode.REVISION_CONFLICT)
   const normalized = { projectId: request.projectId, baseRevision: request.baseRevision,
     entityIds: structuredClone(request.entityIds), cameraId: request.cameraId, fittedCameraId: request.fittedCameraId,
-    frame: request.frame, margin: request.margin === undefined ? .03 : request.margin, renderPreview: request.renderPreview !== false,
+    frame: request.frame, margin: request.margin === undefined ? .03 : request.margin,
+    ...(request.framingMode === undefined ? {} : { framingMode: request.framingMode }),
+    renderPreview: request.renderPreview !== false,
     ...(request.idempotencyKey === undefined ? {} : { idempotencyKey: request.idempotencyKey }) }
   validateCameraFitSelection({ ...normalized, assetInstanceIds: [], checkpointSha256: '0'.repeat(64) })
   normalized.entityIds.sort()
@@ -51,7 +53,8 @@ export async function applyCameraFit(transaction, request, { signal } = {}) {
   try {
     const snapshot = join(scratch, 'source.blend'); copyFileSync(source.checkpoint, snapshot)
     const selection = { entityIds: request.entityIds, assetInstanceIds: selected.filter(e => e.type === 'asset-instance').map(e => e.id),
-      frame: request.frame, cameraId: request.cameraId, fittedCameraId: request.fittedCameraId, margin: request.margin }
+      frame: request.frame, cameraId: request.cameraId, fittedCameraId: request.fittedCameraId, margin: request.margin,
+      ...(request.framingMode === undefined ? {} : { framingMode: request.framingMode }) }
     const inspect = async input => {
       cancelled(signal)
       const result = await runtime.inspectCameraFit({ ...input, signal })
@@ -80,6 +83,7 @@ export async function applyCameraFit(transaction, request, { signal } = {}) {
         cameraFit.receipt = { schemaVersion: 'deepblend.camera-fit-receipt/v1', sourceRevision: request.baseRevision,
           sourceCheckpointSha256: source.expected, resultCheckpointSha256: checkpointSha256, ...selection,
           camera, view: after.view, members: after.members, baselineVerification: after.baselineVerification,
+          ...(before.interiorConstraint === undefined ? {} : { interiorConstraint: before.interiorConstraint }),
           scope: 'all-selected-evaluated-vertices-at-one-frame-and-native-render-aspect',
           limitations: ['One explicit frame and the complete selected mesh sets only.',
             'The new camera is static; original cameras, animation tracks and shots are preserved.',

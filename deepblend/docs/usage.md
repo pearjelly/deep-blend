@@ -97,7 +97,7 @@ blender_export                发布交付包（编码 + 校验 + 写清单）
 ### 2.1 `blender_scene_patch` 的操作表
 
 一个 patch 是**一组操作**，要么全部生效、要么什么都不改（失败时当前 revision 一个字节都没动）。
-下面 34 个操作名就是全部词汇——工具 schema 里有同样的表，这里写的是**它做什么**：
+下面 35 个操作名就是全部词汇——工具 schema 里有同样的表，这里写的是**它做什么**：
 
 | 操作 | 必填 | 一句话 |
 |---|---|---|
@@ -120,8 +120,9 @@ blender_export                发布交付包（编码 + 校验 + 写清单）
 | `animation.track.remove` | `trackId` | 删一条轨道 |
 | `shot.set` | `shot` | 写一个镜头（相机 + 帧范围） |
 | `shot.remove` | `shotId` | 删一个镜头 |
-| `project.brief.set` | `goal`、`referenceImages` | 整份替换目标与最多 4 张参考图绑定；引用已导入 PNG/JPEG 的 assetId 和 sha256，按 geometry/materials/lighting/goalFit 标记用途 |
+| `project.brief.set` | `goal`、`referenceImages` | 整份替换目标与最多 4 张参考图绑定；引用已导入 PNG/JPEG 的 assetId 和 sha256，按 geometry/materials/lighting/goalFit/layout/atmosphere 标记用途，可选绑定 `targetCameraId` |
 | `project.reviewSubject.set` | `entityId`（实体 ID 或 `null`） | 保存主要评审对象；实体须存在且非 empty；null 恢复自动选择，不移动相机 |
+| `project.reviewMode.set` | `reviewMode` | 切换视觉评审模式：`product`（默认单主体居中产品）或 `scene`（多主体室内布局、透视与氛围评审） |
 | `entity.uv.project` | `entityId`, `quarterTurns?`, `scale?` | 为 mesh 生成器逐面重建重复纹理 UV；默认 0 圈、1 次重复；保留几何与材质，拒绝非平面面片，不打包 UV 岛 |
 | `project.aspectRatio.set` | `aspectRatio` | 更新项目中的参考画幅标记；实际渲染尺寸仍由渲染配置决定 |
 | `joint.halfLap.set` | `lowerEntityId`、`upperEntityId` | 为等高的两组正交木条开半搭接槽。保留阵列和镜像参数；`enabled:false` 移除搭接 |

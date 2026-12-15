@@ -1711,7 +1711,8 @@ export default class LocalBlenderRuntime extends Service {
       const run = await this.runBootstrap({ action: 'inspect_surface_placement', jobId: correlationId,
         payload: { subjectEntityId: request.subjectEntityId, supportEntityId: request.supportEntityId,
           frame: request.frame, clearanceMm: request.clearanceMm ?? 0, checkpointSha256: request.checkpointSha256,
-          ...(assembly ? { scope: 'recipe-assembly', memberEntityIds: request.memberEntityIds, pose: request.pose } : {}),
+          ...(assembly ? { scope: 'recipe-assembly', memberEntityIds: request.memberEntityIds, pose: request.pose }
+            : request.alignMode === undefined ? {} : { alignMode: request.alignMode, ...(request.wallAxis === undefined ? {} : { wallAxis: request.wallAxis }) }),
           ...(sources.length === 1 ? {} : { baselineCheckpointPath: sources[1].snapshot,
             baselineCheckpointSha256: request.baselineCheckpointSha256,
             ...(assembly ? { expectedWorldMatrixMeters: request.expectedWorldMatrixMeters }
@@ -1781,6 +1782,7 @@ export default class LocalBlenderRuntime extends Service {
         payload: { entityIds: request.entityIds, assetInstanceIds: request.assetInstanceIds,
           frame: request.frame, cameraId: request.cameraId, fittedCameraId: request.fittedCameraId,
           margin: request.margin, checkpointSha256: request.checkpointSha256,
+          ...(request.framingMode === undefined ? {} : { framingMode: request.framingMode }),
           ...(request.photography === undefined ? {} : { photography: request.photography }),
           ...(sources.length === 1 ? {} : { baselineCheckpointPath: sources[1].snapshot,
             baselineCheckpointSha256: request.baselineCheckpointSha256 }) } },

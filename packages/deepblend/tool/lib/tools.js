@@ -29,7 +29,7 @@
 import { defineTool } from '@deepseek-ai/dsh-tools'
 import { renderInspection } from './inspection.js'
 import { imageForCallingModel } from './image-delivery.js'
-import { attachCommittedPreview } from './committed-preview.js'
+import { attachCommittedPreview, attachVerifiedRenderedImage } from './committed-preview.js'
 
 import {
   SCENE_OPERATION_NAMES,
@@ -154,6 +154,7 @@ function cameraFit(ctx) {
       fittedCameraId: { type: 'string', required: true, description: 'Unused ID for the new static fitted camera. Existing cameras are preserved.' },
       frame: { type: 'integer', required: true, description: 'Explicit integer frame from 0 to 1000000 to evaluate, fit, verify and preview.' },
       margin: { type: 'number', description: 'Fractional margin at each image edge, 0–0.25; default 0.03. The Host validates this range.' },
+      framingMode: { type: 'string', enum: ['exterior', 'interior'], description: 'Framing mode: default "exterior" backs out outside the selected box; "interior" raycasts enclosing room walls during backoff, clamps camera distance inside walls, and widens focal length (down to 12mm) when needed to avoid wall clipping.' },
       renderPreview: { type: 'boolean', description: 'Attach the committed fitted view’s preview, default true. False still saves the checkpoint.' },
       idempotencyKey: { type: 'string', description: 'Unique logical fit request. Reuse only for an identical retry, including its original baseRevision.' },
     },
@@ -166,10 +167,11 @@ function cameraFit(ctx) {
           throw new BlenderError(BlenderErrorCode.RUNTIME_UNAVAILABLE,
             'This Host cannot save verified fitted views. Update the DeepBlend Host bundle and restart the profile before retrying.')
         }
-        const { projectId, baseRevision, entityIds, cameraId, fittedCameraId, frame, margin, renderPreview, idempotencyKey, ...extra } = args
+        const { projectId, baseRevision, entityIds, cameraId, fittedCameraId, frame, margin, framingMode, renderPreview, idempotencyKey, ...extra } = args
         const { data, canonicalWarnings } = await canonicalCall(resolved.studio.fitCamera({
           ...extra, projectId, baseRevision, entityIds, cameraId, fittedCameraId, frame,
           ...(margin === undefined ? {} : { margin }),
+          ...(framingMode === undefined ? {} : { framingMode }),
           ...(renderPreview === undefined ? {} : { renderPreview }),
           ...(idempotencyKey === undefined ? {} : { idempotencyKey }),
           signal: exec?.signal,
@@ -219,7 +221,9 @@ function placeOnSurface(ctx) {
         } },
       supportEntityId: { type: 'string', required: true, description: 'Different entity whose evaluated surface should support the subject.' },
       frame: { type: 'integer', required: true, description: 'Explicit frame to measure and verify, from 0 to 1000000. The Host enforces this range.' },
-      clearanceMm: { type: 'number', description: 'Required vertical gap in millimetres, 0–1000; defaults to 0. The Host enforces this range.' },
+      clearanceMm: { type: 'number', description: 'Required gap in millimetres, 0–1000; defaults to 0. Vertical gap for support-z, or wall gap for flush-wall. The Host enforces this range.' },
+      alignMode: { type: 'string', enum: ['support-z', 'flush-wall'], description: 'Placement alignment mode: default "support-z" settles vertically onto supportEntityId; "flush-wall" translates along wallAxis so the subject meets the wall face without clipping.' },
+      wallAxis: { type: 'string', enum: ['+x', '-x', '+y', '-y'], description: 'Required when alignMode is "flush-wall": signed world X/Y axis direction toward the wall face.' },
       renderPreview: { type: 'boolean', description: 'Render and attach the saved revision’s preview (default true). False still saves the Blender checkpoint.' },
       cameraId: { type: 'string', description: 'Optional saved camera for the preview; omitted uses the project’s default camera.' },
       idempotencyKey: { type: 'string', description: 'Unique placement intent; reuse only when retrying this exact request.' },
@@ -244,7 +248,10 @@ function placeOnSurface(ctx) {
           ...(args.scope === undefined ? {} : { scope: args.scope }),
           ...(args.pose === undefined ? {} : { pose: args.pose }),
           subjectEntityId: args.subjectEntityId, supportEntityId: args.supportEntityId, frame: args.frame,
-          clearanceMm: args.clearanceMm ?? 0, renderPreview: args.renderPreview ?? true,
+          clearanceMm: args.clearanceMm ?? 0,
+          ...(args.alignMode === undefined ? {} : { alignMode: args.alignMode }),
+          ...(args.wallAxis === undefined ? {} : { wallAxis: args.wallAxis }),
+          renderPreview: args.renderPreview ?? true,
           cameraId: args.cameraId, idempotencyKey: args.idempotencyKey, signal: exec?.signal,
         }), warning)
         const value = { ok: true,
@@ -589,7 +596,7 @@ function sceneGet(ctx) {
         description: 'Optional: measure 1–8 distinct saved native entity IDs. Requires geometryFrame. Hidden viewport objects and non-mesh roots are explicitly unavailable.' },
       geometryFrame: { type: 'integer',
         description: 'Explicit integer frame from 0 to 1000000 for native geometry measurement. Use the frame of the preview being checked. Requires geometryEntityIds.' },
-      geometryCameraId: { type: 'string', description: 'Optional saved perspective camera ID: project selected actual vertices into its frame using native camera shift and render aspect. Returns normalized image bounds, containedInFrame (default 3% margin) and depth/clip evidence at geometryFrame only. Combine with geometryAssetInstanceIds for entire imported subjects. Does not certify occlusion, collision or an animation path; inspect pixels and every shot. Cannot combine with geometryObjectAxes or geometrySurfaceSamples. No camera is changed.' },
+      geometryCameraId: { type: 'string', description: 'Optional saved perspective camera ID: project selected actual vertices into its frame using native camera shift and render aspect. Returns normalized image bounds, containedInFrame (default 3% margin), depth/clip evidence, and cameraSpatialSummary (screen centers, inFrontOfCamera, heightAboveLowestMm, and front-to-back order across all selected entities) at geometryFrame only. Combine with geometryAssetInstanceIds for entire imported subjects. Does not certify occlusion, collision or an animation path; inspect pixels and every shot. Cannot combine with geometryObjectAxes or geometrySurfaceSamples. No camera is changed.' },
       geometryCameraMargin: { type: 'number', description: 'Optional normalized border margin 0..0.25 (default 0.03); requires geometryCameraId.' },
       geometryAssetInstanceIds: { type: 'array', items: { type: 'string' }, description: 'Optional distinct imported asset-instance IDs, also in geometryEntityIds. Measures the WHOLE evaluated mesh hierarchy as ASSET_MESH_SET, not the empty container origin. Requires geometryFrame. Up to 128 meshes and 2M vertices/polygons per instance; hidden/unsupported/empty hierarchies are unavailable as a whole. Cannot combine with geometryObjectAxes or geometrySurfaceSamples. Use world min Z/max Z to check a horizontal pedestal, then inspect pixels; bounds do not certify contact or clearance. Does not modify assets or transforms.' },
       geometryObjectAxes: { type: 'boolean', description: 'Optional true: also measure actual evaluated vertices in physical orthogonal axes of each selected object, including native scale. Requires geometryEntityIds and geometryFrame; do not combine with geometryAssetInstanceIds or geometryCameraId. Returns objectAxisBoundsMeters/objectAxisExtentMm/objectAxisWorldMatrix and an explicit basis, separate from world-axis spans. Sheared/degenerate bases are unavailable. Never invert a world AABB to recover local extents.' },
@@ -707,6 +714,7 @@ function sceneGet(ctx) {
         ]
         if (data.geometryInspection) notes.splice(notes.length - 2, 0,
           `Measured saved native geometry at frame ${data.geometryInspection.frame}; source SHA256 ${data.geometryInspection.sourceCheckpointSha256}.`,
+          ...(data.geometryInspection.cameraSpatialSummary ? [`Camera spatial summary (${data.geometryInspection.cameraSpatialSummary.cameraId}): front-to-back ${JSON.stringify(data.geometryInspection.cameraSpatialSummary.frontToBackEntityIds)}.`] : []),
           ...data.geometryInspection.limitations)
         for (const entity of data.entities ?? []) {
           notes.push(
@@ -797,11 +805,12 @@ const OPERATION_SUMMARY = [
   'material.images.set          {materialId, images}                           — replace PBR image maps, or null to remove; baseColor/roughness/metallic/normal/alpha/emissionColor bindings name assetId with optional scale, offset, uvMap; scalar maps support channel r/g/b/a, normals support strength',
   'entity.materialBindings.set  {entityId, materialBindings}                   — replace imported mesh bindings; copy partId and sourceMaterialSlots index from scene_get.assetParts; each {partId,materialId,slotIndex?}; [] clears; whole-part then slot override',
   'material.tangent.set         {materialId, tangent}                          — {mode:uv,uvMap:UVMap} uses named mesh UVs; {mode:radial,axis:x|y|z} uses object-local cylindrical tangent; null clears after disabling anisotropy and rotation/animation',
-  'project.brief.set            {goal, referenceImages}                         — replace written goal and up to four reference bindings; each {id,assetId,sha256,label,purposes,notes?}, purposes geometry/materials/lighting/goalFit; bind immutable ingested PNG/JPEG assets; empty goal and [] clear',
+  'project.brief.set            {goal, referenceImages}                         — replace written goal and reference bindings; each {id,assetId,sha256,label,purposes,targetCameraId?,notes?}, purposes geometry/materials/lighting/goalFit/layout/atmosphere; bind immutable ingested PNG/JPEG assets; empty goal and [] clear',
   'project.reviewSubject.set    {entityId}                                     — save the main review entity; null restores automatic selection; entity must exist and be non-empty; does not move any camera',
   'entity.uv.project            {entityId, quarterTurns?, scale?}               — replace only mesh faceUvs for repeating textures. U follows each planar face\'s longest local boundary edge; V is perpendicular within that face. quarterTurns 0–3 rotates projected UV coordinates counterclockwise in 90-degree steps; default 0 keeps the long edge along U. One mesh-wide local extent divisor preserves face proportions and relative density; scale 0.0001–10000 is repetitions across the longest control-mesh extent, default 1. Projection happens before modifiers and object transform, so rotated copies can use the same options. Geometry, modifiers, materials and cameras stay unchanged. Refuses nonplanar faces; islands overlap, no atlas packing or seamless-unwrap guarantee',
   'project.aspectRatio.set     {aspectRatio}                                   — update informational project aspect metadata; actual rendering dimensions remain controlled by the render profiles',
   'joint.halfLap.set           {lowerEntityId, upperEntityId, enabled?}      — cut complementary half-depth recesses where two static rectangular timber meshes cross at right angles with matching top and bottom heights. The first group retains the lower half. Array and mirror modifiers remain editable. Use enabled:false to remove the joint. Save a checkpoint and preview to inspect the result',
+  'project.reviewMode.set      {reviewMode}                                    — set "product" (centered hero object) or "scene" (multi-subject interior room layout, perspective and atmosphere review)',
 ].join('\n  ')
 
 function scenePatch(ctx) {
@@ -1011,16 +1020,22 @@ function previewRender(ctx) {
       },
       width: { type: 'integer', description: 'Override preview width in pixels.' },
       height: { type: 'integer', description: 'Override preview height in pixels.' },
+      compareReferenceId: { type: 'string', description: 'Optional declared reference image ID from project.referenceImages to compose side-by-side (left: reference photo, right: rendered view) and attach as a verification comparison sheet.' },
+      compareGuides: { type: 'boolean', description: 'Optional toggle (default true) for rule-of-thirds and horizon overlay guides on the side-by-side reference comparison sheet. Requires compareReferenceId.' },
     },
     output: TOOL_OUTPUT_WITH_IMAGE,
     async execute(args, exec) {
       const resolved = resolveStudio(ctx)
       if (resolved.unavailable !== undefined) return { ok: false, ...resolved.unavailable }
       try {
+        if (args.compareGuides !== undefined && args.compareReferenceId === undefined) {
+          throw new BlenderError(BlenderErrorCode.SCRIPT_ERROR, 'compareGuides requires compareReferenceId.')
+        }
         if (args.mode !== undefined) return await imageForCallingModel(ctx, exec, await renderInspection(resolved, {
           projectId: args.projectId, revision: args.revision, mode: args.mode,
           cameraId: args.cameraId, frame: args.frame, width: args.width, height: args.height,
-          samples: args.samples, signal: exec.signal,
+          samples: args.samples, compareReferenceId: args.compareReferenceId, compareGuides: args.compareGuides,
+          signal: exec?.signal,
         }))
         const { data, canonicalWarnings } = await canonicalCall(resolved.studio.renderPreview({
           ...definedFields({
@@ -1031,8 +1046,10 @@ function previewRender(ctx) {
             samples: args.samples,
             width: args.width,
             height: args.height,
+            compareReferenceId: args.compareReferenceId,
+            compareGuides: args.compareGuides,
           }),
-          signal: exec.signal,
+          signal: exec?.signal,
         }), warning)
         const notes = [
           `Revision: ${data.revision}`,
@@ -1041,17 +1058,23 @@ function previewRender(ctx) {
         ]
         for (const artifact of data.artifacts ?? []) {
           notes.push(
-            `Image:    ${artifact.path}  (camera ${artifact.cameraId}, frame ${artifact.frame}, ` +
+            `Image:    ${artifact.path}  (camera ${artifact.cameraId ?? artifact.comparedCameraId ?? '?'}, frame ${artifact.frame ?? artifact.comparedFrame ?? '?'}, ` +
               `${artifact.width}x${artifact.height}, ${artifact.bytes} bytes, sha256 ${String(artifact.sha256).slice(0, 16)}…)`,
           )
         }
         notes.push('')
         notes.push('The path is relative to the project directory. Open it to see what the scene actually looks like.')
-        return {
+        const value = {
           ok: true,
           text: renderSuccess(`Rendered a preview of ${data.revision}.`, data, { notes, warnings: [...(data.warnings ?? []), ...canonicalWarnings] }),
           data,
         }
+        return data.comparisonSheet
+          ? await attachVerifiedRenderedImage(ctx, exec, resolved, value, {
+            projectId: args.projectId, revision: data.revision, digest: data.digest,
+            artifact: data.comparisonSheet, kind: 'contact-sheet',
+          })
+          : value
       } catch (cause) {
         const failure = renderFailure(cause, 'PREVIEW_RENDER_FAILED')
         return { ok: false, ...failure }

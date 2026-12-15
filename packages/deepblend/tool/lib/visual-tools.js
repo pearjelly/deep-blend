@@ -120,6 +120,14 @@ function previewViews(ctx) {
         type: 'integer',
         description: 'Override the preview profile\'s sample count; a value above the configured budget is reduced and reported.',
       },
+      compareReferenceId: {
+        type: 'string',
+        description: 'Optional declared reference image ID from project.referenceImages to compose side-by-side (left: reference photo, right: matching rendered view) and attach as the returned comparison sheet.',
+      },
+      compareGuides: {
+        type: 'boolean',
+        description: 'Optional toggle (default true) for rule-of-thirds and horizon overlay guides on the side-by-side reference comparison sheet. Requires compareReferenceId.',
+      },
     },
     output: TOOL_OUTPUT_WITH_IMAGE,
     async execute(args, exec) {
@@ -133,6 +141,9 @@ function previewViews(ctx) {
             new Set(args.track).size !== args.track.length || args.track.some(id => typeof id !== 'string' || !id.trim()))) {
           throw new BlenderError(BlenderErrorCode.SCRIPT_ERROR, 'track must contain 1–8 distinct non-empty entity IDs.')
         }
+        if (args.compareGuides !== undefined && args.compareReferenceId === undefined) {
+          throw new BlenderError(BlenderErrorCode.SCRIPT_ERROR, 'compareGuides requires compareReferenceId.')
+        }
         const { data, canonicalWarnings } = await canonicalCall(Promise.resolve(resolved.studio.renderViews({
           ...definedFields({
             projectId: args.projectId,
@@ -144,10 +155,12 @@ function previewViews(ctx) {
             width: args.width,
             height: args.height,
             samples: args.samples,
+            compareReferenceId: args.compareReferenceId,
+            compareGuides: args.compareGuides,
           }),
-          signal: exec.signal,
+          signal: exec?.signal,
         })).then(({ pngs, ...metadata }) => metadata), warning)
-        const scored = resolved.studio.scoreVisualViews({ views: data.views, subjectId: data.subjectId })
+        const scored = resolved.studio.scoreVisualViews({ views: data.views, subjectId: data.subjectId, reviewMode: data.reviewMode })
         // Isolation masks are clipped to the image. Edge contact cannot establish how
         // much is missing, but must not disappear behind the primary subject's score.
         const frameBoundaryContacts = []
@@ -164,6 +177,7 @@ function previewViews(ctx) {
 
         const notes = [
           `Revision: ${data.revision}`,
+          `Review mode: ${data.reviewMode ?? 'product'}`,
           `Subject:  ${data.subjectId ?? '(none tagged)'}`,
           `Engine:   ${data.profile?.blenderEngine ?? data.profile?.engine}`,
           `Measured score: ${scored.score}/100`,
@@ -175,6 +189,9 @@ function previewViews(ctx) {
             `  ${String(view.viewId).padEnd(15)} ${view.path}  (camera ${view.cameraId}, frame ${view.frame}, ` +
               `${view.width}x${view.height}) — ${view.purpose ?? ''}`,
           )
+        }
+        if (data.comparisonSheet) {
+          notes.push('', `Comparison sheet: ${data.comparisonSheet.path} (reference ${data.comparisonSheet.referenceId}, camera ${data.comparisonSheet.comparedCameraId ?? 'default'})`)
         }
         notes.push('', 'Frame boundary contacts (including tracked objects other than the selected subject):')
         for (const contact of frameBoundaryContacts) notes.push(
@@ -191,7 +208,7 @@ function previewViews(ctx) {
           text: renderSuccess(`Rendered ${data.views.length} view(s) of ${data.revision}.`, { ...data, score: scored.score, issues: scored.issues, frameBoundaryContacts, framingScope }, { notes, warnings: [...(data.warnings ?? []), ...canonicalWarnings] }),
           data: { ...data, score: scored.score, issues: scored.issues, frameBoundaryContacts, framingScope, sheet },
         }, { projectId: args.projectId, revision: data.revision, digest: data.digest,
-          artifact: data.previewSheets?.current, kind: 'contact-sheet' })
+          artifact: data.comparisonSheet ?? data.previewSheets?.current, kind: 'contact-sheet' })
 
       } catch (cause) {
         const failure = renderFailure(cause, 'PREVIEW_VIEWS_FAILED')

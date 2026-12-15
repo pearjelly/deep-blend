@@ -38,7 +38,10 @@ export async function renderInspection(resolved, request) {
         fix: 'upgrade the DeepBlend Host if needed, then restart the profile' } })
   }
   const { data, canonicalWarnings } = await canonicalCall(studio.renderViews({
-    ...definedFields({ projectId, revision, mode, width: request.width, height: request.height, samples: request.samples }),
+    ...definedFields({
+      projectId, revision, mode, width: request.width, height: request.height, samples: request.samples,
+      compareReferenceId: request.compareReferenceId, compareGuides: request.compareGuides,
+    }),
     views: [{ id: 'inspection', cameraId, frame }], signal,
   }), warning)
   aborted(signal)
@@ -65,10 +68,32 @@ export async function renderInspection(resolved, request) {
       createHash('sha256').update(read.bytes).digest('hex') !== artifact.sha256) {
     receiptError('the stored PNG differs from the published artifact.')
   }
+  let attachArtifact = artifact
+  let attachBytes = read.bytes
+  let attachFilename = `${mode}-${revision}-${cameraId}-${frame}.png`
+  if (data.comparisonSheet) {
+    const sheet = data.comparisonSheet
+    if (sheet.kind !== 'contact-sheet' || sheet.slot !== 'reference-comparison' || sheet.sourceRevision !== revision ||
+        sheet.mime !== 'image/png' || typeof sheet.path !== 'string' || !sheet.path.startsWith(`revisions/${revision}/contact-sheets/`) ||
+        typeof sheet.sha256 !== 'string' || !/^[a-f0-9]{64}$/.test(sheet.sha256) ||
+        !Number.isSafeInteger(sheet.bytes) || sheet.bytes <= 0 || sheet.bytes > MAX_IMAGE_BYTES) {
+      receiptError('reference comparison sheet differs from its expected metadata.')
+    }
+    const sheetRead = await studio.readArtifact({ projectId, path: sheet.path })
+    aborted(signal)
+    if (sheetRead?.path !== sheet.path || sheetRead.contentType !== 'image/png' || !Buffer.isBuffer(sheetRead.bytes) ||
+        sheetRead.size !== sheet.bytes || sheetRead.bytes.length !== sheet.bytes ||
+        createHash('sha256').update(sheetRead.bytes).digest('hex') !== sheet.sha256) {
+      receiptError('the stored reference comparison sheet differs from its receipt.')
+    }
+    attachArtifact = sheet
+    attachBytes = sheetRead.bytes
+    attachFilename = `compare-${mode}-${revision}-${sheet.referenceId}.png`
+  }
   let image = null
   let note = null
   try {
-    const attached = await persistVerifiedPng(attachments, read.bytes, artifact, `${mode}-${revision}-${cameraId}-${frame}.png`, signal)
+    const attached = await persistVerifiedPng(attachments, attachBytes, attachArtifact, attachFilename, signal)
     aborted(signal)
     image = attached.image
     note = attached.note
@@ -83,6 +108,7 @@ export async function renderInspection(resolved, request) {
   const notes = [
     `Source revision: ${revision}; mode: ${mode}; camera: ${cameraId}; frame: ${frame}.`,
     `Image: ${artifact.path} (${artifact.width}x${artifact.height}, sha256 ${artifact.sha256}).`,
+    ...(data.comparisonSheet ? [`Comparison sheet: ${data.comparisonSheet.path} (${data.comparisonSheet.width}x${data.comparisonSheet.height}, sha256 ${data.comparisonSheet.sha256}).`] : []),
     'This independent inspection was rebuilt from SceneSpec. The source revision and normal previews are unchanged.',
     'It does not establish technical or artistic approval.',
     ...(data.limitations ?? []),

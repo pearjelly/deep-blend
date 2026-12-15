@@ -70,6 +70,7 @@ export interface SceneSummary {
   halfLaps?: NonNullable<SceneSpec['halfLaps']>;
   project: {
     id: string; title: string; goal: string | null; referenceImages: ReferenceImage[]; reviewSubjectId: string | null;
+    reviewMode?: 'product' | 'scene';
     fps: number; frameStart: number; frameEnd: number; aspectRatio: string; units: 'metric' | 'imperial'; activeCamera: string | null;
   };
   counts: { assets: number; entities: number; materials: number; lights: number; cameras: number; shots: number; animationTracks: number };

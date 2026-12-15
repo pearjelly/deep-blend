@@ -21,7 +21,7 @@
  */
 
 import { composeContactSheet, viewCaption } from './contact-sheet.js'
-import { SUBJECT_PART_TAG, scoreReview, VISUAL_REVIEW_VERSION } from './visual-issue.js'
+import { REVIEW_MODES, SUBJECT_PART_TAG, scoreReview, VISUAL_REVIEW_VERSION } from './visual-issue.js'
 import { entityBoundingRadius } from './scene-spec.js'
 
 /** Roles a generated view plan can contain, in reading order. */
@@ -445,7 +445,8 @@ export function buildVisualReview(input) {
   const views = Array.isArray(input.views) ? input.views : []
   if (views.length === 0) throw new Error('a visual review needs at least one rendered view')
 
-  const scored = scoreReview(views, { subjectId: input.subjectId ?? null })
+  const reviewMode = REVIEW_MODES.includes(input.reviewMode) ? input.reviewMode : REVIEW_MODES[0]
+  const scored = scoreReview(views, { subjectId: input.subjectId ?? null, reviewMode })
 
   const sheetViews = []
   for (const view of views) {
@@ -466,6 +467,7 @@ export function buildVisualReview(input) {
     revision: input.revision,
     digest: input.digest,
     iteration: input.iteration ?? 0,
+    reviewMode,
     score: scored.score,
     pass: scored.score >= 90,
     perView: scored.perView,

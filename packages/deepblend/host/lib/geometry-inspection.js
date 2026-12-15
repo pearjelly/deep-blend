@@ -76,7 +76,7 @@ export async function inspectRevisionGeometry(host, projectId, revision, selecti
     return { schemaVersion: selection.assetInstanceIds !== undefined || selection.cameraId !== undefined ? 'deepblend.scene-geometry/v4' : selection.objectAxes === true ? 'deepblend.scene-geometry/v3' : hasSamples ? 'deepblend.scene-geometry/v2' : 'deepblend.scene-geometry/v1', projectId, sourceRevision: revision,
       sourceDigest: digest, sourceSpecHash: manifest.specHashAfter, sourceCheckpointSha256: expected,
       ...(selection.objectAxes === true ? { objectAxisBasis: native.objectAxisBasis } : {}),
-      ...(selection.cameraId === undefined ? {} : { camera: native.camera }),
+      ...(selection.cameraId === undefined ? {} : { camera: native.camera, cameraSpatialSummary: computeCameraSpatialSummary(native.objects, native.camera) }),
       sourceUnchanged: true, frame: native.frame, objects: native.objects, blenderVersion: native.blenderVersion,
       ...(hasSamples ? { surfaceSamples: native.surfaceSamples } : {}),
       excludedMeasurements: hasSamples ? ['globalWallThickness', 'assemblyClearance', 'minimumClearance', 'collision', 'selfIntersection'] :
@@ -99,4 +99,73 @@ export async function inspectRevisionGeometry(host, projectId, revision, selecti
         'Unchanged height, position or scale does not prove that wall thickness or clearance was preserved. Report those conditions as unmeasured unless a separate surface measurement verifies them.',
       ] }
   } finally { removeTree(scratch) }
+}
+
+function computeCameraSpatialSummary(objects, camera) {
+  const measured = objects.filter(object => object?.available === true && object.worldBoundsMeters)
+  const lowestMinZMeters = measured.length === 0
+    ? null
+    : Math.min(...measured.map(object => object.worldBoundsMeters.min[2]))
+  const entities = objects.map(object => {
+    const projection = object?.cameraProjection
+    if (object?.available !== true || !projection) {
+      return {
+        entityId: object?.entityId ?? null,
+        available: false,
+        reason: object?.unavailableReason ?? projection?.status ?? 'unavailable',
+      }
+    }
+    const minZMeters = object.worldBoundsMeters.min[2]
+    const maxZMeters = object.worldBoundsMeters.max[2]
+    const heightAboveLowestMm = lowestMinZMeters === null
+      ? null
+      : Number(((minZMeters - lowestMinZMeters) * 1000).toFixed(3))
+    if (projection.status !== 'measured') {
+      return {
+        entityId: object.entityId,
+        available: projection.status === 'not-fully-in-front',
+        status: projection.status,
+        inFrontOfCamera: false,
+        containedInClip: projection.containedInClip ?? false,
+        containedInFrame: false,
+        partiallyInFrame: false,
+        minZMeters,
+        maxZMeters,
+        heightAboveLowestMm,
+        ...(Number.isFinite(projection.nearestDepthMeters) ? {
+          depthMeters: [projection.nearestDepthMeters, projection.farthestDepthMeters],
+        } : {}),
+      }
+    }
+    const bounds = projection.normalizedBounds
+    return {
+      entityId: object.entityId,
+      available: true,
+      status: 'measured',
+      inFrontOfCamera: true,
+      containedInClip: projection.containedInClip,
+      containedInFrame: projection.containedInFrame,
+      partiallyInFrame: bounds.max[0] >= 0 && bounds.min[0] <= 1 && bounds.max[1] >= 0 && bounds.min[1] <= 1,
+      screenCenter: [
+        Number(((bounds.min[0] + bounds.max[0]) / 2).toFixed(4)),
+        Number(((bounds.min[1] + bounds.max[1]) / 2).toFixed(4)),
+      ],
+      screenBounds: { min: bounds.min, max: bounds.max },
+      minZMeters,
+      maxZMeters,
+      heightAboveLowestMm,
+      depthMeters: [projection.nearestDepthMeters, projection.farthestDepthMeters],
+    }
+  })
+  const frontToBackEntityIds = entities
+    .filter(entity => Array.isArray(entity.depthMeters))
+    .slice()
+    .sort((left, right) => left.depthMeters[0] - right.depthMeters[0])
+    .map(entity => entity.entityId)
+  return {
+    cameraId: camera.id,
+    lowestMinZMeters,
+    frontToBackEntityIds,
+    entities,
+  }
 }

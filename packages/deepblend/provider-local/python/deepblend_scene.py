@@ -2129,6 +2129,10 @@ def build_scene(spec, options, guard):
             obj["deepblend_kind"] = "entity"
         entity_objects[entity_id] = root
         meshes = [obj for obj in objects if obj.type == "MESH"]
+        if entity.get("shadowCatcher") is True:
+            for mesh in meshes:
+                if hasattr(mesh, "is_shadow_catcher"):
+                    mesh.is_shadow_catcher = True
         entity_meshes[entity_id] = meshes
         native_material_surfaces.extend(obj for obj in objects if obj.type in ('CURVE', 'SURFACE', 'FONT', 'META'))
         if any(entity.get(field) is not None for field in ("rigidBody", "cloth", "softBody", "fluid")):

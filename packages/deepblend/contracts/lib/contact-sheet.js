@@ -231,3 +231,152 @@ export function viewCaption(view) {
   // quoting a view id that nothing else uses.
   return caption.toUpperCase()
 }
+
+export const REFERENCE_COMPARISON_VERSION = 'deepblend.reference-comparison/v1'
+
+const COMPARISON_HEADER_HEIGHT = 36
+const COMPARISON_FOOTER_HEIGHT = 40
+
+/**
+ * Compute deterministic side-by-side layout geometry for a Reference vs Render pair sheet.
+ * Both panels share identical dimensions and fit their respective images preserving aspect ratio.
+ *
+ * @param {object} input
+ * @param {number} input.referenceWidth
+ * @param {number} input.referenceHeight
+ * @param {number} input.renderWidth
+ * @param {number} input.renderHeight
+ * @param {number} [input.panelWidth]
+ * @param {number} [input.panelHeight]
+ * @param {boolean} [input.showGuides]
+ * @returns {object}
+ */
+export function computeReferenceComparisonLayout(input) {
+  const refW = Math.max(1, Math.trunc(Number(input?.referenceWidth) || 640))
+  const refH = Math.max(1, Math.trunc(Number(input?.referenceHeight) || 360))
+  const renW = Math.max(1, Math.trunc(Number(input?.renderWidth) || 640))
+  const renH = Math.max(1, Math.trunc(Number(input?.renderHeight) || 360))
+
+  const panelWidth = clampInteger(input?.panelWidth ?? Math.max(480, Math.min(800, renW)), 240, 1280)
+  const targetAspectH = Math.max(Math.round(panelWidth * (renH / renW)), Math.round(panelWidth * (refH / refW)))
+  const panelHeight = clampInteger(input?.panelHeight ?? targetAspectH, 180, 1280)
+  const showGuides = input?.showGuides !== false
+
+  const width = MARGIN * 2 + panelWidth * 2 + GAP
+  const height = MARGIN * 2 + COMPARISON_HEADER_HEIGHT + CAPTION_HEIGHT + panelHeight + COMPARISON_FOOTER_HEIGHT
+
+  const leftPanel = { x: MARGIN, y: MARGIN + COMPARISON_HEADER_HEIGHT + CAPTION_HEIGHT, width: panelWidth, height: panelHeight }
+  const rightPanel = { x: MARGIN + panelWidth + GAP, y: leftPanel.y, width: panelWidth, height: panelHeight }
+
+  const fitBox = (srcW, srcH, box) => {
+    const innerW = Math.max(1, box.width - BORDER_WIDTH * 2)
+    const innerH = Math.max(1, box.height - BORDER_WIDTH * 2)
+    const scale = Math.min(innerW / srcW, innerH / srcH)
+    const w = Math.max(1, Math.round(srcW * scale))
+    const h = Math.max(1, Math.round(srcH * scale))
+    return {
+      x: box.x + BORDER_WIDTH + Math.floor((innerW - w) / 2),
+      y: box.y + BORDER_WIDTH + Math.floor((innerH - h) / 2),
+      width: w,
+      height: h,
+    }
+  }
+
+  const refFit = fitBox(refW, refH, leftPanel)
+  const renderFit = fitBox(renW, renH, rightPanel)
+  const guidesFor = fit => !showGuides ? null : {
+    verticals: [Math.round(fit.x + fit.width / 3), Math.round(fit.x + (fit.width * 2) / 3)],
+    horizontals: [Math.round(fit.y + fit.height / 3), Math.round(fit.y + (fit.height * 2) / 3)],
+    horizonY: Math.round(fit.y + fit.height / 2),
+  }
+
+  return {
+    schemaVersion: REFERENCE_COMPARISON_VERSION,
+    width,
+    height,
+    headerBox: { x: MARGIN, y: MARGIN, width: width - MARGIN * 2, height: COMPARISON_HEADER_HEIGHT },
+    footerBox: { x: MARGIN, y: leftPanel.y + panelHeight + 8, width: width - MARGIN * 2, height: COMPARISON_FOOTER_HEIGHT - 8 },
+    showGuides,
+    panels: [
+      {
+        role: 'reference',
+        captionBox: { x: leftPanel.x, y: leftPanel.y - CAPTION_HEIGHT, width: panelWidth, height: CAPTION_HEIGHT },
+        panelBox: leftPanel,
+        fitBox: refFit,
+        guides: guidesFor(refFit),
+        normalizedBox: [round(leftPanel.x / width), round(leftPanel.y / height), round((leftPanel.x + panelWidth) / width), round((leftPanel.y + panelHeight) / height)],
+      },
+      {
+        role: 'render',
+        captionBox: { x: rightPanel.x, y: rightPanel.y - CAPTION_HEIGHT, width: panelWidth, height: CAPTION_HEIGHT },
+        panelBox: rightPanel,
+        fitBox: renderFit,
+        guides: guidesFor(renderFit),
+        normalizedBox: [round(rightPanel.x / width), round(rightPanel.y / height), round((rightPanel.x + panelWidth) / width), round((rightPanel.y + panelHeight) / height)],
+      },
+    ],
+  }
+}
+
+/**
+ * Pure-PNG fallback compositor for Reference vs Render comparison sheets (used in zero-dep tests).
+ * Host production path uses `sharp@0.35.5` + SVG for JPEG/PNG + CJK/crisp vector overlays.
+ *
+ * @param {object} input
+ * @param {Buffer} input.referencePng
+ * @param {Buffer} input.renderPng
+ * @param {string} [input.referenceLabel]
+ * @param {string} [input.renderLabel]
+ * @param {string} [input.title]
+ * @param {string} [input.footer]
+ * @param {boolean} [input.showGuides]
+ * @returns {{ png: Buffer, width: number, height: number, layout: object }}
+ */
+export function composeReferenceComparison(input) {
+  if (!Buffer.isBuffer(input?.referencePng) || !Buffer.isBuffer(input?.renderPng)) {
+    throw new Error('reference comparison requires PNG buffers for referencePng and renderPng')
+  }
+  const refImage = decodePng(input.referencePng)
+  const renderImage = decodePng(input.renderPng)
+  const layout = computeReferenceComparisonLayout({
+    referenceWidth: refImage.width,
+    referenceHeight: refImage.height,
+    renderWidth: renderImage.width,
+    renderHeight: renderImage.height,
+    panelWidth: input.panelWidth,
+    panelHeight: input.panelHeight,
+    showGuides: input.showGuides,
+  })
+  const sheet = createImage(layout.width, layout.height, BACKGROUND)
+  if (typeof input.title === 'string' && input.title.length > 0) {
+    drawText(sheet, input.title, layout.headerBox.x, layout.headerBox.y + 4, CAPTION_TEXT, CAPTION_SCALE)
+  }
+  const labels = [input.referenceLabel ?? 'REFERENCE', input.renderLabel ?? 'CURRENT RENDER']
+  const images = [refImage, renderImage]
+  layout.panels.forEach((panel, index) => {
+    fillRect(sheet, panel.captionBox, CAPTION_BAND)
+    drawText(sheet, labels[index], panel.captionBox.x + 6, panel.captionBox.y + 8, CAPTION_TEXT, CAPTION_SCALE)
+    fillRect(sheet, panel.panelBox, BORDER)
+    fillRect(sheet, {
+      x: panel.panelBox.x + BORDER_WIDTH,
+      y: panel.panelBox.y + BORDER_WIDTH,
+      width: panel.panelBox.width - BORDER_WIDTH * 2,
+      height: panel.panelBox.height - BORDER_WIDTH * 2,
+    }, [18, 18, 22, 255])
+    blendInto(images[index], sheet, panel.fitBox)
+    if (panel.guides) {
+      const guideColor = [160, 210, 255, 96]
+      for (const vx of panel.guides.verticals) {
+        fillRect(sheet, { x: vx, y: panel.fitBox.y, width: 1, height: panel.fitBox.height }, guideColor)
+      }
+      for (const hy of panel.guides.horizontals) {
+        fillRect(sheet, { x: panel.fitBox.x, y: hy, width: panel.fitBox.width, height: 1 }, guideColor)
+      }
+      fillRect(sheet, { x: panel.fitBox.x, y: panel.guides.horizonY, width: panel.fitBox.width, height: 1 }, [255, 210, 120, 110])
+    }
+  })
+  if (typeof input.footer === 'string' && input.footer.length > 0) {
+    drawText(sheet, input.footer, layout.footerBox.x, layout.footerBox.y + 4, [196, 198, 206, 255], 1)
+  }
+  return { png: encodePng(sheet), width: layout.width, height: layout.height, layout }
+}

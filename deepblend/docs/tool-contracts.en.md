@@ -169,8 +169,9 @@ Use these exact wire names. Block-valued replacements replace the whole block, s
 | `animation.track.remove` | Remove a track. |
 | `shot.set` | Set/replace a saved shot by ID. |
 | `shot.remove` | Remove a shot. |
-| `project.brief.set` | Replace goal and up to four PNG/JPEG reference bindings. |
+| `project.brief.set` | Replace goal and up to four PNG/JPEG reference bindings (`purposes` includes `layout`/`atmosphere`; optional `targetCameraId`). |
 | `project.reviewSubject.set` | Set a nonempty saved entity as review subject; null restores automatic selection. |
+| `project.reviewMode.set` | Set `"product"` (centered single hero) or `"scene"` (multi-subject interior perspective and ensemble review). |
 | `project.aspectRatio.set` | Set the project's reference aspect-ratio label; render-profile resolution controls actual output. |
 | `joint.halfLap.set` | Set a half lap between `lowerEntityId` and `upperEntityId`. Use static rectangular mesh timber groups crossing at right angles with matching top and bottom heights. The lower group retains the lower half at crossings. Set `enabled:false` to remove the joint. |
 | `project.frameRange.set` | Set frameStart/frameEnd and optional fps. |
@@ -191,15 +192,15 @@ The following lists every declared top-level parameter, including optional ones.
 | Tool | Declared top-level parameters |
 | --- | --- |
 | `blender_capabilities` | `refresh` |
-| `blender_camera_fit` | `projectId`, `baseRevision`, `entityIds`, `cameraId`, `fittedCameraId`, `frame`, `margin`, `renderPreview`, `idempotencyKey` |
-| `blender_place_on_surface` | `projectId`, `baseRevision`, `subjectEntityId`, `scope`, `pose`, `supportEntityId`, `frame`, `clearanceMm`, `renderPreview`, `cameraId`, `idempotencyKey` |
+| `blender_camera_fit` | `projectId`, `baseRevision`, `entityIds`, `cameraId`, `fittedCameraId`, `frame`, `margin`, `framingMode`, `renderPreview`, `idempotencyKey` |
+| `blender_place_on_surface` | `projectId`, `baseRevision`, `subjectEntityId`, `scope`, `pose`, `supportEntityId`, `frame`, `clearanceMm`, `alignMode`, `wallAxis`, `renderPreview`, `cameraId`, `idempotencyKey` |
 | `blender_recipe_parameters` | `action`, `projectId`, `revision`, `baseRevision`, `parameters`, `idempotencyKey`, `saveCheckpoint`, `renderPreview`, `previewCameraId` |
 | `blender_recipe_list` | None |
 | `blender_project_create` | `title`, `goal`, `sceneSpec`, `recipe`, `projectId`, `saveCheckpoint`, `renderPreview`, `previewCameraId`, `creationKey` |
 | `blender_project_get` | `projectId`, `revision` |
 | `blender_scene_get` | `projectId`, `revision`, `sourceEntityId`, `sourceOffset`, `sourceLimit`, `geometryEntityIds`, `geometryFrame`, `geometryCameraId`, `geometryCameraMargin`, `geometryAssetInstanceIds`, `geometryObjectAxes`, `geometryOnly`, `geometryCompareRevision`, `geometryAssemblyPairs`, `geometrySurfaceSamples`, `full` |
 | `blender_scene_patch` | `projectId`, `baseRevision`, `operations`, `entityCopies`, `entityCopyOffset`, `note`, `actor`, `stage`, `idempotencyKey`, `saveCheckpoint`, `renderPreview` |
-| `blender_preview_render` | `projectId`, `mode`, `revision`, `cameraId`, `frame`, `samples`, `width`, `height` |
+| `blender_preview_render` | `projectId`, `mode`, `revision`, `cameraId`, `frame`, `samples`, `width`, `height`, `compareReferenceId`, `compareGuides` |
 | `blender_scene_validate` | `projectId`, `revision`, `patch` |
 | `blender_revision_restore` | `projectId`, `revision`, `expectedCurrentRevision`, `confirm` |
 | `blender_asset_ingest` | `projectId`, `sourcePath`, `sourceRoot`, `sourceUrl`, `assetId`, `type`, `license` |
@@ -208,7 +209,7 @@ The following lists every declared top-level parameter, including optional ones.
 | `blender_poster_compose` | `projectId`, `revision`, `renderJobId`, `cameraId`, `frame`, `sourcePath`, `posterId`, `template`, `sizePreset`, `headline`, `subheadline`, `eyebrow`, `badges`, `specs`, `footer`, `theme`, `layout` |
 | `blender_job_status` | `projectId`, `jobId`, `limit`, `exportId` |
 | `blender_job_cancel` | `projectId`, `jobId`, `reason` |
-| `blender_preview_views` | `projectId`, `revision`, `subjectId`, `track`, `roles`, `frame`, `width`, `height`, `samples` |
+| `blender_preview_views` | `projectId`, `revision`, `subjectId`, `track`, `roles`, `frame`, `width`, `height`, `samples`, `compareReferenceId`, `compareGuides` |
 | `blender_visual_review` | `projectId`, `revision`, `roles`, `frame`, `width`, `height`, `views`, `expectedStoreIdentity`, `expectedDigest` |
 | `blender_visual_autofix` | `projectId`, `revision`, `maxIterations`, `minConfidenceForAutoFix` |
 <!-- tool-parameters:end -->

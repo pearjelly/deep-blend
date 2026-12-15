@@ -545,7 +545,9 @@ geometryComparison.assemblyOriginComparison差值。原点差不是表面外露�
 | `subjectEntityId` | string | **是** | 沿世界 Z 移动的实体；导入模型使用整个实例的实体 ID |
 | `supportEntityId` | string | **是** | 承托主体的另一实体 |
 | `frame` | integer | **是** | 明确测量与复验的帧，0–1000000 |
-| `clearanceMm` | number | 否 | 竖直间距，默认 0 mm，允许 0–1000 mm |
+| `clearanceMm` | number | 否 | 间距，默认 0 mm，允许 0–1000 mm（`support-z` 为竖直间距，`flush-wall` 为贴墙间距） |
+| `alignMode` | string | 否 | 对齐模式：默认 `support-z`（竖直落到支撑面）；`flush-wall` 沿 `wallAxis` 贴近墙面 |
+| `wallAxis` | string | 否 | 当 `alignMode` 为 `flush-wall` 时必填，指向墙体的世界坐标轴向（`+x`/`-x`/`+y`/`-y`） |
 | `scope` | string | 否 | 默认 `entity`；`recipe-assembly` 显式选择有完整来源的台灯 2.2.0 全 23 件 |
 | `pose` | object | 否 | 仅用于整灯；相对世界 `translationMm`、竖轴 `yawDegrees`、世界枢轴 `pivotMm`；先转向、再平移、再竖直落到表面 |
 | `renderPreview` | boolean | 否 | 默认 true，生成并附上保存版本的预览；false 仍保存原生工程 |
@@ -584,6 +586,7 @@ geometryComparison.assemblyOriginComparison差值。原点差不是表面外露�
 | `fittedCameraId` | string | **是** | 不同且尚未使用的新相机 ID |
 | `frame` | integer | **是** | 明确检查帧，0–1,000,000 |
 | `margin` | number | 否 | 每侧画幅比例，0–0.25，默认 0.03 |
+| `framingMode` | string | 否 | 取景模式：默认 `exterior` 在主体外部退后；`interior` 在退后时检测室内墙体射线遮挡并截断在墙内，必要时自动放宽焦距（下限 12mm）以避免穿墙 |
 | `renderPreview` | boolean | 否 | 默认 true；UI 始终请求实际预览 |
 | `idempotencyKey` | string | 否 | 同一逻辑请求重放；换参数需使用新意图及新键 |
 
@@ -613,6 +616,8 @@ geometryComparison.assemblyOriginComparison差值。原点差不是表面外露�
 | `samples` | integer | 超过 profile 的 `maxSamplesBudget` 或 Host 上限会被**削减并报告** |
 | `width` / `height` | integer | 覆盖分辨率 |
 | `mode` | string | 可选 `beauty` / `clay`；独立检查图，必须显式指定 `revision`、`cameraId`、`frame`，需要 Host API ≥6 |
+| `compareReferenceId` | string | 可选已声明参考图 ID；生成并附加「左参考照片 / 右当前渲染」并排对照 PNG |
+| `compareGuides` | boolean | 可选（默认 true），需搭配 `compareReferenceId`：是否叠加三分线与地平参考线 |
 
 **不创建 revision**：预览是对场景的观察，不是对场景的修改，因此永远安全。
 checkpoint 优先；当前 revision 没有 checkpoint 时，会先从 spec 编译到临时目录
@@ -679,7 +684,7 @@ checkpoint 优先；当前 revision 没有 checkpoint 时，会先从 spec 编�
 
 ## 5. ScenePatch v1 操作词汇表
 
-共 34 个操作。**操作名不可重命名**（它们是线协议的一部分，与错误码同理）。
+共 35 个操作。**操作名不可重命名**（它们是线协议的一部分，与错误码同理）。
 
 ### 5.1 实体
 
@@ -756,8 +761,9 @@ checkpoint 优先；当前 revision 没有 checkpoint 时，会先从 spec 编�
 | `animation.track.remove` | `trackId` |
 | `shot.set` | `shot` = `{id, cameraId, frameRange?, description?}` |
 | `shot.remove` | `shotId` |
-| `project.brief.set` | `goal`（≤2000 字符）、`referenceImages`（≤4，完整替换；每项 `{id,assetId,sha256,label,purposes,notes?}`；PNG/JPEG 内容寻址资产） |
+| `project.brief.set` | `goal`（≤2000 字符）、`referenceImages`（≤4，完整替换；每项 `{id,assetId,sha256,label,purposes,targetCameraId?,notes?}`；`purposes` 支持 `geometry`/`materials`/`lighting`/`goalFit`/`layout`/`atmosphere`；PNG/JPEG 内容寻址资产） |
 | `project.reviewSubject.set` | `entityId`（实体 ID 或 `null`）；保存主要评审对象，null 恢复自动选择；实体须存在且非 empty，不移动相机 |
+| `project.reviewMode.set` | `reviewMode`（`"product"` 或 `"scene"`）；切换产品单主体评审与多主体室内/场景评审口径 |
 | `entity.uv.project` | `entityId`（仅 mesh 生成器），`quarterTurns?`（0–3，缺省 0），`scale?`（0.0001–10000，缺省 1）；逐面重建 `faceUvs`，最长局部网格跨度对应 scale 次重复。仅用于平面面片，拒绝非平面面片；UV 岛重叠，不打包。保留几何、变换、材质与摄影 |
 | `project.aspectRatio.set` | `aspectRatio`（如 `16:9`）；仅更新项目参考标记，实际画幅由渲染配置控制 |
 | `joint.halfLap.set` | `lowerEntityId`、`upperEntityId`、`enabled?`、`edgeWidth?`；对上下表面等高的两组正交长方体木条开互补槽。下组在交叠处保留下半，上组保留上半。支持静态 mesh、阵列和镜像。`edgeWidth` 为 0–0.005 m，正数对开槽后的凸边倒角，0 恢复锐边；省略则保持已有宽度。具体几何可能拒绝过大宽度。槽口随编辑重算，`enabled:false` 移除搭接 |
@@ -830,7 +836,7 @@ M3 新增的：
 | 高风险操作有审批记录 | 超过 `requireApprovalAboveFrames` 的交付渲染把要求写进 job 记录与工具结果 |
 | 每个错误有稳定 `errorCode` | 见 §6 |
 | 工具结果记录 Artifact、Revision 和 Job 引用 | revision 摘要含 `checkpoint`/`previews`/`job` |
-| 不接受任意 Python | 只接受 34 个固定操作名，无脚本入口 |
+| 不接受任意 Python | 只接受 35 个固定操作名，无脚本入口 |
 | 结果必须**可无损表示** | 工具边界把 `-0` 归一为 `0`，丢 `undefined`、换非有限数并报告 |
 | 不接受任意 Shell | 全部经 `ctx.subprocess` 的 argv 数组 |
 | 不写入项目工作区之外 | `paths.js` 的 `resolveInside()` 在 realpath 上强制 |

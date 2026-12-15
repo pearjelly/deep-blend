@@ -434,8 +434,7 @@ the current revision and repeat the affected views with the same settings.
    For placing a saved static mesh or complete imported instance on a chosen support,
    use `blender_place_on_surface` with projectId, baseRevision, subjectEntityId,
    supportEntityId and the explicit frame being checked. Optional clearanceMm is a
-   vertical gap (default 0); the default entity scope preserves XY, rotation and scale, moves
-   only world Z, saves a new checkpoint and returns its same-frame preview by default.
+   gap in millimetres (default 0). The default alignMode "support-z" settles vertically onto supportEntityId; for interior wall alignment set `alignMode:"flush-wall"` and `wallAxis:"+x"|"-x"|"+y"|"-y"` to position furniture flush against a wall face without clipping. The default entity scope saves a new checkpoint and returns its same-frame preview by default.
    It measures the selected actual mesh surfaces, including slopes and holes, then
    verifies the compiled rigid translation and support before publishing. Read the
    saved receipt and inspect the returned preview. For file registration, combine
@@ -463,7 +462,7 @@ the current revision and repeat the affected views with the same settings.
    fittedCameraId and explicit frame. For the whole supported lamp, pass all IDs from
    scene.assemblyPlacement.memberEntityIds (23), not only its base or review subject.
    It supports 1–64 whole mesh entities or complete imported asset roots, subject to
-   aggregate native budgets. The default margin is 0.03 on every frame edge. It keeps
+   aggregate native budgets. The default margin is 0.03 on every frame edge. Set `framingMode:"interior"` for enclosed rooms or multi-subject interior ensembles: backoff raycasts against room walls so the camera stops safely inside enclosing walls and widens lens focal length (down to 12 mm) when needed rather than backing through a wall. It keeps
    the evaluated source camera direction, roll and optics, adds one static camera,
    and independently verifies every selected evaluated vertex against the saved
    baseline before publishing the checkpoint and same-frame preview. Original cameras,
@@ -513,6 +512,7 @@ the current revision and repeat the affected views with the same settings.
 6. **`blender_preview_render` / `blender_preview_views`** — look at it. `preview_views`
    renders several declared views in one Blender launch and returns contact sheet
    paths and measurements, and attaches the verified saved contact sheet for image-capable models.
+   For interior or multi-subject scenes reproduced from a photo, set `project.reviewMode.set {reviewMode:"scene"}` (so coverage/centering scoring fits full-room layouts instead of expecting one small centered object) and pass `compareReferenceId` (plus optional `compareGuides`) to `blender_preview_render` or `blender_preview_views` to receive a verified side-by-side PNG contrasting the reference photo (left) with the current render (right).
    Inspect those pixels directly; a separate reviewer call is for independent judgement, not image access.
    For a specific part, use `preview_render` with an explicit cameraId, frame and beauty/clay mode;
    do not rename camera roles or reorder cameras to obtain a targeted view. Single-frame `preview_render`

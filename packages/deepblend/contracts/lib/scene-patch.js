@@ -73,6 +73,7 @@ export const SCENE_OPERATION_NAMES = Object.freeze([
   'entity.uv.project',
   'project.aspectRatio.set',
   'joint.halfLap.set',
+  'project.reviewMode.set',
 ])
 
 /** The `id` grammar shared with SceneSpec. */const ID_PATTERN = /^[a-zA-Z][a-zA-Z0-9._-]*$/
@@ -531,6 +532,9 @@ export function applyPatchToSpec(spec, patch) {
           fail('PATCH_TARGET_EXISTS', `entity "${operation.entity.id}" already exists; use entity.transform.update instead`)
         }
         const entity = operation.entity
+        if (entity.shadowCatcher === true && entity.type === 'empty') {
+          fail('PATCH_OPERATION_INVALID', 'shadowCatcher requires a mesh or asset-instance entity, not an empty')
+        }
         if (entity.assetId !== undefined && indexOfId(next.assets, entity.assetId) < 0) {
           fail('PATCH_REFERENCE_MISSING', `entity "${entity.id}" references asset "${entity.assetId}", which this scene does not declare`)
         }
@@ -837,6 +841,13 @@ export function applyPatchToSpec(spec, patch) {
             `camera "${operation.cameraId}" is used by shot "${usingShot.id}"; remove that shot in the same patch, before this operation`,
           )
         }
+        const usingReference = (next.project.referenceImages ?? []).find(ref => ref.targetCameraId === operation.cameraId)
+        if (usingReference !== undefined) {
+          fail(
+            'PATCH_TARGET_IN_USE',
+            `camera "${operation.cameraId}" is targeted by reference image "${usingReference.id}"; update project.brief.set before removing it`,
+          )
+        }
         next.cameras = removeById(next.cameras, operation.cameraId)
         applied.push({
           op,
@@ -934,7 +945,7 @@ export function applyPatchToSpec(spec, patch) {
         break
       }
       case 'project.brief.set': {
-        const issues = referenceImageIssues(operation.referenceImages, next.assets ?? [])
+        const issues = referenceImageIssues(operation.referenceImages, next.assets ?? [], next.cameras ?? [])
         if (issues.length > 0) fail(issues[0].code === 'SCENE_REFERENCE_MISSING'
           ? 'PATCH_REFERENCE_MISSING' : 'PATCH_OPERATION_INVALID', issues[0].message)
         next = { ...next, project: { ...next.project, goal: operation.goal,
@@ -1000,6 +1011,16 @@ export function applyPatchToSpec(spec, patch) {
         next.project = { ...next.project, aspectRatio: operation.aspectRatio }
         applied.push({ op, target: next.project.id, summary: `set the project aspect ratio to ${operation.aspectRatio}`,
           changedPaths: ['project.aspectRatio'] })
+        break
+      }
+
+      case 'project.reviewMode.set': {
+        const project = { ...next.project }
+        if (operation.reviewMode === 'product') delete project.reviewMode
+        else project.reviewMode = 'scene'
+        next = { ...next, project }
+        applied.push({ op, target: project.id, summary: `set visual review mode to "${operation.reviewMode}"`,
+          changedPaths: ['project.reviewMode'] })
         break
       }
 
