@@ -37,9 +37,13 @@ export async function attachVerifiedRenderedImage(ctx, exec, resolved, value, { 
         !Number.isSafeInteger(artifact.width) || artifact.width <= 0 || artifact.width > (kind === 'contact-sheet' ? 8192 : 2048) ||
         !Number.isSafeInteger(artifact.height) || artifact.height <= 0 || artifact.height > (kind === 'contact-sheet' ? 8192 : 2048) ||
         (kind === 'preview' && (typeof artifact.cameraId !== 'string' || !artifact.cameraId || !Number.isSafeInteger(artifact.frame))) ||
-        (kind === 'contact-sheet' && (artifact.slot !== 'preview-current' || !Array.isArray(artifact.views) || artifact.views.length === 0 ||
-          artifact.views.length > 64 || new Set(artifact.views).size !== artifact.views.length ||
-          artifact.views.some(id => typeof id !== 'string' || !id))) ||
+        (kind === 'contact-sheet' && (
+          !['preview-current', 'reference-comparison'].includes(artifact.slot) ||
+          (artifact.slot === 'preview-current' && (!Array.isArray(artifact.views) || artifact.views.length === 0 ||
+            artifact.views.length > 64 || new Set(artifact.views).size !== artifact.views.length ||
+            artifact.views.some(id => typeof id !== 'string' || !id))) ||
+          (artifact.slot === 'reference-comparison' && (typeof artifact.referenceId !== 'string' || !artifact.referenceId))
+        )) ||
         typeof resolved.studio.readArtifact !== 'function') throw new Error('Invalid saved preview receipt')
     const read = await resolved.studio.readArtifact({ projectId, path: artifact.path })
     cancelled()
@@ -51,13 +55,17 @@ export async function attachVerifiedRenderedImage(ctx, exec, resolved, value, { 
       throw new Error('Saved PNG differs from its receipt')
     }
     const attached = await persistVerifiedPng(resolved.attachments, read.bytes, artifact,
-      kind === 'contact-sheet' ? `preview-sheet-${revision}.png` : `preview-${revision}-${artifact.cameraId}-${artifact.frame}.png`, exec?.signal)
+      kind === 'contact-sheet'
+        ? (artifact.slot === 'reference-comparison' ? `compare-${revision}-${artifact.referenceId}.png` : `preview-sheet-${revision}.png`)
+        : `preview-${revision}-${artifact.cameraId}-${artifact.frame}.png`, exec?.signal)
     cancelled()
     return await imageForCallingModel(ctx, exec, {
       ...value, image: attached.image,
       imageSource: { ...artifact, projectId, revision, digest },
       text: value.text + (kind === 'contact-sheet'
-        ? '\n\nThe verified contact sheet contains the views just rendered and saved; no additional render or reviewer call was started.'
+        ? (artifact.slot === 'reference-comparison'
+          ? '\n\nThe verified side-by-side reference comparison sheet places the stored reference photo on the left and the rendered view on the right; no additional render or reviewer call was started.'
+          : '\n\nThe verified contact sheet contains the views just rendered and saved; no additional render or reviewer call was started.')
         : '\n\nThe image uses the preview already saved with this revision; no extra render was started.') +
         (attached.note ? '\n' + attached.note : ''),
     })

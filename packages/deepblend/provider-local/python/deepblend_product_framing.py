@@ -67,6 +67,90 @@ def fit_perspective_points(points, limits, clipping, margin):
             'vertexCount': count}
 
 
+def fit_interior_perspective_points(points, limits, clipping, margin, original_lens, max_distance_meters=None):
+    """Fit perspective points, clamping backoff distance if max_distance_meters is given by widening lens."""
+    fitted = fit_perspective_points(points, limits, clipping, margin)
+    if max_distance_meters is None or fitted['distanceMeters'] <= max_distance_meters:
+        return {**fitted, 'lens': float(original_lens), 'wallClamped': False}
+    left, right, bottom, top = limits
+    width, height = right - left, top - bottom
+    left_m, right_m = left + width * margin, right - width * margin
+    bottom_m, top_m = bottom + height * margin, top - height * margin
+    mid_x, mid_y = (left_m + right_m) / 2, (bottom_m + top_m) / 2
+    half_x, half_y = (right_m - left_m) / 2, (top_m - bottom_m) / 2
+    center = fitted['center']
+    clamped_d = float(max_distance_meters)
+    max_z = max(p[2] for p in points)
+    min_z = min(p[2] for p in points)
+    nearest = clamped_d - (max_z - center[2])
+    farthest = clamped_d - (min_z - center[2])
+    if nearest <= clipping[0] + 1e-4 or farthest >= clipping[1] - 1e-5:
+        raise ValueError('Interior wall prevents placing camera without clipping the selected subjects')
+    fov_scale = 1.0
+    for p in points:
+        dx, dy, z_rel = p[0] - center[0], p[1] - center[1], p[2] - center[2]
+        depth_p = clamped_d - z_rel
+        for num, denom in (
+            (dx, half_x * depth_p - mid_x * z_rel),
+            (-dx, half_x * depth_p + mid_x * z_rel),
+            (dy, half_y * depth_p - mid_y * z_rel),
+            (-dy, half_y * depth_p + mid_y * z_rel),
+        ):
+            if num > 0:
+                if denom <= 1e-8:
+                    raise ValueError('Selected subjects cannot fit inside an interior frustum from this wall distance')
+                fov_scale = max(fov_scale, num / denom)
+    # Apply slight margin safety so single-precision compilation stays inside margin.
+    fov_scale *= 1.002
+    adjusted_lens = float(original_lens) / fov_scale
+    if not math.isfinite(adjusted_lens) or adjusted_lens < 12.0:
+        raise ValueError('Fitting all selected subjects inside the room requires a lens wider than 12 mm')
+    return {
+        'origin': [center[0] - mid_x * fov_scale * clamped_d, center[1] - mid_y * fov_scale * clamped_d, center[2] + clamped_d],
+        'center': center,
+        'distanceMeters': clamped_d,
+        'nearestDepthMeters': nearest,
+        'farthestDepthMeters': farthest,
+        'vertexCount': fitted['vertexCount'],
+        'lens': round(adjusted_lens, 4),
+        'wallClamped': True,
+    }
+
+
+def _find_interior_backoff_wall(scene, graph, center_world, proposed_origin, selected_entity_ids):
+    """Raycast from target center toward proposed camera origin against non-selected meshes."""
+    from mathutils import Vector
+    ray_vec = Vector(proposed_origin) - Vector(center_world)
+    total_dist = ray_vec.length
+    if total_dist <= 1e-4:
+        return None
+    ray_dir = ray_vec.normalized()
+    selected = set(selected_entity_ids)
+    closest = None
+    for obj in scene.objects:
+        if obj.type != 'MESH' or obj.hide_render:
+            continue
+        owner_id = obj.get('deepblend_id')
+        if owner_id in selected:
+            continue
+        evaluated = obj.evaluated_get(graph)
+        inv = evaluated.matrix_world.inverted_safe()
+        local_origin = inv @ Vector(center_world)
+        local_target = inv @ (Vector(center_world) + ray_dir * (total_dist + 0.05))
+        local_vec = local_target - local_origin
+        local_len = local_vec.length
+        if local_len <= 1e-8:
+            continue
+        hit, loc, _norm, _idx = evaluated.ray_cast(local_origin, local_vec / local_len, distance=local_len)
+        if hit:
+            world_hit = evaluated.matrix_world @ loc
+            dist = (world_hit - Vector(center_world)).dot(ray_dir)
+            if 0.05 < dist <= total_dist + 0.02:
+                if closest is None or dist < closest[0]:
+                    closest = (float(dist), owner_id or obj.name)
+    return closest
+
+
 def _hash_file(path, expected):
     from deepblend_inspect_geometry import file_digest
     if not isinstance(path, str) or not os.path.isfile(path) or file_digest(path) != expected:
@@ -404,8 +488,11 @@ def inspect_camera_fit(request, options):
     required = {'entityIds', 'assetInstanceIds', 'frame', 'cameraId', 'fittedCameraId', 'margin', 'checkpointSha256'}
     baseline_keys = {'baselineCheckpointPath', 'baselineCheckpointSha256'}
     photography_keys = {'photography'} if isinstance(payload, dict) and 'photography' in payload else set()
+    framing_mode_keys = {'framingMode'} if isinstance(payload, dict) and 'framingMode' in payload else set()
+    framing_mode = payload.get('framingMode', 'exterior') if isinstance(payload, dict) else 'exterior'
     candidate = isinstance(payload, dict) and bool(baseline_keys & payload.keys())
-    if (not isinstance(payload, dict) or set(payload) != required | photography_keys | (baseline_keys if candidate else set()) or
+    if (not isinstance(payload, dict) or set(payload) != required | photography_keys | framing_mode_keys | (baseline_keys if candidate else set()) or
+            framing_mode not in ('exterior', 'interior') or
             not isinstance(payload.get('entityIds'), list) or not 1 <= len(payload['entityIds']) <= (128 if photography_keys else 64) or
             len(set(payload['entityIds'])) != len(payload['entityIds']) or
             not isinstance(payload.get('assetInstanceIds'), list) or len(set(payload['assetInstanceIds'])) != len(payload['assetInstanceIds']) or
@@ -421,6 +508,7 @@ def inspect_camera_fit(request, options):
     path = options.get('blend')
     measured = _capture(path, payload['checkpointSha256'], payload, payload['fittedCameraId'] if candidate else payload['cameraId'])
     report = {'schemaVersion': VERSION, **{k: payload[k] for k in required},
+              **({'framingMode': framing_mode} if framing_mode_keys else {}),
               'checkpointUnchanged': True, 'blenderVersion': bpy.app.version_string,
               'members': [{k: v for k, v in member.items() if k != 'hierarchy'} for member in measured['members']],
               'view': measured['view'], 'camera': {'id': payload['fittedCameraId'] if candidate else payload['cameraId'],
@@ -440,9 +528,16 @@ def inspect_camera_fit(request, options):
                 max_error = max(max_error, math.dist(p, q))
         original_states = dict(measured['states'])
         new_state = original_states.pop('db_camera__'+payload['fittedCameraId'], None)
+        if framing_mode == 'interior':
+            measured_cmp = {k: v for k, v in measured['settings'].items() if k != 'lens'}
+            baseline_cmp = {k: v for k, v in baseline['settings'].items() if k != 'lens'}
+            optics_ok = (_near_tree(measured_cmp, baseline_cmp) and
+                         12.0 <= measured['settings']['lens'] <= baseline['settings']['lens'] + 1e-6)
+        else:
+            optics_ok = _near_tree(measured['settings'], baseline['settings'])
         if (max_error > TOLERANCE or new_state is None or not _near_tree(original_states, baseline['states']) or
                 not _near_tree(measured['view'], baseline['view']) or
-                not _near_tree(measured['settings'], baseline['settings']) or
+                not optics_ok or
                 any(abs(measured['matrix'][i][j]-baseline['matrix'][i][j]) > 1e-6 for i in range(3) for j in range(3))):
             _refuse('The candidate changed original geometry, photography or viewing direction.')
         report['baselineVerification'] = {'checkpointSha256': payload['baselineCheckpointSha256'], 'checkpointUnchanged': True,
@@ -453,16 +548,40 @@ def inspect_camera_fit(request, options):
         if 'db_camera__'+payload['fittedCameraId'] in measured['states']:
             _refuse('The new camera ID is already in use.', 'SCENE_SPEC_INVALID')
         try:
-            fitted = fit_perspective_points([list(measured['inverse'] @ Vector(p)) for p in measured['world']],
-                                            measured['limits'], measured['settings']['clipping'], payload['margin'])
+            local_points = [list(measured['inverse'] @ Vector(p)) for p in measured['world']]
+            fitted = fit_perspective_points(local_points, measured['limits'], measured['settings']['clipping'], payload['margin'])
+            wall_hit = None
+            if framing_mode == 'interior':
+                center_world = list(measured['matrix'] @ Vector(fitted['center']))
+                proposed_origin = list(measured['matrix'] @ Vector(fitted['origin']))
+                wall_hit = _find_interior_backoff_wall(
+                    bpy.context.scene, bpy.context.evaluated_depsgraph_get(),
+                    center_world, proposed_origin, payload['entityIds'],
+                )
+                if wall_hit is not None:
+                    clearance = max(measured['settings']['clipping'][0] * 2.0, 0.12)
+                    max_dist = wall_hit[0] - clearance
+                    fitted = fit_interior_perspective_points(
+                        local_points, measured['limits'], measured['settings']['clipping'],
+                        payload['margin'], measured['settings']['lens'], max_dist,
+                    )
         except ValueError as exc:
             _refuse(str(exc))
         camera = {'id': payload['fittedCameraId'], 'role': 'detail', **measured['settings'],
+                  **({'lens': fitted['lens']} if 'lens' in fitted else {}),
                   'transform': {'location': list(measured['matrix'] @ Vector(fitted['origin'])),
                                 'rotationEuler': list(measured['matrix'].to_euler('XYZ')), 'scale': [1, 1, 1]}}
         if 'fStop' in camera:
             camera['focusDistance'] = fitted['distanceMeters']
         report['proposal'] = camera
+        if framing_mode == 'interior':
+            report['interiorConstraint'] = {
+                'wallClamped': bool(fitted.get('wallClamped', False)),
+                'wallHitEntityId': wall_hit[1] if wall_hit is not None else None,
+                'wallDistanceMeters': wall_hit[0] if wall_hit is not None else None,
+                'originalLens': float(measured['settings']['lens']),
+                'adjustedLens': float(camera['lens']),
+            }
     if photography_keys:
         if candidate:
             _refuse('Photography sampling requires the saved source, not a fitted candidate.', 'SCENE_SPEC_INVALID')

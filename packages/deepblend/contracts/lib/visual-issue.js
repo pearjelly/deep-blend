@@ -35,6 +35,9 @@
 /** Visual review document version. */
 export const VISUAL_REVIEW_VERSION = 'deepblend.visual-review/v1'
 
+/** Supported visual review scoring modes. */
+export const REVIEW_MODES = Object.freeze(['product', 'scene'])
+
 /** Issue categories. A closed set: an unknown category cannot be scored. */
 export const VISUAL_ISSUE_CATEGORIES = Object.freeze([
   'composition',
@@ -124,6 +127,11 @@ const LUMINANCE_MAX = 0.82
 const CLIPPED_DARK_MAX = 0.25
 /** Fraction at the top that makes it "clipped bright". */
 const CLIPPED_BRIGHT_MAX = 0.15
+/** Multi-subject / interior scene composition tolerances. */
+const SCENE_COVERAGE_MIN = 0.04
+const SCENE_COVERAGE_MAX = 0.92
+const SCENE_CENTERED_TOLERANCE = 0.35
+const SCENE_CENTERED_MAX = 0.48
 
 /**
  * @typedef {object} VisualIssue
@@ -199,6 +207,7 @@ export function scoreView(view, options = {}) {
     return { score: 100, issues: [] }
   }
   const viewId = typeof view.viewId === 'string' ? view.viewId : 'view'
+  const reviewMode = options.reviewMode === 'scene' ? 'scene' : 'product'
 
   const issues = []
   let score = 100
@@ -211,6 +220,29 @@ export function scoreView(view, options = {}) {
   const subjects = options.subjectId === undefined || options.subjectId === null
     ? objects
     : objects.filter(entry => entry.id === options.subjectId)
+
+  if (reviewMode === 'scene') {
+    const exposureTarget = metrics.luminance ? null : (subjects[0] ?? objects[0] ?? null)
+    const exposure = assessExposure(metrics, viewId, exposureTarget)
+    if (exposure !== null) add(exposure)
+
+    const composition = assessSceneComposition(objects, viewId, options.subjectId ?? null)
+    if (composition !== null) add(composition)
+
+    if (options.subjectId !== undefined && options.subjectId !== null) {
+      for (const object of subjects) {
+        const occlusion = assessOcclusion(object)
+        if (occlusion !== null) add(occlusion)
+      }
+    } else {
+      for (const object of objects) {
+        if (isSubjectPart(object)) continue
+        const occlusion = assessOcclusion(object, OCCLUSION_CRITICAL_VISIBLE)
+        if (occlusion !== null) add(occlusion)
+      }
+    }
+    return { score: Math.max(0, Math.min(100, score)), issues }
+  }
 
   const exposure = assessExposure(metrics, viewId, subjects[0] ?? null)
   if (exposure !== null) add(exposure)
@@ -279,6 +311,25 @@ export function scoreReview(views, options = {}) {
   }
 
   let reviewDeduction = 0
+  if (options.reviewMode === 'scene' && typeof options.subjectId === 'string' && options.subjectId.length > 0 && views.length > 0) {
+    const appearances = views.flatMap(view => (view.metrics?.objects ?? []).filter(entry => entry.id === options.subjectId)
+      .map(entry => ({ viewId: view.viewId, entry })))
+    if (appearances.length > 0 && appearances.every(({ entry }) =>
+      entry.silhouettePixels === 0 && entry.visiblePixels === 0 && entry.inFrame === false)) {
+      const issue = buildIssue({
+        category: 'composition',
+        code: 'SUBJECT_OUT_OF_FRAME',
+        severity: 'critical',
+        viewId: appearances[0].viewId,
+        objectId: options.subjectId,
+        evidence: `"${options.subjectId}" has zero silhouette across all ${views.length} measured scene views.`,
+        measurements: { silhouettePixels: 0, visiblePixels: 0, inFrame: 'false', viewsChecked: views.length },
+        buckets: ['absent'],
+      })
+      issues.push(issue)
+      reviewDeduction += SEVERITY_POINTS[issue.severity]
+    }
+  }
   for (const [objectId, entry] of best) {
     if (numberOr(entry.object.silhouettePixels, 0) < PART_SILHOUETTE_MIN_PIXELS) continue
     if (entry.visibleFraction >= PART_VISIBLE_ABSENT) continue
@@ -508,6 +559,105 @@ function assessComposition(object, subjectId) {
   return null
 }
 
+function assessSceneComposition(objects, viewId, subjectId) {
+  if (objects.length === 0) return null
+  const primary = subjectId === null ? null : objects.find(entry => entry.id === subjectId) ?? null
+  const present = objects.filter(entry =>
+    numberOr(entry.silhouettePixels, 0) > 0 || numberOr(entry.visiblePixels, 0) > 0 || entry.inFrame === true)
+  const explicitlyAllAbsent = objects.every(entry =>
+    entry.silhouettePixels === 0 && entry.visiblePixels === 0 && entry.inFrame === false)
+  if (present.length === 0 && explicitlyAllAbsent) {
+    const targetId = primary?.id ?? objects[0].id
+    return buildIssue({
+      category: 'composition', code: 'SUBJECT_OUT_OF_FRAME', severity: 'critical',
+      viewId, objectId: targetId,
+      evidence: `no tracked scene object is visible in this view: all ${objects.length} measured object(s) have zero silhouette outside the frame.`,
+      measurements: { silhouettePixels: 0, visiblePixels: 0, inFrame: 'false', trackedCount: objects.length },
+      buckets: ['absent'],
+    })
+  }
+  if (present.length === 0) return null
+
+  const withCentroid = present.filter(entry => Array.isArray(entry.centroid) && entry.centroid.length === 2)
+  if (withCentroid.length === 0) return null
+  let totalWeight = 0
+  let weightedX = 0
+  let weightedY = 0
+  for (const entry of withCentroid) {
+    const weight = Math.max(1, numberOr(entry.silhouettePixels, numberOr(entry.visiblePixels, 1)))
+    totalWeight += weight
+    weightedX += entry.centroid[0] * weight
+    weightedY += entry.centroid[1] * weight
+  }
+  const groupCentroid = [weightedX / totalWeight, weightedY / totalWeight]
+  const offset = Math.hypot(groupCentroid[0] - 0.5, groupCentroid[1] - 0.5)
+  const centering = quantise(offset, CENTERING_EDGES, CENTERING_BUCKETS)
+  const combinedCoverage = Math.min(1, present.reduce((sum, entry) =>
+    sum + numberOr(entry.silhouetteCoverage, numberOr(entry.frameCoverage, 0)), 0))
+  const coverageBucket = quantise(combinedCoverage, COVERAGE_EDGES, COVERAGE_BUCKETS)
+  const anchorId = primary?.id ?? present[0].id
+
+  if (offset > SCENE_CENTERED_TOLERANCE) {
+    const severity = offset > SCENE_CENTERED_MAX ? 'critical' : 'major'
+    return buildIssue({
+      category: 'composition',
+      code: 'SUBJECT_OFF_CENTER',
+      severity,
+      viewId,
+      objectId: anchorId,
+      evidence:
+        `the scene group centroid sits at (${format(groupCentroid[0])}, ${format(groupCentroid[1])}), ` +
+        `${format(offset)} from the frame centre — outside the ${SCENE_CENTERED_TOLERANCE} scene tolerance`,
+      measurements: {
+        centroidX: round(groupCentroid[0]),
+        centroidY: round(groupCentroid[1]),
+        centerOffset: round(offset),
+        frameCoverage: round(combinedCoverage),
+        trackedCount: present.length,
+      },
+      buckets: [centering],
+    })
+  }
+
+  if (combinedCoverage > 0 && combinedCoverage < SCENE_COVERAGE_MIN) {
+    return buildIssue({
+      category: 'composition',
+      code: 'SUBJECT_TOO_SMALL',
+      severity: 'major',
+      viewId,
+      objectId: anchorId,
+      evidence:
+        `tracked scene objects together fill only ${format(combinedCoverage)} of the frame, below the ${SCENE_COVERAGE_MIN} scene floor`,
+      measurements: {
+        frameCoverage: round(combinedCoverage),
+        centroidX: round(groupCentroid[0]),
+        centroidY: round(groupCentroid[1]),
+        trackedCount: present.length,
+      },
+      buckets: [coverageBucket],
+    })
+  }
+
+  if (combinedCoverage > SCENE_COVERAGE_MAX) {
+    return buildIssue({
+      category: 'composition',
+      code: 'SUBJECT_FILLS_FRAME',
+      severity: 'major',
+      viewId,
+      objectId: anchorId,
+      evidence:
+        `tracked scene objects fill ${format(combinedCoverage)} of the frame, above the ${SCENE_COVERAGE_MAX} scene ceiling`,
+      measurements: {
+        frameCoverage: round(combinedCoverage),
+        trackedCount: present.length,
+      },
+      buckets: [coverageBucket],
+    })
+  }
+
+  return null
+}
+
 /**
  * Whether another object is sitting in front of the subject.
  *
@@ -517,11 +667,12 @@ function assessComposition(object, subjectId) {
  * heuristic.
  *
  * @param {object} object
+ * @param {number} [minVisible]
  * @returns {VisualIssue|null}
  */
-function assessOcclusion(object) {
+function assessOcclusion(object, minVisible = OCCLUSION_MIN_VISIBLE) {
   const visible = numberOr(object.visibleFraction, 1)
-  if (visible >= OCCLUSION_MIN_VISIBLE) return null
+  if (visible >= minVisible) return null
   const silhouette = numberOr(object.silhouettePixels, 0)
   // A handful of surviving pixels out of a handful is not occlusion, it is an
   // object that is essentially absent from the shot — which the composition rules
@@ -547,7 +698,7 @@ function assessOcclusion(object) {
     objectId: object.id,
     evidence:
       `only ${format(visible)} of "${object.id}"'s own silhouette survives in this view ` +
-      `(${format(covered)} is hidden)${culprit}, against a ${OCCLUSION_MIN_VISIBLE} visibility floor.${hint}`,
+      `(${format(covered)} is hidden)${culprit}, against a ${minVisible} visibility floor.${hint}`,
     measurements: {
       visibleFraction: round(visible),
       occludedFraction: round(covered),

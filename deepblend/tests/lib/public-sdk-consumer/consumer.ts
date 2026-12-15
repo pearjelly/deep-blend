@@ -145,8 +145,10 @@ async function useRuntime(runtime: BlenderRuntime, local: LocalBlenderRuntime, s
   if (local.inspectSurfacePlacement) {
     const placement = await local.inspectSurfacePlacement({checkpointPath:'/absolute/scene.blend',checkpointSha256:'a'.repeat(64),
       subjectEntityId:'body',supportEntityId:'base',frame:1,clearanceMm:0,signal});
-    const verticalMove: [0,0,number] = placement.report.translationMeters;
+    const verticalMove: [number, number, number] = placement.report.translationMeters;
     assert.equal(verticalMove[0],0);
+    await local.inspectSurfacePlacement({checkpointPath:'/absolute/scene.blend',checkpointSha256:'a'.repeat(64),
+      subjectEntityId:'sofa',supportEntityId:'back-wall',frame:1,clearanceMm:0,alignMode:'flush-wall',wallAxis:'+y',signal});
     // @ts-expect-error baseline verification must include its hash and expected translation
     await local.inspectSurfacePlacement({checkpointPath:'/absolute/scene.blend',checkpointSha256:'a'.repeat(64),subjectEntityId:'body',supportEntityId:'base',frame:1,baselineCheckpointPath:'/absolute/before.blend'});
   }

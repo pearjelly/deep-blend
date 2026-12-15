@@ -1,6 +1,19 @@
 /** Model judgments stay separate from deterministic render measurements. */
 export const ARTISTIC_DIMENSIONS = Object.freeze(['geometry', 'materials', 'lighting', 'goalFit'])
 
+const PURPOSE_TO_DIMENSIONS = Object.freeze({
+  geometry: ['geometry'],
+  materials: ['materials'],
+  lighting: ['lighting'],
+  goalFit: ['goalFit'],
+  layout: ['geometry', 'goalFit'],
+  atmosphere: ['lighting', 'materials', 'goalFit'],
+})
+
+function referenceMatchesDimension(reference, dimension) {
+  return (reference?.purposes ?? []).some(purpose => PURPOSE_TO_DIMENSIONS[purpose]?.includes(dimension))
+}
+
 /** Validate evidence, confidence and the Host's actual reference image inventory.
  * Passing must account for every reference for that dimension; one evidenced
  * mismatch suffices for needs_work. Old callers without references remain valid.
@@ -13,11 +26,11 @@ export function validateArtisticReview(raw, viewIds, minConfidence = 0.8, contex
   // This is the Host's actual attachment inventory, not a list proposed by the model.
   const references = new Map((context.referenceImages ?? []).map(reference => [reference.id, reference]))
   const referenceEvidenceValid = (entry, dimension) => {
-    const relevant = [...references.values()].filter(reference => reference.purposes?.includes(dimension))
+    const relevant = [...references.values()].filter(reference => referenceMatchesDimension(reference, dimension))
     const ids = entry?.referenceIds
     if (ids === undefined) return relevant.length === 0 || entry?.status === 'unassessable'
     if (!Array.isArray(ids) || new Set(ids).size !== ids.length || !ids.every(id =>
-      typeof id === 'string' && references.get(id)?.purposes?.includes(dimension))) return false
+      typeof id === 'string' && referenceMatchesDimension(references.get(id), dimension))) return false
     if (entry?.status === 'unassessable' || relevant.length === 0) return true
     return entry?.status === 'pass' ? relevant.every(reference => ids.includes(reference.id)) : ids.length > 0
   }

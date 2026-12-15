@@ -254,7 +254,7 @@ export function validateSceneSpec(spec) {
   const idsOf = name => indexByCollection.get(name) ?? new Map()
 
   // ---- reference integrity ------------------------------------------------
-  for (const issue of referenceImageIssues(project.referenceImages ?? [], document.assets ?? [])) {
+  for (const issue of referenceImageIssues(project.referenceImages ?? [], document.assets ?? [], document.cameras ?? [])) {
     errors.push({ ...issue, severity: 'error', path: `project.referenceImages${issue.path}` })
   }
   const requiresId = (collection, id, path, what) => {
@@ -366,6 +366,12 @@ export function validateSceneSpec(spec) {
       errors.push({
         severity: 'error', code: 'SCENE_ENTITY_ASSET_UNUSED', path: `${at}.assetId`,
         message: `only an asset-instance entity may declare assetId (this entity is "${entity.type}")`,
+      })
+    }
+    if (entity.shadowCatcher === true && entity.type === 'empty') {
+      errors.push({
+        severity: 'error', code: 'SCENE_SPEC_INVALID', path: `${at}.shadowCatcher`,
+        message: 'shadowCatcher requires a mesh or asset-instance entity, not an empty',
       })
     }
     requiresId('materials', entity.materialId, `${at}.materialId`, 'material')
@@ -1101,10 +1107,12 @@ export function reviewInputsDigest(spec) {
     return {
       id: reference.id, assetId: reference.assetId, sha256: reference.sha256,
       label: reference.label, purposes: [...reference.purposes].sort(), notes: reference.notes ?? '',
+      ...(reference.targetCameraId === undefined ? {} : { targetCameraId: reference.targetCameraId }),
       asset: asset ? { id: asset.id, type: asset.type, path: asset.path, sha256: asset.sha256 ?? null } : null,
     }
   }).sort((left, right) => left.id < right.id ? -1 : left.id > right.id ? 1 : 0)
   return sha256Canonical({ goal: spec?.project?.goal ?? '', referenceImages,
+    ...(spec?.project?.reviewMode === 'scene' ? { reviewMode: 'scene' } : {}),
     ...(spec?.project?.reviewSubjectId === undefined ? {} : { reviewSubjectId: spec.project.reviewSubjectId }) })
 }
 
@@ -1172,6 +1180,7 @@ export function summarizeSceneSpec(document, context = {}) {
       goal: spec.project.goal ?? null,
       referenceImages: structuredClone(spec.project.referenceImages ?? []),
       reviewSubjectId: spec.project.reviewSubjectId ?? null,
+      reviewMode: spec.project.reviewMode ?? 'product',
       fps: spec.project.fps,
       frameStart: spec.project.frameStart,
       frameEnd: spec.project.frameEnd,

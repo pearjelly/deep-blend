@@ -594,6 +594,18 @@ def _compare_translation(baseline, current, expected, label):
     return maximum_error
 
 
+def _axis_transform(wall_axis):
+    if wall_axis == '+y':
+        return 'world-y', lambda p: (p[0], p[2], -p[1]), lambda p: [p[0], -p[2], p[1]], lambda dz: [0.0, -dz, 0.0]
+    if wall_axis == '-y':
+        return 'world-y', lambda p: (-p[0], p[2], p[1]), lambda p: [-p[0], p[2], p[1]], lambda dz: [0.0, dz, 0.0]
+    if wall_axis == '+x':
+        return 'world-x', lambda p: (p[1], p[2], -p[0]), lambda p: [-p[2], p[0], p[1]], lambda dz: [-dz, 0.0, 0.0]
+    if wall_axis == '-x':
+        return 'world-x', lambda p: (-p[2], p[1], p[0]), lambda p: [p[2], p[1], -p[0]], lambda dz: [dz, 0.0, 0.0]
+    raise ActionError('BLENDER_SCRIPT_ERROR', 'Unsupported flush-wall axis: ' + str(wall_axis))
+
+
 def inspect_surface_placement(request, options):
     """Inspect a hash-bound checkpoint, optionally proving a saved rigid move."""
     import bpy
@@ -602,12 +614,27 @@ def inspect_surface_placement(request, options):
         from deepblend_assembly_placement import inspect_assembly_placement
         return inspect_assembly_placement(request, options)
     allowed = {'subjectEntityId', 'supportEntityId', 'frame', 'clearanceMm', 'checkpointSha256',
+               'alignMode', 'wallAxis',
                'baselineCheckpointPath', 'baselineCheckpointSha256', 'expectedTranslationMeters'}
     if not isinstance(payload, dict) or set(payload) - allowed:
         raise ActionError('BLENDER_SCRIPT_ERROR', 'Surface placement payload contains unsupported fields.')
     subject_id, support_id = payload.get('subjectEntityId'), payload.get('supportEntityId')
     frame, expected = payload.get('frame'), payload.get('checkpointSha256')
     clearance = payload.get('clearanceMm', 0)
+    align_mode = payload.get('alignMode', 'support-z')
+    wall_axis = payload.get('wallAxis')
+    if align_mode not in ('support-z', 'flush-wall'):
+        raise ActionError('BLENDER_SCRIPT_ERROR', 'Surface placement alignMode must be support-z or flush-wall.')
+    if align_mode == 'flush-wall':
+        if wall_axis not in ('+x', '-x', '+y', '-y'):
+            raise ActionError('BLENDER_SCRIPT_ERROR', 'flush-wall alignment requires wallAxis (+x, -x, +y, or -y).')
+        axis_name, fwd, inv, vec_of = _axis_transform(wall_axis)
+        axis_idx = 0 if axis_name == 'world-x' else 1
+    else:
+        if wall_axis is not None:
+            raise ActionError('BLENDER_SCRIPT_ERROR', 'wallAxis is only valid when alignMode is flush-wall.')
+        axis_name, fwd, inv, vec_of = 'world-z', (lambda p: p), (lambda p: list(p)), (lambda dz: [0.0, 0.0, dz])
+        axis_idx = 2
     valid_id = lambda value: isinstance(value, str) and re.fullmatch(r'[A-Za-z][A-Za-z0-9._-]{0,127}', value) is not None
     valid_hash = lambda value: isinstance(value, str) and re.fullmatch('[a-f0-9]{64}', value) is not None
     if (not valid_id(subject_id) or not valid_id(support_id) or subject_id == support_id or
@@ -621,8 +648,9 @@ def inspect_surface_placement(request, options):
         if (not baseline_fields <= set(payload) or not valid_hash(payload['baselineCheckpointSha256']) or
                 not isinstance(payload['baselineCheckpointPath'], str) or
                 not isinstance(translation, list) or len(translation) != 3 or
-                any(not _finite_number(value) for value in translation) or translation[:2] != [0, 0]):
-            raise ActionError('BLENDER_SCRIPT_ERROR', 'Placement verification requires a baseline checkpoint, its SHA256 and a finite world-Z translation.')
+                any(not _finite_number(value) for value in translation) or
+                any(translation[i] != 0 for i in range(3) if i != axis_idx)):
+            raise ActionError('BLENDER_SCRIPT_ERROR', f'Placement verification requires a baseline checkpoint, its SHA256 and a finite {axis_name} translation.')
         baseline = _capture_checkpoint(payload['baselineCheckpointPath'], payload['baselineCheckpointSha256'],
                                        frame, subject_id, support_id)
     checkpoint = options.get('blend')
@@ -637,17 +665,20 @@ def inspect_surface_placement(request, options):
                         'subjectMaxErrorMeters': subject_error, 'supportMaxErrorMeters': support_error,
                         'toleranceMeters': TRANSLATION_TOLERANCE_METERS}
     try:
-        solution = solve_surface_placement(current[0]['triangles'], current[1]['triangles'], clearance / 1000)
+        subj_tris = [tuple(fwd(p) for p in tri) for tri in current[0]['triangles']]
+        supp_tris = [tuple(fwd(p) for p in tri) for tri in current[1]['triangles']]
+        solution = solve_surface_placement(subj_tris, supp_tris, clearance / 1000)
     except SurfacePlacementError as exc:
         _unsupported(exc.reason, str(exc))
-    report = {'schemaVersion': 'deepblend.surface-placement/v1', 'axis': 'world-z',
+    report = {'schemaVersion': 'deepblend.surface-placement/v1', 'axis': axis_name,
+              **({'alignMode': 'flush-wall', 'wallAxis': wall_axis} if align_mode == 'flush-wall' else {}),
               'checkpointSha256': expected, 'checkpointUnchanged': True, 'frame': frame,
               'blenderVersion': bpy.app.version_string, 'subjectEntityId': subject_id,
               'supportEntityId': support_id, 'clearanceMm': clearance,
-              'translationMeters': [0, 0, solution['deltaZ']],
-              'subjectContactMeters': solution['subjectContactMeters'],
-              'supportContactMeters': solution['supportContactMeters'],
-              'placedSubjectContactMeters': solution['placedSubjectContactMeters'],
+              'translationMeters': vec_of(solution['deltaZ']),
+              'subjectContactMeters': inv(solution['subjectContactMeters']),
+              'supportContactMeters': inv(solution['supportContactMeters']),
+              'placedSubjectContactMeters': inv(solution['placedSubjectContactMeters']),
               'subjectTriangleIndex': solution['subjectTriangleIndex'],
               'supportTriangleIndex': solution['supportTriangleIndex'],
               'statistics': {'candidatePairs': solution['statistics']['candidatePairs']},

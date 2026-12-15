@@ -17,15 +17,19 @@ export function normalizeSurfacePlacementRequest(request, projectsRoot) {
       request.cameraId !== undefined && (typeof request.cameraId !== 'string' || !request.cameraId || request.cameraId.length > 128) ||
       request.idempotencyKey !== undefined && (typeof request.idempotencyKey !== 'string' || !request.idempotencyKey.trim() || request.idempotencyKey.length > 128) ||
       Object.keys(request).some(key => !['projectId', 'baseRevision', 'subjectEntityId', 'supportEntityId', 'frame', 'clearanceMm',
-        'renderPreview', 'cameraId', 'idempotencyKey', 'signal', 'projectsRoot', 'scope', 'pose'].includes(key)) ||
+        'alignMode', 'wallAxis', 'renderPreview', 'cameraId', 'idempotencyKey', 'signal', 'projectsRoot', 'scope', 'pose'].includes(key)) ||
       request.scope !== undefined && !['entity', 'recipe-assembly'].includes(request.scope) ||
-      request.pose !== undefined && request.scope !== 'recipe-assembly') {
+      request.pose !== undefined && request.scope !== 'recipe-assembly' ||
+      (request.alignMode !== undefined || request.wallAxis !== undefined) && request.scope === 'recipe-assembly') {
     refuse(BlenderErrorCode.SCENE_PATCH_INVALID, 'expected an explicit bounded surface-placement request.')
   }
   if (request.projectsRoot !== undefined && request.projectsRoot !== projectsRoot) refuse(BlenderErrorCode.REVISION_CONFLICT, 'the active project store changed; read the selected work again.')
   const normalized = { projectId: request.projectId, baseRevision: request.baseRevision,
     subjectEntityId: request.subjectEntityId, supportEntityId: request.supportEntityId, frame: request.frame,
-    clearanceMm: request.clearanceMm === undefined ? 0 : request.clearanceMm, renderPreview: request.renderPreview !== false,
+    clearanceMm: request.clearanceMm === undefined ? 0 : request.clearanceMm,
+    ...(request.alignMode === undefined ? {} : { alignMode: request.alignMode }),
+    ...(request.wallAxis === undefined ? {} : { wallAxis: request.wallAxis }),
+    renderPreview: request.renderPreview !== false,
     ...(request.cameraId === undefined ? {} : { cameraId: request.cameraId }),
     ...(request.idempotencyKey === undefined ? {} : { idempotencyKey: request.idempotencyKey }) }
   validateSurfacePlacementSelection({ ...normalized, checkpointSha256: '0'.repeat(64) })
@@ -121,7 +125,9 @@ export async function applySurfacePlacement(transaction, request, { signal } = {
   try {
     const snapshot = join(scratch, 'source.blend'); copyFileSync(source.checkpoint, snapshot)
     const selection = { subjectEntityId: request.subjectEntityId, supportEntityId: request.supportEntityId,
-      frame: request.frame, clearanceMm: request.clearanceMm }
+      frame: request.frame, clearanceMm: request.clearanceMm,
+      ...(request.alignMode === undefined ? {} : { alignMode: request.alignMode }),
+      ...(request.wallAxis === undefined ? {} : { wallAxis: request.wallAxis }) }
     const inspect = async input => {
       checkCancellation(signal)
       const result = await runtime.inspectSurfacePlacement({ ...input, signal })
@@ -139,7 +145,7 @@ export async function applySurfacePlacement(transaction, request, { signal } = {
       refuse(BlenderErrorCode.UNSUPPORTED_ACTION, 'the native subject origin does not match its saved world placement.')
     }
     const translationMeters = before.translationMeters
-    const nextLocation = [location[0], location[1], location[2] + translationMeters[2]]
+    const nextLocation = [0, 1, 2].map(axis => location[axis] + translationMeters[axis])
     if (!nextLocation.every(Number.isFinite)) refuse(BlenderErrorCode.SCENE_VALIDATION_FAILED, 'the placement translation is not finite.')
     const expectedSpec = structuredClone(spec)
     expectedSpec.entities.find(entity => entity.id === subject.id).transform.location = nextLocation
@@ -152,17 +158,19 @@ export async function applySurfacePlacement(transaction, request, { signal } = {
         const checkpointSha256 = fileSha256(checkpointPath)
         const after = await inspect({ ...selection, checkpointPath, checkpointSha256,
           baselineCheckpointPath: snapshot, baselineCheckpointSha256: source.expected, expectedTranslationMeters: translationMeters })
-        if (Math.abs(after.translationMeters[2]) > SURFACE_PLACEMENT_LIMITS.toleranceMeters) refuse(BlenderErrorCode.SCENE_VALIDATION_FAILED, 'the compiled placement does not establish the requested gap within tolerance.')
+        if (after.translationMeters.some(value => Math.abs(value) > SURFACE_PLACEMENT_LIMITS.toleranceMeters)) refuse(BlenderErrorCode.SCENE_VALIDATION_FAILED, 'the compiled placement does not establish the requested gap within tolerance.')
         candidate = { checkpointPath, checkpointSha256 }
         surfacePlacement.receipt = { schemaVersion: 'deepblend.surface-placement-receipt/v1',
           sourceRevision: request.baseRevision, sourceCheckpointSha256: source.expected, resultCheckpointSha256: checkpointSha256,
-          subjectEntityId: subject.id, supportEntityId: request.supportEntityId, frame: request.frame, axis: 'world-z',
+          subjectEntityId: subject.id, supportEntityId: request.supportEntityId, frame: request.frame, axis: before.axis,
+          ...(before.alignMode === undefined ? {} : { alignMode: before.alignMode }),
+          ...(before.wallAxis === undefined ? {} : { wallAxis: before.wallAxis }),
           clearanceMm: request.clearanceMm, translationMeters, toleranceMeters: SURFACE_PLACEMENT_LIMITS.toleranceMeters,
           before: { subjectContactMeters: before.subjectContactMeters, supportContactMeters: before.supportContactMeters,
             subjectTriangleIndex: before.subjectTriangleIndex, supportTriangleIndex: before.supportTriangleIndex },
           after: { subjectContactMeters: after.subjectContactMeters, supportContactMeters: after.supportContactMeters,
             residualTranslationMeters: after.translationMeters, baselineVerification: after.baselineVerification },
-          scope: 'minimum-vertical-separation-over-overlapping-xy-triangles',
+          scope: before.alignMode === 'flush-wall' ? 'minimum-wall-separation-over-overlapping-face-span' : 'minimum-vertical-separation-over-overlapping-xy-triangles',
           limitations: ['One explicit frame and the two selected evaluated mesh sets only.',
             'Does not certify physics stability, Euclidean minimum clearance, other scene objects, shader displacement or an animation range.'] }
       },
@@ -176,7 +184,7 @@ export async function applySurfacePlacement(transaction, request, { signal } = {
     return await transaction._applyScenePatch({ projectId: request.projectId, baseRevision: request.baseRevision,
       idempotencyKey: key, saveCheckpoint: true, renderPreview: request.renderPreview,
       operations: [{ op: 'entity.transform.update', entityId: subject.id, location: nextLocation }],
-      note: `Place ${subject.id} on ${request.supportEntityId} at frame ${request.frame}` },
+      note: `Place ${subject.id} ${request.alignMode === 'flush-wall' ? `against ${request.supportEntityId} (${request.wallAxis})` : `on ${request.supportEntityId}`} at frame ${request.frame}` },
     { signal, surfacePlacement, verifyNativeSource, previewFrame: request.frame, cameraId: request.cameraId })
   } finally { removeTree(scratch) }
 }

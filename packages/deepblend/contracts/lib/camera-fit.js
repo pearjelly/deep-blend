@@ -23,6 +23,7 @@ export function validateCameraFitSelection(request) {
       new Set(request.assetInstanceIds).size !== request.assetInstanceIds.length) invalid('assetInstanceIds must name distinct selected asset roots.')
   if (!id(request.cameraId) || !id(request.fittedCameraId) || request.cameraId === request.fittedCameraId) invalid('select a source camera and a distinct new camera ID.')
   if (!integer(request.frame, 0, 1_000_000) || !Number.isFinite(request.margin) || request.margin < 0 || request.margin > .25 || !hash(request.checkpointSha256)) invalid('an explicit frame, margin from 0 to 0.25 and pinned checkpoint are required.')
+  if (request.framingMode !== undefined && !['exterior', 'interior'].includes(request.framingMode)) invalid('framingMode must be "exterior" or "interior".')
   const baseline = request.baselineCheckpointPath !== undefined || request.baselineCheckpointSha256 !== undefined
   if (baseline && (typeof request.baselineCheckpointPath !== 'string' || !request.baselineCheckpointPath || !hash(request.baselineCheckpointSha256))) invalid('candidate verification requires both the baseline checkpoint path and SHA256.')
   if (baseline && request.photography !== undefined) invalid('photography sampling requires a saved source, not a fitted candidate.')
@@ -35,16 +36,22 @@ function optics(v) {
     (v.fStop === undefined || positive(v.fStop))
 }
 const opticalKeys = ['lens', 'sensorWidth', 'sensorHeight', 'sensorFit', 'shift', 'clipping', 'fStop']
+const invariantOpticalKeys = ['sensorWidth', 'sensorHeight', 'sensorFit', 'shift', 'clipping', 'fStop']
 
 export function verifyCameraFitReport(report, request) {
   validateCameraFitSelection(request)
   const candidate = request.baselineCheckpointPath !== undefined
+  const interior = request.framingMode === 'interior'
   if (!only(report, ['schemaVersion', 'entityIds', 'assetInstanceIds', 'frame', 'cameraId', 'fittedCameraId', 'margin',
+    ...(request.framingMode === undefined ? [] : ['framingMode']),
+    ...(interior && !candidate ? ['interiorConstraint'] : []),
     'checkpointSha256', 'checkpointUnchanged', 'blenderVersion', 'members', 'view', 'camera', candidate ? 'baselineVerification' : 'proposal', ...(request.photography === undefined ? [] : ['photography'])]) ||
       Buffer.byteLength(JSON.stringify(report)) > CAMERA_FIT_LIMITS.reportBytes || report.schemaVersion !== CAMERA_FIT_VERSION ||
       !same(report.entityIds, request.entityIds) || !same(report.assetInstanceIds, request.assetInstanceIds) ||
       report.frame !== request.frame || report.cameraId !== request.cameraId || report.fittedCameraId !== request.fittedCameraId ||
-      report.margin !== request.margin || report.checkpointSha256 !== request.checkpointSha256 || report.checkpointUnchanged !== true ||
+      report.margin !== request.margin ||
+      (request.framingMode !== undefined && report.framingMode !== request.framingMode) ||
+      report.checkpointSha256 !== request.checkpointSha256 || report.checkpointUnchanged !== true ||
       typeof report.blenderVersion !== 'string' || !report.blenderVersion || !Array.isArray(report.members) || report.members.length !== request.entityIds.length) fail('the native report differs from the selected frame, source or complete selection.')
   if (request.photography !== undefined) verifyPhotographySnapshot(report.photography, request.photography)
   const view = report.view, camera = report.camera
@@ -89,11 +96,24 @@ export function verifyCameraFitReport(report, request) {
         b.maxVertexErrorMeters < 0 || b.maxVertexErrorMeters > b.toleranceMeters || !integer(b.originalObjectCount, 1, 100_000)) fail('the candidate does not verify its pinned native baseline.')
   } else {
     const p = report.proposal
+    const opticsMatch = interior
+      ? invariantOpticalKeys.every(k => same(p[k], camera[k])) && positive(p.lens) && p.lens <= camera.lens + 1e-6 && p.lens >= 12
+      : opticalKeys.every(k => same(p[k], camera[k]))
     if (!only(p, ['id', 'role', ...opticalKeys, 'transform', 'focusDistance']) || p.id !== request.fittedCameraId || p.role !== 'detail' ||
-        !optics(p) || opticalKeys.some(k => !same(p[k], camera[k])) ||
+        !optics(p) || !opticsMatch ||
         !only(p.transform, ['location', 'rotationEuler', 'scale']) || !vector(p.transform.location) ||
         !vector(p.transform.rotationEuler) || !same(p.transform.scale, [1, 1, 1]) ||
         (p.fStop === undefined ? p.focusDistance !== undefined : !positive(p.focusDistance))) fail('the proposed static camera does not preserve the measured optics.')
+    if (interior && report.interiorConstraint !== undefined) {
+      const ic = report.interiorConstraint
+      if (!only(ic, ['wallClamped', 'wallHitEntityId', 'wallDistanceMeters', 'originalLens', 'adjustedLens']) ||
+          typeof ic.wallClamped !== 'boolean' ||
+          !(ic.wallHitEntityId === null || typeof ic.wallHitEntityId === 'string') ||
+          !(ic.wallDistanceMeters === null || (Number.isFinite(ic.wallDistanceMeters) && ic.wallDistanceMeters > 0)) ||
+          !positive(ic.originalLens) || !positive(ic.adjustedLens)) {
+        fail('invalid interior wall-constraint summary.')
+      }
+    }
   }
   return report
 }
