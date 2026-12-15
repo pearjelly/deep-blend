@@ -31,13 +31,8 @@ bash deepblend/tests/run-all.sh   # 完整验收；需要 Blender，耗时取决
 `ERR_MODULE_NOT_FOUND`——2026-09-14 profile 重装后就发生过一次，16 个绿色套件变成了
 16 个 import 错误。详见 `deepblend/docs/milestone-status.md` §14。
 
-基准开发锁使用 DSH `0.1.5-rc.2`。兼容性验收使用 `0.2.1-rc.1` 和 `0.2.2-rc.5` 的独立依赖锁，位于 `deepblend/development/compatibility/`。后者需要 Node.js 24.9.0 或更高版本。适配记录见 `deepblend/docs/deepseek-1017.md`。
-`npm install -g @deepseek-ai/dsh@0.1.5-rc.2`。
-
-新版隔离运行时使用 `deepblend/tools/install-modern-compatibility.mjs`：设定
-`DEEPBLEND_DSH_ROOT="$PWD/.tools/dsh-021"` 后运行 `npm run compatibility:setup`，
-或以 `npm run compatibility:check` 只读核对锁与已安装版本。脚本只接受该隔离目录，
-不修改个人 DSH；SDK 与工作区链接继续按上方命令准备。CI 使用同一个入口。
+基准开发锁使用 DSH `0.3.0-rc.2`（需 Node.js `^24.22.3 || >=26.13.1`），`npm run dev:setup` 会按 `deepblend/development/runtime/` 安装并与工作区链接；旧的 `0.1.5-rc.2` 与 `0.2.x` 兼容锚点已精简移除。如需全局安装：
+`npm install -g @deepseek-ai/dsh@0.3.0-rc.2 @deepseek-ai/dsh-subprocess-local@0.3.0-rc.2 @deepseek-ai/dsh-attachment-local@0.3.0-rc.2`（历史适配记录见 `deepblend/docs/deepseek-1017.md`）。
 
 ---
 
@@ -110,7 +105,7 @@ Mesa 或干净克隆步骤，不能替代整个 workflow 的验收。D96 曾通�
 
 ```bash
 WORK=$(mktemp -d); git clone --quiet . "$WORK"
-docker run --rm -v "$WORK":/src -w /src node:22-bookworm-slim bash -lc '
+docker run --rm -v "$WORK":/src -w /src node:24-bookworm-slim bash -lc '
   apt-get update -qq && apt-get install -y -qq python3 git
   node deepblend/tools/development.mjs setup
   export DEEPBLEND_DSH_ROOT="$PWD/.tools/dsh"

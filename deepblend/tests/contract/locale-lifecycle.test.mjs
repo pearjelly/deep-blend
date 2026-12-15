@@ -47,9 +47,9 @@ test('mounted React panel updates on zh/en switches and unknown locale falls bac
   const panel = env.mount(env.seat('main'))
   t.after(panel.unmount)
   await flush()
-  dsh.locale.addLanguage({ id: 'fr', label: 'Français', fallback: 'en' })
+  dsh.locale.addLanguage({ id: 'eo', label: 'Esperanto', fallback: 'en' })
   const states = [], requests = env.requests.length
-  for (const locale of ['zh', 'en', 'zh', 'fr']) {
+  for (const locale of ['zh', 'en', 'zh', 'eo']) {
     dsh.locale.setLocale(locale)
     await flush()
     const text = textOf(panel.tree)
@@ -59,7 +59,7 @@ test('mounted React panel updates on zh/en switches and unknown locale falls bac
   assert.match(states[1].text, /Start/)
   assert.match(states[2].text, /开始/)
   assert.match(states[3].text, /Start/)
-  assert.equal(states[3].lang, 'fr', 'the plugin must not overwrite DSH preference to force its fallback')
+  assert.equal(states[3].lang, 'eo', 'the plugin must not overwrite DSH preference to force its fallback')
   assert.equal(env.requests.length, requests)
 })
 

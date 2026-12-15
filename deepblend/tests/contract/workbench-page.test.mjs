@@ -355,7 +355,7 @@ const hostModule = await import('@deepblend/dsh-blender-ui')
   check('the document mounts through this bundle\'s own entry point',
     document.includes('bundle.mountStandalone(root)'))
   check('the document builds the module system from the boot graph, not from a second copy of anything',
-    document.includes('window.__ModuleLoader__.create({ boot: window.__DSH_BOOT__, staticModules: {} })'))
+    document.includes('window.__ModuleLoader__.create({ boot: window.__DSH_BOOT__, staticModules: [] })'))
   check('the document reserves the element it mounts into',
     document.includes(`id="${hostModule.WORKBENCH_PAGE_ROOT_ID}"`))
   check('the document carries no workbench markup of its own: one empty root and the bootstrap',
@@ -372,7 +372,7 @@ const hostModule = await import('@deepblend/dsh-blender-ui')
  *
  * This is the load-bearing assertion of the whole design. The console supplies
  * React as a platform seed word; the standalone page supplies no seed at all
- * (`staticModules: {}`). If the workbench core reached for React — at factory
+ * (`staticModules: []`). If the workbench core reached for React — at factory
  * time, or from inside a view — the standalone page would not render, and this
  * call is where that shows up instead of on a blank full-screen page.
  */

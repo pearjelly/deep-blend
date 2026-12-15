@@ -96,8 +96,8 @@ test('the manual gives the upgrade as two commands in order, and says why one is
 
   const blocks = [...section.matchAll(/```(?:bash|sh)?\n([\s\S]*?)```/g)].map(match => match[1])
   const commands = blocks.join('\n')
-  const remove = commands.indexOf('plugin remove')
-  const add = commands.indexOf('plugin add')
+  const remove = commands.search(/dsh plugin (?:--profile \S+ )?remove\b/)
+  const add = commands.search(/dsh plugin (?:--profile \S+ )?add\b/)
   assert.ok(remove >= 0, 'the upgrade section does not name the remove command')
   assert.ok(add >= 0, 'the upgrade section does not name the add command')
   assert.ok(remove < add, 'the upgrade section lists add before remove, and the order is the instruction')

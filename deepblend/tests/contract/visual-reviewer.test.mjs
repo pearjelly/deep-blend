@@ -35,7 +35,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 import { BlenderError, BlenderErrorCode } from '@deepblend/dsh-blender-contracts'
-import BlenderStudio, { StudioConfig, buildReviewerPrompt, parseReviewerAnswer } from '@deepblend/dsh-blender-host'
+import BlenderStudio, { StudioConfig, VISUAL_REVIEW_TOKEN_BUDGET, buildReviewerPrompt, parseReviewerAnswer } from '@deepblend/dsh-blender-host'
 
 const results = []
 function check(name, ok, detail) {
@@ -277,10 +277,23 @@ check('the model is sent one message holding the prompt AND the sheet, not the p
 // AND THE SHIPPED DEFAULT IS NAMED HERE, so a change to it is a visible edit rather than a silent
 // one — the value itself is checked against a live catalog by `visual-review-live-probe.mjs`, which
 // is the only place that can know what the provider serves today.
-check('the shipped default names a model, and the reviewer does not invent one when config is silent',
+check('the shipped default names a model and 256K multi-image review token budget with safe bounds',
   typeof StudioConfig({ workspaceRoot }).visualReviewModel === 'string' &&
-  StudioConfig({ workspaceRoot }).visualReviewModel.length > 0,
-  StudioConfig({ workspaceRoot }).visualReviewModel)
+  StudioConfig({ workspaceRoot }).visualReviewModel.length > 0 &&
+  StudioConfig({ workspaceRoot }).visualReviewMaxTokens === VISUAL_REVIEW_TOKEN_BUDGET.default &&
+  VISUAL_REVIEW_TOKEN_BUDGET.default === 256_000 &&
+  VISUAL_REVIEW_TOKEN_BUDGET.max === 393_216,
+  { model: StudioConfig({ workspaceRoot }).visualReviewModel, maxTokens: StudioConfig({ workspaceRoot }).visualReviewMaxTokens })
+
+// Safe boundary checks: non-positive, fractional or over-ceiling budgets must be rejected.
+for (const invalidBudget of [0, -1, 1.5, VISUAL_REVIEW_TOKEN_BUDGET.max + 1]) {
+  let rejected = false
+  try { StudioConfig({ workspaceRoot, visualReviewMaxTokens: invalidBudget }) } catch { rejected = true }
+  check(`rejects out-of-range visualReviewMaxTokens (${invalidBudget})`, rejected)
+}
+check('accepts explicit visualReviewMaxTokens within safe bounds (1 and ceiling)',
+  StudioConfig({ workspaceRoot, visualReviewMaxTokens: VISUAL_REVIEW_TOKEN_BUDGET.min }).visualReviewMaxTokens === 1 &&
+  StudioConfig({ workspaceRoot, visualReviewMaxTokens: VISUAL_REVIEW_TOKEN_BUDGET.max }).visualReviewMaxTokens === VISUAL_REVIEW_TOKEN_BUDGET.max)
 
 // ---------------------------------------------------------------------------
 // The route is checked BEFORE anything is spent
@@ -379,7 +392,7 @@ check('a model call that FAILS is reported with the provider\'s own message and 
   errored?.message)
 
 const empty = await refusalFrom(studioWith({
-  llm: llmService([{ type: 'usage', usage: { inputTokens: 1200, outputTokens: 24000 } }, { type: 'finish', reason: { kind: 'length' } }]),
+  llm: llmService([{ type: 'usage', usage: { inputTokens: 1200, outputTokens: VISUAL_REVIEW_TOKEN_BUDGET.default } }, { type: 'finish', reason: { kind: 'length' } }]),
 }))
 check('an EMPTY answer is a failure, not a review with nothing to say',
   empty instanceof BlenderError && empty.code === code('RUNTIME_UNAVAILABLE') &&
@@ -387,7 +400,7 @@ check('an EMPTY answer is a failure, not a review with nothing to say',
   empty?.message)
 check('and the empty-answer failure carries what the model route actually did, so it can be diagnosed',
   empty.detail?.finish === 'length' && empty.detail?.chunkCount === 2 &&
-  empty.detail?.usage?.outputTokens === 24000 && empty.message.includes('finish=length, chunks=2, types=usage/finish'),
+  empty.detail?.usage?.outputTokens === VISUAL_REVIEW_TOKEN_BUDGET.default && empty.message.includes('finish=length, chunks=2, types=usage/finish'),
   empty?.detail)
 check('whitespace is as empty as nothing: a reply of spaces does not become an approval',
   (await refusalFrom(studioWith({ llm: llmService([{ type: 'text-delta', text: '   \n  ' }, { type: 'finish', reason: { kind: 'stop' } }]) }))) !== null)
@@ -418,9 +431,10 @@ check('comparison instructions identify candidate and baseline and do not invent
     { type: 'finish', reason: { kind: 'stop' } },
   ]) }).createVisualReviewer()({ ...reviewerRequest, baselineReview: { revision: 'r0001' }, baselineSheetPng: baselinePng })
   const content = streamed.at(-1).messages[0].content
-  check('a comparison uploads both real sheets in documented order',
+  check('a comparison uploads both real sheets in documented order and forwards the 256K budget',
     savedImages.length === beforeImages + 2 && savedImages.at(-1).name === 'baseline-r0001.png' &&
     content.filter(part => part.type === 'image').length === 2 &&
+    streamed.at(-1).maxTokens === VISUAL_REVIEW_TOKEN_BUDGET.default &&
     Buffer.compare(savedImages.at(-1).data, baselinePng) === 0)
   check('the artistic assessment survives the model response parser',
     result.artistic.dimensions.geometry.evidence === artistic.dimensions.geometry.evidence)

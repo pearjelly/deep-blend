@@ -116,7 +116,7 @@ export function assertSnapshotHttpRequest(request, feature = 'Editable snapshots
  *   1. `__DSH_BOOT_READY__` — the tail injection, resolved once the boot rows
  *      have run. Awaiting it is what makes this script safe wherever the
  *      injection table happens to be spliced.
- *   2. `create({ boot: __DSH_BOOT__, staticModules: {} })` — the SAME module
+ *   2. `create({ boot: __DSH_BOOT__, staticModules: [] })` — the SAME module
  *      system the console builds, over the SAME graph global. The seed is empty
  *      because this page supplies no platform modules: React is a console seed
  *      word, the workbench core does not use it, and `client.js` reads it lazily
@@ -139,7 +139,7 @@ export function workbenchPageBootstrap(rootId, language = 'zh') {
   const root = document.getElementById(${JSON.stringify(rootId)})
   try {
     await globalThis.__DSH_BOOT_READY__?.promise
-    const modules = window.__ModuleLoader__.create({ boot: window.__DSH_BOOT__, staticModules: {} })
+    const modules = window.__ModuleLoader__.create({ boot: window.__DSH_BOOT__, staticModules: [] })
     const ownsBundleClient = (window.__DSH_BOOT__.entries || []).some(entry => entry.id === '@deepblend/dsh-blender-bundle')
     const bundle = ownsBundleClient
       ? await modules.import('@deepblend/dsh-blender-bundle')
@@ -240,6 +240,7 @@ export default class BlenderUiHost extends Service {
     assertKnownConfigKeys(UiConfig, config, 'deepblend-blender-ui')
     this.config = config
     this._routeDisposer = null
+    this._connection = null
     // Kept for ONE reason: the standalone page document has to be rendered
     // through `webServer.renderIndex`, which is what splices the boot injections
     // (`window.__ModuleLoader__`, `window.__DSH_BOOT__`, the bootstrap batch) into
@@ -255,17 +256,33 @@ export default class BlenderUiHost extends Service {
 
     ctx.inject(['webServer', 'connection'], (serverCtx) => {
       this._webServer = serverCtx.webServer
+      this._connection = serverCtx.connection
+      // DSH 0.3 HostConnectionService.admit reads `this.authentication`, which
+      // Cordis's traceable service proxy gates on `connection.authentication`.
+      // Bind it when present (real DSH 0.3) without blocking stub-connection tests.
+      const releaseAuth = serverCtx.inject(['connection.authentication'], (authCtx) => {
+        this._connection = authCtx.connection
+        return () => {
+          if (this._connection === authCtx.connection) this._connection = serverCtx.connection
+        }
+      })
       // Route registration belongs to this fiber, so unmounting the row removes
       // the route (SPEC §4.4 / lifecycle: every side effect is reversible).
+      // WebServer 0.3 defaults to plain-text 401 before handler execution;
+      // keeping route auth at 'anonymous' preserves Host/Origin checks while
+      // letting _allowHttp admit owner Peers and emit DeepBlend's JSON errors.
       const dispose = serverCtx.webServer.register({
         kind: 'prefix',
         path: UI_ROUTE_PREFIX,
-        handler: (request, response) => this._handle(request, response),
+        auth: 'anonymous',
+        handler: (request, response, peer) => this._handle(request, response, peer),
       })
       this._routeDisposer = dispose
       return () => {
         this._routeDisposer = null
+        this._connection = null
         this._webServer = null
+        releaseAuth()
         dispose()
       }
     })
@@ -277,30 +294,40 @@ export default class BlenderUiHost extends Service {
   }
 
   /** Use DSH's own authority/session checks before any Host, body or byte access. */
-  _allowHttp(request, response, page) {
+  _allowHttp(request, response, page, preadmittedPeer) {
     let rejection = 503
     let peer
     try {
-      const connection = this.ctx.get('connection')
+      const connection = this._connection ?? this.ctx.get('connection')
       if (typeof connection?.admit === 'function') {
         const admission = connection.admit(request)
         peer = admission?.peer
         rejection = admission?.rejection !== undefined ? admission.rejection
           : peer?.principal?.kind === 'owner' ? undefined : 403
-      } else if (typeof connection?.requestRejection === 'function') {
-        // The supported legacy host admits only its signed owner-browser cookie.
-        rejection = connection.requestRejection(request)
-      }
-      if (rejection !== undefined && rejection !== 401 && rejection !== 403) rejection = 503
-      if (page && rejection !== 403 && rejection !== 503) {
-        if (typeof connection?.authorizeIndex !== 'function') rejection = 503
-        else {
+        if (page && rejection !== 403 && rejection !== 503 && typeof connection?.authorizeIndex === 'function') {
           const allowed = connection.authorizeIndex(request, response)
           // DSH owns the response after false, including asynchronous compression.
           if (allowed === false) return false
           if (allowed !== true) rejection = 503
         }
+      } else if (preadmittedPeer !== undefined) {
+        peer = preadmittedPeer
+        rejection = peer?.principal?.kind === 'owner' ? undefined : 403
+      } else if (typeof connection?.requestRejection === 'function') {
+        // The supported legacy host admits only its signed owner-browser cookie.
+        rejection = connection.requestRejection(request)
+        if (rejection !== undefined && rejection !== 401 && rejection !== 403) rejection = 503
+        if (page && rejection !== 403 && rejection !== 503) {
+          if (typeof connection?.authorizeIndex !== 'function') rejection = 503
+          else {
+            const allowed = connection.authorizeIndex(request, response)
+            // DSH owns the response after false, including asynchronous compression.
+            if (allowed === false) return false
+            if (allowed !== true) rejection = 503
+          }
+        }
       }
+      if (rejection !== undefined && rejection !== 401 && rejection !== 403) rejection = 503
     } catch {
       // Authentication failures must not disclose provider messages or credentials.
       rejection = 503
@@ -328,10 +355,10 @@ export default class BlenderUiHost extends Service {
    * @param {import('node:http').ServerResponse} response
    * @returns {Promise<void>}
    */
-  async _handle(request, response) {
+  async _handle(request, response, peer) {
     const url = new URL(request.url ?? '/', 'http://localhost')
     const method = request.method ?? 'GET'
-    const access = this._allowHttp(request, response, method === 'GET' && url.pathname === WORKBENCH_PAGE_ROUTE)
+    const access = this._allowHttp(request, response, method === 'GET' && url.pathname === WORKBENCH_PAGE_ROUTE, peer)
     if (!access) return
 
     const matched = matchUiRoute(method, url.pathname)

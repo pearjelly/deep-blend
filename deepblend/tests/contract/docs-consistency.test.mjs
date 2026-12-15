@@ -863,12 +863,12 @@ test('every service name a document shows is one the product declares', () => {
 // ---------------------------------------------------------------------------
 //
 // `dsh-baseline.md` is the compatibility anchor document, and it shows the profile manifest a `dsh` deployment
-// creates — name, `private`, the two bundles, `patchReload`. A harness upgrade that renamed a field would leave the
+// creates — name, `private`, the two bundles (DSH 0.3.0-rc.2 dropped `patchReload`). A harness upgrade that renamed a field would leave the
 // anchor describing a shape the deployment no longer produces, and nothing would notice, because the document is
 // not executed.
 //
-// MEASURED against the real profile: `name` is "dsh-profile-web", `private` is true, `patchReload` is "live", and
-// the bundles are the two the quote shows (the real profile also carries this plugin, prepended by the installer —
+// MEASURED against the real profile: `name` is "dsh-profile-web", `private` is true, and
+// the bundles are the two the quote shows (the real profile also carries this plugin, appended by the installer —
 // the quote is the pristine state, which is what a reader comparing their own fresh profile would see).
 //
 // The check builds a profile the way the deployment does — `dsh plugin add` into a throwaway DSH_HOME — and
@@ -881,7 +881,7 @@ test('the profile manifest dsh-baseline.md quotes is the shape a profile has', {
 
   const home = mkdtempSync(join(tmpdir(), 'deepblend-profile-shape-'))
   try {
-    const installed = spawnSync('dsh', ['plugin', 'add', join(ROOT, 'packages', 'deepblend', 'bundle'), '--workspace-root', '--profile', 'web'], {
+    const installed = spawnSync('dsh', ['plugin', '--profile', 'web', 'add', join(ROOT, 'packages', 'deepblend', 'bundle'), '--workspace-root'], {
       cwd: ROOT, encoding: 'utf8', env: { ...process.env, DSH_HOME: home }, timeout: 300_000,
     })
     assert.equal(installed.status, 0, `creating the profile failed:\n${installed.stdout}${installed.stderr}`)

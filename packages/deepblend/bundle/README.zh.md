@@ -83,7 +83,7 @@ dsh plugin --profile web add 'github:pearjelly/deep-blend#path:/packages/deepble
 ```
 
 重启 `dsh web`，在新会话中选择 **DeepBlend Studio** 预设，然后从侧栏打开 Blender 工作台。
-需要 Node.js **22.23.3 或更新版本**、DSH **0.1.5-rc.2**、Blender **5.2.1**；MP4 交付另需 FFmpeg 和 ffprobe。
+需要 Node.js **24.22.3 或更新版本**（或 >=26.13.1）、DSH **0.3.0-rc.2**、Blender **5.2.1**；MP4 交付另需 FFmpeg 和 ffprobe。
 macOS arm64 可使用受管 Blender 安装器，其他平台需自行安装并配置 `blenderPath`。
 完整步骤见[安装指南](https://github.com/pearjelly/deep-blend/blob/main/deepblend/docs/quick-start.md)。
 
@@ -123,4 +123,4 @@ macOS arm64 可使用受管 Blender 安装器，其他平台需自行安装并�
 预览读取绑定所选作品，失败后可明确刷新并保留编辑；见[预览恢复](../../../deepblend/docs/preview-recovery.md)。
 
 
-DSH 0.2.1-rc.1 与旧锚点 0.1.5-rc.2 均受支持。新版模式注册、模型图像输入与实测边界见[1017 适配记录](https://github.com/pearjelly/deep-blend/blob/main/deepblend/docs/deepseek-1017.md)。
+最低支持 DSH **0.3.0-rc.2**（适配 DeepSeek-V4.1-Flash-1214 与原生 Messages 协议；旧 `0.1.5-rc.2` / `0.2.x` 锚点已移除）。历史适配记录见[1017 适配记录](https://github.com/pearjelly/deep-blend/blob/main/deepblend/docs/deepseek-1017.md)。

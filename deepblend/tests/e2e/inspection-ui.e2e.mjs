@@ -104,9 +104,8 @@ try {
   // Verify selectable, successfully mounted product/dev presets before the
   // standalone workbench. This exercises directory discovery and declarations.
   await page.goto(server.url); await dismissFirstRunDialogs(page)
-  if (process.env.DEEPBLEND_DSH_COMPAT_VERSION === '0.2.2-rc.5') {
-    // The latest Harness hides broken presets in the picker. Its roster also
-    // carries the activation problem, which a screenshot cannot show there.
+  {
+    // Verify the current Harness registry activates both shipped DeepBlend presets.
     const method = 'agentPresets/list'
     const message = { type: 'client-request', rpcId: randomUUID(), method, payload: { args: {} } }
     const result = await page.evaluate(`(async () => {

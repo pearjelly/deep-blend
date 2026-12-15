@@ -152,11 +152,14 @@ export function apply(ctx, config) {
         static inject = ['agentPresets']
         constructor(ctx) { this.ctx = ctx }
         async *[Service.init]() {
-          const { entryListSchema } = await import('@deepseek-ai/cordis-plugin-include')
+          const include = await import('@deepseek-ai/cordis-plugin-include')
           const { load } = await import('js-yaml')
           const directory = join(PRESET_SOURCE, id)
           const metadata = load(readFileSync(join(directory, 'preset.yml'), 'utf8'))
-          const plugins = load(readFileSync(join(directory, 'agent.cordis.yml'), 'utf8'), { schema: entryListSchema })
+          const composition = readFileSync(join(directory, 'agent.cordis.yml'), 'utf8')
+          const plugins = typeof include.parseEntryYaml === 'function'
+            ? include.parseEntryYaml(composition)
+            : load(composition, { schema: include.entryListSchema })
           // Modern Harness scopes web tools per preset, so the product mode
           // declares reference search alongside its read-only project tools.
           if (!plugins.some(row => row.id === 'tool-web')) plugins.push({

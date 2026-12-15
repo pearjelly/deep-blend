@@ -447,7 +447,8 @@ try {
     .replace(/(?:\r?\n)?\/\/# sourceMappingURL=[^\r\n]*(?:\r?\n)?$/, '')
   if (!clientSource.endsWith('\n')) clientSource += '\n'
   const clientUrl = provenance.row.url
-  const mapUrl = clientUrl.replace(/\/client\.js(?=&rev=)/, '/client.js.map')
+  // DSH 0.3 emits the script trailer relative to `/plugins/` (`??<pkg>/client.js.map&rev=...`).
+  const mapUrl = clientUrl.replace(/^plugins\//, '').replace(/\/client\.js(?=&rev=)/, '/client.js.map')
   const expectedClientResponse = Buffer.from(`${clientSource};\n//# sourceMappingURL=${mapUrl}\n`)
   const clientResponse = await fetch(new URL(clientUrl, base), { signal: AbortSignal.timeout(10000) })
   const servedClientBytes = Buffer.from(await clientResponse.arrayBuffer())

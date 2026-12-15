@@ -376,7 +376,7 @@ test('delivery, editing and upload share a separate runtime with bounded steps',
   assert.ok(codecs?.includes('ffmpeg -version') && codecs.includes('ffprobe -version'), 'codec readiness must verify both executables')
   assert.match(job, /uses: actions\/cache@v4/)
   const cacheKey = "hashFiles('deepblend/tools/ci-runtime-pins.json', 'deepblend/tools/ci-fonts.mjs', 'deepblend/tools/prepare-ci-linux.mjs')"
-  for (const name of ['linux-render-browser-smoke', 'linux-cup-parameter-smoke', 'harness-021-compatibility', 'linux-render-photography-browser']) {
+  for (const name of ['linux-render-browser-smoke', 'linux-cup-parameter-smoke', 'linux-render-photography-browser']) {
     assert.ok(workflowJob(name).includes(cacheKey), `${name} must invalidate the font cache when its preparation changes`)
   }
   assert.ok(!job.includes('continue-on-error:'), 'native failures must fail their job')
@@ -439,20 +439,15 @@ test('paired lamp geometry and saved liner pixels are covered by full acceptance
 })
 
 
-test('modern Harness has a separate locked runtime and exercises real preset selection and delivery', () => {
-  const modern = workflow.split('  harness-021-compatibility:')[1]
-  assert.ok(modern, 'missing independent modern-host job')
-  assert.doesNotMatch(modern.split('    steps:')[0], /DEEPBLEND_SDK_TOOLCHAIN_ROOT:/, 'a nonexistent explicit SDK root prevents the managed installer from creating it')
-  assert.match(modern, /node deepblend\/tools\/install-modern-compatibility\.mjs/)
-  const installer = readFileSync(join(ROOT, 'deepblend/tools/install-modern-compatibility.mjs'), 'utf8')
-  assert.match(modern, /DEEPBLEND_DSH_COMPAT_VERSION: \$\{\{ matrix\.version \}\}/)
-  for (const [version, target] of [['0.2.1-rc.1', 'dsh-021'], ['0.2.2-rc.5', 'dsh-022']]) {
-    assert.ok(modern.includes(`version: '${version}'`))
-    assert.ok(installer.includes(`['${version}', '${target}']`))
-    assert.ok(existsSync(join(ROOT, 'deepblend/development/compatibility', `dsh-${version}`, 'package-lock.json')))
+test('CI targets the unified DSH 0.3.0-rc.2 baseline without legacy compatibility jobs', () => {
+  assert.equal(dshPin.version, '0.3.0-rc.2')
+  assert.doesNotMatch(workflow, /harness-021-compatibility:/)
+  assert.doesNotMatch(workflow, /install-modern-compatibility\.mjs/)
+  assert.equal(existsSync(join(ROOT, 'deepblend/tools/install-modern-compatibility.mjs')), false)
+  assert.equal(existsSync(join(ROOT, 'deepblend/development/compatibility')), false)
+  const pins = JSON.parse(readFileSync(join(ROOT, 'deepblend/tools/ci-runtime-pins.json')))
+  assert.equal(pins.node, '24.22.3')
+  for (const suite of ['e2e/inspection-ui.e2e.mjs', 'e2e/http-access.e2e.mjs', 'e2e/trivet-spacing-ui.e2e.mjs']) {
+    assert.ok(workflow.includes(suite), `missing baseline Linux smoke ${suite}`)
   }
-  assert.ok(installer.includes("['ci', '--prefix'"))
-  for (const suite of ['composition/tool-plane.e2e.mjs', 'composition/tool-plane-m2.e2e.mjs', 'composition/tool-plane-m3.e2e.mjs', 'e2e/inspection-ui.e2e.mjs', 'e2e/trivet-spacing-ui.e2e.mjs', 'e2e/http-access.e2e.mjs']) assert.ok(modern.includes(suite), `missing actual modern-host exercise ${suite}`)
-  assert.match(modern, /if: always\(\)/)
-  assert.match(modern, /harness-\$\{\{ matrix\.evidence \}\}-\$\{\{ github.run_id/)
 })

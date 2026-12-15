@@ -229,7 +229,7 @@ test('third-party runtime dependencies are limited to reviewed image, preset and
   }
 })
 
-test('both runtime locks preserve the reviewed ZIP dependency graph and its licence inventory', () => {
+test('runtime lock preserves the reviewed ZIP dependency graph and its licence inventory', () => {
   const reviewed = {
     yazl: { version: '3.3.1', dependencies: { 'buffer-crc32': '^1.0.0' } },
     yauzl: { version: '3.4.0', dependencies: { pend: '~1.2.0' } },
@@ -245,28 +245,22 @@ test('both runtime locks preserve the reviewed ZIP dependency graph and its lice
     assert.ok(cells[5].includes(`${name}/package.json`) && cells[5].includes(`${name}/LICENSE`),
       `${name}: the inventory must identify the original manifest and licence`)
   }
-  const graphs = []
-  for (const directory of ['deepblend/development/runtime', 'deepblend/development/compatibility/dsh-0.2.1-rc.1', 'deepblend/development/compatibility/dsh-0.2.2-rc.5']) {
-    const manifest = JSON.parse(readFileSync(join(ROOT, directory, 'package.json'), 'utf8'))
-    const lock = JSON.parse(readFileSync(join(ROOT, directory, 'package-lock.json'), 'utf8'))
-    for (const name of ['yazl', 'yauzl']) {
-      assert.equal(manifest.dependencies[name], reviewed[name].version, `${directory}: direct ZIP dependency changed`)
-      assert.equal(lock.packages[''].dependencies[name], reviewed[name].version, `${directory}: root lock differs`)
-    }
-    const graph = {}
-    for (const [name, expected] of Object.entries(reviewed)) {
-      const entry = lock.packages[`node_modules/${name}`]
-      assert.ok(entry, `${directory}: missing ${name}`)
-      assert.equal(entry.version, expected.version, `${directory}: ${name} version needs review`)
-      assert.deepEqual(entry.dependencies ?? {}, expected.dependencies, `${directory}: ${name} dependency graph needs review`)
-      assert.deepEqual(entry.optionalDependencies ?? {}, {}, `${directory}: ${name} has an unreviewed optional dependency`)
-      assert.equal(entry.resolved, `https://registry.npmjs.org/${name}/-/${name}-${expected.version}.tgz`)
-      assert.match(entry.integrity, /^sha512-[A-Za-z0-9+/]+={0,2}$/)
-      graph[name] = { version: entry.version, dependencies: entry.dependencies ?? {}, resolved: entry.resolved, integrity: entry.integrity }
-    }
-    graphs.push(graph)
+  const directory = 'deepblend/development/runtime'
+  const manifest = JSON.parse(readFileSync(join(ROOT, directory, 'package.json'), 'utf8'))
+  const lock = JSON.parse(readFileSync(join(ROOT, directory, 'package-lock.json'), 'utf8'))
+  for (const name of ['yazl', 'yauzl']) {
+    assert.equal(manifest.dependencies[name], reviewed[name].version, `${directory}: direct ZIP dependency changed`)
+    assert.equal(lock.packages[''].dependencies[name], reviewed[name].version, `${directory}: root lock differs`)
   }
-  for (const graph of graphs.slice(1)) assert.deepEqual(graphs[0], graph, 'the runtime locks must resolve the same reviewed ZIP package bytes')
+  for (const [name, expected] of Object.entries(reviewed)) {
+    const entry = lock.packages[`node_modules/${name}`]
+    assert.ok(entry, `${directory}: missing ${name}`)
+    assert.equal(entry.version, expected.version, `${directory}: ${name} version needs review`)
+    assert.deepEqual(entry.dependencies ?? {}, expected.dependencies, `${directory}: ${name} dependency graph needs review`)
+    assert.deepEqual(entry.optionalDependencies ?? {}, {}, `${directory}: ${name} has an unreviewed optional dependency`)
+    assert.equal(entry.resolved, `https://registry.npmjs.org/${name}/-/${name}-${expected.version}.tgz`)
+    assert.match(entry.integrity, /^sha512-[A-Za-z0-9+/]+={0,2}$/)
+  }
 })
 
 test('source files exclude external binaries and published images have declared provenance', () => {

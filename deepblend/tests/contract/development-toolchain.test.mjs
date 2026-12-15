@@ -53,7 +53,7 @@ test('an explicit SDK root is authoritative and missing or mismatched tools are 
 
 test('an external DSH without the locked SDK tools selects a separate managed directory', t => {
   const directory=project(t), deployment=join(directory,'external')
-  write(join(deployment,'node_modules/@deepseek-ai/dsh/package.json'),{version:'0.1.5-rc.2'})
+  write(join(deployment,'node_modules/@deepseek-ai/dsh/package.json'),{version:'0.3.0-rc.2'})
   assert.equal(resolveSdkToolchain(directory,{DEEPBLEND_DSH_ROOT:deployment}),join(directory,'.tools/sdk'))
   write(join(deployment,'node_modules/typescript/package.json'),{version:'7.0.2'})
   assert.equal(resolveSdkToolchain(directory,{DEEPBLEND_DSH_ROOT:deployment}),join(directory,'.tools/sdk'))
@@ -64,7 +64,7 @@ test('an external DSH without the locked SDK tools selects a separate managed di
 
 test('setup with an external deployment installs locked SDK tools offline and never replaces that deployment', t => {
   const directory=project(t), deployment=join(directory,'external')
-  write(join(deployment,'node_modules/@deepseek-ai/dsh/package.json'),{version:'0.1.5-rc.2'})
+  write(join(deployment,'node_modules/@deepseek-ai/dsh/package.json'),{version:'0.3.0-rc.2'})
   writeFileSync(join(deployment,'sentinel'),'keep my deployment')
   // The real linker is covered separately. This hook records the actual child environment.
   writeFileSync(join(directory,'deepblend/tools/link-workspace.mjs'),`import {writeFileSync} from 'node:fs';writeFileSync('linked-env.json',JSON.stringify({dsh:process.env.DEEPBLEND_DSH_ROOT,sdk:process.env.DEEPBLEND_SDK_TOOLCHAIN_ROOT}));`)

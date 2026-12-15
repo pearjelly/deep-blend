@@ -74,7 +74,7 @@ const run = (args, home) => spawnSync('dsh', args, {
 test('installing the bundle through the ecosystem command composes its rows WITH their configuration', { skip: withoutPnpm() }, () => {
   const home = makeHome()
   try {
-    const install = run(['plugin', 'add', BUNDLE, '--profile', 'web'], home)
+    const install = run(['plugin', '--profile', 'web', 'add', BUNDLE], home)
     assert.equal(install.status, 0,
       `dsh plugin add failed:\n${install.stdout}\n${install.stderr}`)
 
@@ -186,7 +186,7 @@ test('the ecosystem remove command uninstalls what this installer installed', { 
     assert.equal(typeof installed.dependencies?.['@deepblend/dsh-blender-bundle'], 'string',
       'the installer wrote no dependency entry, so `dsh plugin remove` cannot remove the bundle')
 
-    const remove = run(['plugin', 'remove', '@deepblend/dsh-blender-bundle', '--profile', 'web'], home)
+    const remove = run(['plugin', '--profile', 'web', 'remove', '@deepblend/dsh-blender-bundle'], home)
     assert.equal(remove.status, 0,
       `dsh plugin remove failed, so the manual\u2019s removal path does not work:\n${remove.stdout}${remove.stderr}`)
     const removed = JSON.parse(readFileSync(profilePath, 'utf8'))

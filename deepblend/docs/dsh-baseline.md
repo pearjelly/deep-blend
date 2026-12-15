@@ -9,16 +9,15 @@
 
 ---
 
-2026-10-18 补充：本文件继续固定旧开发回归锚点；0.15.0 另已验收 `0.2.1-rc.1`，
-使用独立兼容锁与 CI，未改写旧锁或个人部署。见[1017适配与公开读回](deepseek-1017.md)。
+2026-12-14 补充：基准与最低支持锚点已统一提升至 `0.3.0-rc.2`（适配 DeepSeek-V4.1-Flash-1214 与原生 Messages）；此前 `0.1.5-rc.2` 及 `0.2.x`（`0.2.1-rc.1` / `0.2.2-rc.5`）兼容锚点已精简移除。历史 1017 适配记录见[1017适配与公开读回](deepseek-1017.md)。
 
 ## 1. 固定的 DSH 基线
 
 | 项目 | 实际值 |
 |---|---|
-| 安装形态 | npm 全局安装的**编译产物**，非源码工作区 |
+| 安装形态 | npm 安装的**编译产物**，非源码工作区 |
 | 包名 | `@deepseek-ai/dsh` |
-| **版本（基线锚点）** | **`0.1.5-rc.2`** |
+| **版本（基线锚点）** | **`0.3.0-rc.2`** |
 | 安装路径 | `/Users/hxb/.nvm/versions/node/v26.8.2/lib/node_modules/@deepseek-ai/dsh/` |
 | 入口 | `lib/bin.js` |
 | 模块格式 | ESM（`"type": "module"`） |
@@ -36,12 +35,11 @@ realpath "$(which dsh)"        # …/<node>/lib/node_modules/@deepseek-ai/dsh/li
 三个互不相干的地方（本文件、CI workflow、开发者实际装的那个），没有任何东西比对它们；
 `deepblend/tests/contract/toolchain-pins.test.mjs` 现在断言四处一致。
 
-`@deepseek-ai/dsh` 的依赖树版本全部同为 `0.1.5-rc.2`（抽查 `dsh-agent-presets`、`dsh-tool-jobs`、
-`dsh-base`、`dsh-web-app` 一致）。
+`@deepseek-ai/dsh` 的依赖树内部包版本全部同为 `0.3.0-rc.2`（Cordis 配套包为 `4.2.0` / `1.2.0` / `1.3.0`，Schemastery 为 `3.20.0`）。
 
-**而且它的清单不带本仓库要用的两个包。** 实测：`npm install -g @deepseek-ai/dsh@0.1.5-rc.2` 产出的是一棵**拆开的**依赖树——harness 自己的依赖嵌在包内（120 个，含 `cordis` / `dsh-tools` / `schemastery`），而与它一起装的东西落在**上一层**的 scope 目录里。本仓库的套件 import `dsh-subprocess-local`、实拍视觉探针 import `dsh-attachment-local`，两个都**不在** harness 的清单里，所以安装命令要显式带上它们（`install.md` §0、`ci.yml`、`CONTRIBUTING.md` 三处一致）。少了它们，`link-workspace.mjs` 会以「有包不在部署里」退出 2，并点名是哪个包、谁要它。
+**而且它的清单不带本仓库要用的两个包。** `npm install -g @deepseek-ai/dsh@0.3.0-rc.2` 产出的依赖树中，本仓库的套件 import `dsh-subprocess-local`、实拍视觉探针 import `dsh-attachment-local`，两个都**不在** harness 的清单里，所以安装命令要显式带上它们（`install.md` §0、`ci.yml`、`CONTRIBUTING.md` 三处一致）。少了它们，`link-workspace.mjs` 会以「有包不在部署里」退出 2，并点名是哪个包、谁要它。
 
-**兼容性锚点 = `0.1.5-rc.2`。** 升级 DSH 前必须重跑 `deepblend/tests/` 全部测试与
+**兼容性锚点 = `0.3.0-rc.2`。** 升级 DSH 前必须重跑 `deepblend/tests/` 全部测试与
 `standingKeyFor()` mount validation。SPEC §0.1 禁止跟随 `latest` 的要求，在此以「锁定 rc 版本 +
 升级前回归测试」的方式满足。
 
@@ -96,8 +94,7 @@ realpath "$(which dsh)"        # …/<node>/lib/node_modules/@deepseek-ai/dsh/li
   "dependencies": {},
   "dsh": {
     "profile": {
-      "bundles": ["@deepseek-ai/dsh-base", "@deepseek-ai/dsh-web-app"],
-      "patchReload": "live"
+      "bundles": ["@deepseek-ai/dsh-base", "@deepseek-ai/dsh-web-app"]
     }
   }
 }
@@ -106,7 +103,7 @@ realpath "$(which dsh)"        # …/<node>/lib/node_modules/@deepseek-ai/dsh/li
 - `profiles/web/cordis.yml` 是空数组 `[]`；注释明确说明 **「树由 patch 组合而成，请编辑
   cordis.patch.yml，不要编辑本文件」**。
 - `profiles/web/cordis.patch.yml` 当前为 `[]`（用户层，尚未使用）。
-- `patchReload: live`：配置变更可热重载。
+- DSH `0.3.0-rc.2` 起默认 profile 清单不再写入 `patchReload` 字段（仅保留 `bundles`）。
 
 ### 3.2 Bundle / Patch 机制（已从源码确认）
 
@@ -119,7 +116,6 @@ realpath "$(which dsh)"        # …/<node>/lib/node_modules/@deepseek-ai/dsh/li
   - `- id: <已存在的行 id>` + `disabled: true` / `config: {...}`（覆盖或禁用既有行）
 - 行字段已确认：`id`、`name`、`disabled`、`config`。
 - `!!js` 表达式允许（例：`mode: !!js process.env.DSH_TOOLS_MODE`）。
-- `patchReload: live` 使用 launcher 的 watch-only 回退，不要求 `hmr` 行启用。
 
 ### 3.3 插件包解析机制（已从源码确认）
 
@@ -218,11 +214,9 @@ node --version; npm --version; sw_vers
 
 ---
 
-## 8. 基线的一处必须打的补丁：`reasoning_content`
+## 8. 已退役旧基线 `0.1.5-rc.2` 的历史补丁：`reasoning_content`
 
-**这是一处对「已安装的 DSH」的改动，不是对本仓库源码的改动。** 记录在此，是因为它
-属于基线（§1 固定的 `0.1.5-rc.2`）的一部分：不打它，本产品在 thinking 模式下无法完成
-任何一次工具调用。
+**这是一处仅针对已退役 `0.1.5-rc.2` 基线（已安装的旧版 DSH）的补丁记录，不是对本仓库源码或 `0.3.0-rc.2` 的改动。** 当前基线 `0.3.0-rc.2` 已迁移至原生 Messages 协议与 `thinking` 块回放，不再需要该补丁；文件保留在此作为历史追溯。
 
 ### 8.1 症状
 

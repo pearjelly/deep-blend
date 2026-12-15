@@ -9,9 +9,6 @@
 | 测试入口 | 检查范围 |
 | --- | --- |
 | `deepblend/tests/blender-integration/diagnostic-preview.e2e.mjs` | 实际 Cycles / EEVEE、固定摄影与帧、GLB 多材质、独立重开 checkpoint、源文件保护与失败不发布 |
-| `deepblend/tests/composition/tool-plane.e2e.mjs` | 新宿主真实 Host、能力工具与降级路径；按 Linux 文档显式设置固定 Blender 路径 |
-| `deepblend/tests/composition/tool-plane-m2.e2e.mjs` | 新宿主真实预览与图像附件 |
-| `deepblend/tests/composition/tool-plane-m3.e2e.mjs` | 新宿主渲染、交付生命周期与工具清单 |
 | `deepblend/tests/composition/tool-plane-m1.e2e.mjs` | 实际 Agent 工具、灰模/材质图片附件、PNG 摘要、相同摄影设置与旧预览保护 |
 | `deepblend/tests/e2e/inspection-ui.e2e.mjs` | 实际浏览器生成图、刷新与历史版本、草稿保护和取消 |
 | `deepblend/tests/e2e/http-access.e2e.mjs` | 旧版与新版 DSH 的真实浏览器登录、匿名拒绝、原生版本保存和历史文件保护 |
@@ -49,7 +46,7 @@
 
 ## 完整帧交付、编辑与资源包上传检查
 
-独立的 `linux-render-photography-browser` job 使用 Ubuntu 24.04、Node 22.23.3，复用固定运行时安装
+独立的 `linux-render-photography-browser` job 使用 Ubuntu 24.04、Node 24.22.3，复用固定运行时安装
 和软件图形准备。整个 job 的超时为 41 分钟，以下步骤按表中顺序串行执行：纯编码步骤限时 2 分钟，
 渲染选择限时 5 分钟，摄影与已有装配尺寸编辑各限时 8 分钟，资源包上传步骤限时 10 分钟，预览 PNG 保存与首次创建恢复步骤各限时 3 分钟。
 
@@ -90,7 +87,7 @@ Linux 渲染与浏览器 job 的总预算为 30 分钟，资源包矩阵步骤�
 
 ## 固定安装与缓存
 
-运行环境为 Ubuntu 24.04 x64、Node 22.23.3、Blender 5.2.1、Chrome for Testing
+运行环境为 Ubuntu 24.04 x64、Node 24.22.3、DSH 0.3.0-rc.2、Blender 5.2.1、Chrome for Testing
 154.0.8037.92。版本、URL、字节数与 SHA-256 保存在
 `deepblend/tools/ci-runtime-pins.json`，Blender 版本必须与托管安装器的版本一致。
 
@@ -174,7 +171,7 @@ run `38290709648` 的八分钟杯步骤仍超时。完整 ZIP 的 CRC 已验证�
 本机分组验证已完成：默认完整组65/65，构造38/38，尺寸28/28，名称并集恰好为原65项，只重复环境激活检查。实际耗时分别367576/180976/185240 ms，不能当作Linux耗时或受控提速。未知组在创建项目之前拒绝；故意将构造组选成参数组、将参数组选成构造组、移除完整入口的all覆盖，三项均使具体契约失败，恢复后通过。源产品175文件与已验收冻结字节相同，分组报告另标明自己的范围。当前新四作业CI仍未执行，不计稳定发布。
 
 
-`harness-021-compatibility` 的矩阵分别安装 DSH 0.2.1-rc.1 和 0.2.2-rc.5 的独立锁，产物名分别为 `harness-021-<run>-<attempt>` 和 `harness-022-<run>-<attempt>`。两组都运行实际 Host、Agent 预览、渲染交付、预设选择、浏览器检查和工作台访问测试。0.2.2-rc.5 这组还运行格栅垫工作台的建模和可编辑交付测试，结果保存在 `current-trivet-workbench/`。访问报告保存在各自产物的 `modern-http-access/`。这些测试使用本地运行时。
+DSH 最低/基准锚点现已统一提升至 `0.3.0-rc.2`（Node `24.22.3`），原 `harness-021-compatibility`（`0.2.1-rc.1` / `0.2.2-rc.5`）兼容矩阵 job 与独立兼容锁已精简移除，所有 CI job 直接运行在 `0.3.0-rc.2` 基准之上；其余 `composition/*` 套件继续在 `bash deepblend/tests/run-all.sh` 中执行。
 
 macOS 托管安装的零配置发现由本机完整 `composition/activation.e2e.mjs` 验证；它依赖 `.tools/Blender.app`，不作为 Linux 托管安装的证据。新版 Linux job 使用真实已固定的 Blender 绝对路径，保持执行路径白名单。
 

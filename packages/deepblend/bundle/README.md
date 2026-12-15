@@ -95,7 +95,7 @@ dsh plugin --profile web add 'github:pearjelly/deep-blend#path:/packages/deepble
 Restart `dsh web`, select the **DeepBlend Studio** preset in a new session, and open the
 Blender workbench in the sidebar. Installation adds both the workbench and agent presets.
 
-**Requirements:** DSH **0.1.5-rc.2** on Node.js **22.23.3 or newer**, Blender **5.2.1**, and FFmpeg/ffprobe for MP4 delivery.
+**Requirements:** DSH **0.3.0-rc.2** on Node.js **24.22.3 or newer** (or >=26.13.1), Blender **5.2.1**, and FFmpeg/ffprobe for MP4 delivery.
 The managed Blender installer supports macOS arm64; on other platforms install Blender yourself
 and configure `blenderPath`. See the installation guide for setup and platform details.
 Source installs may require the build approval that DSH reports.
@@ -171,4 +171,4 @@ of truth, and `.blend` is a compiled artifact.
 Preview reads belong to the selected work. Failed reads offer an explicit refresh while preserving edits; see [preview recovery](../../../deepblend/docs/preview-recovery.md).
 
 
-DSH 0.2.1-rc.1 与旧锚点 0.1.5-rc.2 均受支持。新版模式注册、模型图像输入与实测边界见[1017 适配记录](https://github.com/pearjelly/deep-blend/blob/main/deepblend/docs/deepseek-1017.md)。
+Minimum supported DSH version is **0.3.0-rc.2** (aligned with DeepSeek-V4.1-Flash-1214 and native Messages; legacy `0.1.5-rc.2` / `0.2.x` anchors retired). Historical notes: [deepseek-1017.md](https://github.com/pearjelly/deep-blend/blob/main/deepblend/docs/deepseek-1017.md).

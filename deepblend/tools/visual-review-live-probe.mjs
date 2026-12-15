@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * M2 live probe — a direct, host-side multimodal model call.
+ * M2 live probe — a direct, host-side multimodal model call and budget check.
  *
  * WHY THIS EXISTS
  * ---------------
@@ -12,24 +12,27 @@
  * Agent loop, and a tool cannot consume its own conversation.
  *
  * This script answers that question against the REAL provider stack, not a
- * mock: real settings, real credential store, real attachment store, real
- * `@deepseek-ai/dsh-llm` runtime and the real official DeepSeek adapter. It
- * sends a real rendered PNG as an image content block and prints what the model
- * said about it.
+ * mock: real credential store, real attachment store, real `@deepseek-ai/dsh-llm`
+ * runtime and the real DeepSeek adapter (or explicit `DEEPBLEND_PROBE_PROVIDER`
+ * `dsh-llm-pi-ai` route). It accepts one or more rendered PNGs (e.g. candidate
+ * contact sheet + baseline + reference images) to probe multi-image review
+ * token budgets under `StudioConfig({}).visualReviewMaxTokens` (or an explicit
+ * bounded `DEEPBLEND_PROBE_REVIEW_MAX_TOKENS` override).
  *
- * Run: node deepblend/tools/visual-review-live-probe.mjs
+ * Run: node deepblend/tools/visual-review-live-probe.mjs [image1.png ...]
  *
  * Owner: DeepBlend Studio — M2
  */
 
-import { StudioConfig } from '@deepblend/dsh-blender-host'
+import { StudioConfig, VISUAL_REVIEW_TOKEN_BUDGET } from '@deepblend/dsh-blender-host'
 import { Context } from '@deepseek-ai/cordis'
 
-import { importDsh, resolveDshHome } from '../tests/lib/dsh-deployment.mjs'
+import { importDsh, resolveDeploymentNodeModules, resolveDshHome } from '../tests/lib/dsh-deployment.mjs'
 import { devStoreRoot } from './operator-layer.mjs'
 
 import { existsSync, readFileSync } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { basename, join, resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
 
 const PROJECT_ROOT = resolve(import.meta.dirname, '..', '..')
 const DSH_HOME = resolveDshHome()
@@ -37,7 +40,7 @@ const DEFAULT_PNG = join(
   devStoreRoot(PROJECT_ROOT), 'projects', 'watch-commercial',
   'revisions', 'r0002', 'previews', 'frame22-camera-top.png',
 )
-const PNG = process.argv[2] ?? DEFAULT_PNG
+const IMAGE_PATHS = process.argv.length > 2 ? process.argv.slice(2) : [DEFAULT_PNG]
 
 // THE PRODUCT'S OWN ROUTE, not a second copy of it. MEASURED: this probe used to name the model
 // itself, so when the shipped default stopped being served the probe kept asking for the dead name —
@@ -45,22 +48,35 @@ const PNG = process.argv[2] ?? DEFAULT_PNG
 // probe whose subject is "can the vision reviewer see" has to ask the same question the reviewer does.
 const PROVIDER = process.env.DEEPBLEND_PROBE_PROVIDER ?? StudioConfig({}).visualReviewProvider
 const MODEL = process.env.DEEPBLEND_PROBE_MODEL ?? StudioConfig({}).visualReviewModel
+const REVIEW_MAX_TOKENS = process.env.DEEPBLEND_PROBE_REVIEW_MAX_TOKENS === undefined
+  ? StudioConfig({}).visualReviewMaxTokens
+  : Number(process.env.DEEPBLEND_PROBE_REVIEW_MAX_TOKENS)
 
-if (!existsSync(PNG)) {
-  console.error(`No PNG at ${PNG}. Render a preview first, or pass a path.`)
+if (
+  !Number.isSafeInteger(REVIEW_MAX_TOKENS) ||
+  REVIEW_MAX_TOKENS < VISUAL_REVIEW_TOKEN_BUDGET.min ||
+  REVIEW_MAX_TOKENS > VISUAL_REVIEW_TOKEN_BUDGET.max
+) {
+  console.error(
+    `DEEPBLEND_PROBE_REVIEW_MAX_TOKENS must be an integer from ${VISUAL_REVIEW_TOKEN_BUDGET.min} to ${VISUAL_REVIEW_TOKEN_BUDGET.max}.`,
+  )
   process.exit(2)
+}
+
+for (const png of IMAGE_PATHS) {
+  if (!existsSync(png)) {
+    console.error(`No PNG at ${png}. Render a preview first, or pass valid image path(s).`)
+    process.exit(2)
+  }
 }
 
 const llmModule = await importDsh('dsh-llm')
 const LlmRuntime = llmModule.default
 const { createMessage } = llmModule
 const LocalCredentialProvider = (await importDsh('dsh-credentials-local')).default
-const FileSettingsProvider = (await importDsh('dsh-settings-file')).default
 const LocalAttachmentStore = (await importDsh('dsh-attachment-local')).default
-const deepSeek = await importDsh('dsh-llm-deepseek')
 
 const root = new Context()
-root.plugin(FileSettingsProvider, { path: join(DSH_HOME, 'settings.yaml'), dshHome: DSH_HOME })
 root.plugin(LocalCredentialProvider, { path: join(DSH_HOME, '.credentials.yaml'), dshHome: DSH_HOME })
 root.plugin(LocalAttachmentStore, {
   dshHome: DSH_HOME,
@@ -68,18 +84,33 @@ root.plugin(LocalAttachmentStore, {
   normalizedImageMaxPixels: 4_000_000,
 })
 root.plugin(LlmRuntime)
-// The adapter ships as a Cordis plugin with a NAMED `apply` export, and its
-// `inject: ['llm']` declaration sits on the module namespace rather than on the
-// function. Both facts matter for loading it:
-//
-//   root.plugin(deepSeek.apply)              -> "cannot get property llm without inject"
-//   root.plugin(ctx => deepSeek.apply(ctx))  -> the registration is disposed with the
-//                                               temporary fiber, so providers stay empty
-//
-// Handing Cordis the pair { apply, inject } is what makes the adapter's own
-// dependency declaration apply. The API key is deliberately NOT inlined: only the
-// credential reference is passed, exactly as a profile row would.
-root.plugin({ apply: deepSeek.apply, inject: deepSeek.inject }, { apiKeyEnv: 'DEEPSEEK_API_KEY' })
+
+const deepSeekAuth = await importDsh('dsh-deepseek-auth')
+root.plugin(deepSeekAuth.default)
+const deepSeekApiKey = await importDsh('dsh-llm-deepseek-api-key')
+// The API key is deliberately NOT inlined: only the credential reference is
+// passed, exactly as a profile row resolves it from `.credentials.yaml` or env.
+root.plugin(
+  { apply: deepSeekApiKey.apply, inject: deepSeekApiKey.inject, Config: deepSeekApiKey.Config },
+  { apiKeyEnv: 'DEEPSEEK_API_KEY' },
+)
+
+if (PROVIDER !== 'deepseek-official') {
+  const profile = process.env.DEEPBLEND_PROBE_PROFILE ?? 'web'
+  if (!/^[a-z0-9-]+$/.test(profile)) {
+    console.error('Invalid DEEPBLEND_PROBE_PROFILE name.')
+    process.exit(2)
+  }
+  const yaml = await import(pathToFileURL(join(resolveDeploymentNodeModules(), 'js-yaml', 'index.js')).href)
+  const rows = yaml.load(readFileSync(join(DSH_HOME, 'profiles', profile, 'cordis.patch.yml'), 'utf8'))
+  const adapter = Array.isArray(rows) && rows.find(row => row.id === 'llm-pi-ai' && row.config?.providers?.[PROVIDER])
+  if (!adapter) {
+    console.error(`Requested probe provider "${PROVIDER}" has no configured llm-pi-ai adapter in profile "${profile}".`)
+    process.exit(2)
+  }
+  const pi = await importDsh('dsh-llm-pi-ai')
+  root.plugin({ apply: pi.apply, inject: pi.inject, Config: pi.Config }, adapter.config)
+}
 
 await new Promise(settle => setTimeout(settle, 400))
 
@@ -97,29 +128,38 @@ const info = await llm.resolveModelInfo(PROVIDER, MODEL)
 console.log('resolved route:', JSON.stringify({
   provider: PROVIDER, model: info.id, name: info.name,
   inputModalities: info.inputModalities, context: info.context,
+  configuredMaxTokens: REVIEW_MAX_TOKENS,
+  imageCount: IMAGE_PATHS.length,
 }))
 
-const bytes = readFileSync(PNG)
-const ref = await attachments.saveImage({ data: bytes, mediaType: 'image/png', name: 'probe-preview.png' })
-console.log('saved attachment:', JSON.stringify(ref))
-const request = await attachments.readImageRequest(ref, { maxPixels: 640_000, maxBytes: 1024 * 1024 })
-console.log('request version:', JSON.stringify({
-  variantId: String(request.variantId), mediaType: request.mediaType, bytes: request.bytes,
-  width: request.width, height: request.height,
-}))
+const content = [
+  {
+    type: 'text',
+    text: IMAGE_PATHS.length === 1
+      ? 'This is a rendered preview frame of a 3D scene. Answer in one short line, no preamble: ' +
+        'what object is shown, what colour is its main body, and roughly where does it sit in the frame?'
+      : `These are ${IMAGE_PATHS.length} rendered preview/reference images of a 3D scene. Answer in one short line per image, no preamble: ` +
+        'what object is shown, what colour is its main body, and how do the images compare?',
+  },
+]
 
-const message = createMessage({
-  role: 'user',
-  content: [
-    {
-      type: 'text',
-      text:
-        'This is a rendered preview frame of a 3D scene. Answer in one short line, no preamble: ' +
-        'what object is shown, what colour is its main body, and roughly where does it sit in the frame?',
-    },
-    { type: 'image', attachment: ref },
-  ],
-})
+for (const [index, png] of IMAGE_PATHS.entries()) {
+  const bytes = readFileSync(png)
+  const ref = await attachments.saveImage({
+    data: bytes,
+    mediaType: 'image/png',
+    name: `probe-${index + 1}-${basename(png)}`,
+  })
+  console.log(`saved attachment[${index}]:`, JSON.stringify(ref))
+  const request = await attachments.readImageRequest(ref, { maxPixels: 640_000, maxBytes: 1024 * 1024 })
+  console.log(`request version[${index}]:`, JSON.stringify({
+    variantId: String(request.variantId), mediaType: request.mediaType, bytes: request.bytes,
+    width: request.width, height: request.height,
+  }))
+  content.push({ type: 'image', attachment: ref })
+}
+
+const message = createMessage({ role: 'user', content })
 
 const started = Date.now()
 const chunks = []
@@ -127,21 +167,30 @@ for await (const chunk of llm.stream({
   provider: PROVIDER,
   model: MODEL,
   messages: [message],
-  // THE PRODUCT'S BUDGET TOO. MEASURED: at this probe's own 400-token budget the model spent all
-  // of it on REASONING and emitted no text at all (`finish: max-tokens`, empty answer) — which is
-  // the exact failure `visualReviewMaxTokens` exists to prevent, reproduced by the probe keeping a
-  // second copy of a number the product already owns.
-  maxTokens: StudioConfig({}).visualReviewMaxTokens,
+  maxTokens: REVIEW_MAX_TOKENS,
 })) {
   chunks.push(chunk)
 }
 const finish = chunks.find(chunk => chunk.type === 'finish')
-const usage = chunks.find(chunk => chunk.type === 'usage')
+const usage = chunks.find(chunk => chunk.type === 'usage')?.usage ?? null
 const text = chunks.filter(chunk => chunk.type === 'text-delta').map(chunk => chunk.text).join('')
+const reasoningTokens = usage?.reasoningTokens ?? null
+const outputTokens = usage?.outputTokens ?? null
 
 console.log('elapsedMs:', Date.now() - started)
 console.log('finish:', JSON.stringify(finish?.reason ?? null))
-console.log('usage:', JSON.stringify(usage?.usage ?? null))
+console.log('usage:', JSON.stringify(usage))
+console.log('budgetSummary:', JSON.stringify({
+  configuredMaxTokens: REVIEW_MAX_TOKENS,
+  budgetCeiling: VISUAL_REVIEW_TOKEN_BUDGET.max,
+  imageCount: IMAGE_PATHS.length,
+  inputTokens: usage?.inputTokens ?? null,
+  outputTokens,
+  reasoningTokens,
+  budgetRemaining: typeof outputTokens === 'number' ? REVIEW_MAX_TOKENS - outputTokens : null,
+  emptyAnswer: text.trim().length === 0,
+}))
 console.log('MODEL SAID:')
 console.log(text)
+if (text.trim().length === 0) process.exit(1)
 process.exit(0)

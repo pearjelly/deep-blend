@@ -16,7 +16,7 @@
   "license": "MIT",
   "type": "module",
   "engines": {
-    "node": ">=22"
+    "node": ">=24.22.3"
   },
   "scripts": {
     "doctor": "node packages/deepblend/bundle/lib/doctor-cli.js",
@@ -62,9 +62,7 @@
     "brand:render": "node deepblend/tools/render-brand.mjs",
     "brand:check": "node deepblend/tools/render-brand.mjs --check",
     "client:sync": "node deepblend/tools/sync-bundle-client.mjs",
-    "client:sync:check": "node deepblend/tools/sync-bundle-client.mjs --check",
-    "compatibility:setup": "node deepblend/tools/install-modern-compatibility.mjs",
-    "compatibility:check": "node deepblend/tools/install-modern-compatibility.mjs --check"
+    "client:sync:check": "node deepblend/tools/sync-bundle-client.mjs --check"
   },
   "repository": {
     "type": "git",
