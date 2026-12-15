@@ -341,3 +341,45 @@ test('a slow download holds no project lock; busy remote publication cleans both
   assert.equal(result.value.currentRevision, 'r0003')
   assert.deepEqual(readdirSync(join(h.workspaceRoot, 'tmp')), [])
 })
+
+test('concurrent in-process asset imports serialize publication without REVISION_CONFLICT and keep manifest intact', async t => {
+  const h = harness(t)
+  await h.create('batch-assets')
+  const secondHost = h.makeHost()
+  const sources = ['chair', 'table', 'lamp', 'plant'].map((name, index) => {
+    const file = join(h.workspaceRoot, `${name}.obj`)
+    const scale = index + 1
+    writeFileSync(file, `v 0 0 0\nv ${scale} 0 0\nv 0 ${scale} 0\nf 1 2 3\n`)
+    return { assetId: name, sourcePath: file, expectedSha: sha256(readFileSync(file)) }
+  })
+  // Also include a concurrent second version of the same alias on a second Host instance.
+  const lampV2 = join(h.workspaceRoot, 'lamp-v2.obj')
+  writeFileSync(lampV2, 'v 0 0 0\nv 9 0 0\nv 0 9 0\nf 1 2 3\n')
+
+  const settled = await Promise.all([
+    ...sources.map((entry, idx) =>
+      (idx % 2 === 0 ? h.studio : secondHost).ingestAsset({
+        projectId: 'batch-assets',
+        sourcePath: entry.sourcePath,
+        assetId: entry.assetId,
+      }),
+    ),
+    secondHost.ingestAsset({
+      projectId: 'batch-assets',
+      sourcePath: lampV2,
+      assetId: 'lamp',
+    }),
+  ])
+
+  assert.equal(settled.length, 5)
+  const manifestPath = join(h.studio.store.projectDirectory('batch-assets'), 'assets', 'manifest.json')
+  const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
+  assert.deepEqual(manifest.assets.map(entry => entry.assetId), ['chair', 'lamp', 'plant', 'table'])
+  assert.equal(manifest.versions.length, 5)
+  const recordedShas = new Set(manifest.versions.map(entry => entry.sha256))
+  for (const entry of sources) {
+    assert.ok(recordedShas.has(entry.expectedSha), `missing version hash for ${entry.assetId}`)
+  }
+  assert.ok(recordedShas.has(sha256(readFileSync(lampV2))))
+  assert.equal(readdirSync(join(h.workspaceRoot, '.revision-writers')).length, 0)
+})

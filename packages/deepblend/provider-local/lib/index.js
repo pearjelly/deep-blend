@@ -2204,6 +2204,7 @@ export default class LocalBlenderRuntime extends Service {
             // Entities that are part of the subject's own body rather than things in
             // front of it. The renderer needs them to decide what counts as occlusion.
             parts: Array.isArray(request.parts) ? request.parts : [],
+            ...(request.measure === false ? { measure: false } : {}),
             views: views.map(view => ({
               id: view.id,
               role: view.role ?? null,

@@ -394,3 +394,98 @@ test('explicit native framing refuses an old runtime, keeps revision bytes and r
   assert.ok(result.geometryInspection.limitations.some(text => text.includes('ONE reported frame')))
   assert.deepEqual(snapshot(f.project), before)
 })
+
+test('concurrent distinct diagnostics (beauty + clay and cross-project) run in parallel without global lock or publication conflicts', async t => {
+  let enteredCount = 0
+  let releaseBoth
+  const bothEntered = new Promise(resolve => {
+    releaseBoth = resolve
+  })
+  const gates = []
+  const f = await setup(t, {
+    async render(request) {
+      assert.equal(request.measure, false)
+      enteredCount += 1
+      await new Promise(resolve => {
+        gates.push(resolve)
+        if (enteredCount === 2) releaseBoth()
+      })
+    },
+  })
+  const secondCreated = await f.studio.createProject({
+    title: 'Second inspection',
+    saveCheckpoint: false,
+    sceneSpec: base(),
+  })
+
+  // Launch beauty and clay diagnostics on the same project + revision in parallel.
+  const beautyPromise = f.render({ mode: 'beauty' })
+  const clayPromise = f.render({ mode: 'clay' })
+  await bothEntered
+  assert.equal(gates.length, 2)
+  for (const unlock of gates.splice(0)) unlock()
+
+  const [beauty, clay] = await Promise.all([beautyPromise, clayPromise])
+  assert.equal(beauty.mode, 'beauty')
+  assert.equal(clay.mode, 'clay')
+  assert.equal(beauty.views.length, 1)
+  assert.equal(clay.views.length, 1)
+
+  // Cross-project parallel diagnostics also enter simultaneously.
+  enteredCount = 0
+  let crossEntered
+  const twoCross = new Promise(resolve => { crossEntered = resolve })
+  f.runtime.renderViews = async request => {
+    assert.equal(request.measure, false)
+    enteredCount += 1
+    await new Promise(resolve => {
+      gates.push(resolve)
+      if (enteredCount === 2) crossEntered()
+    })
+    return {
+      report: {
+        views: request.views.map(view => ({
+          viewId: view.id, cameraId: view.cameraId, frame: view.frame,
+          width: request.width, height: request.height, engine: 'CYCLES',
+          outputPath: `/discarded/${view.id}.png`,
+          renderConfig: {
+            engine: 'CYCLES', resolution: [request.width, request.height], samples: request.samples,
+            exposure: 0, look: 'None', viewTransform: 'AgX', filmTransparent: false,
+            resolutionPercentage: 100, fps: 24, frameStart: 1, frameEnd: 48,
+          },
+          cameraFacts: cameraFacts(view.frame),
+        })),
+      },
+      pngs: Object.fromEntries(request.views.map(view => [view.id, encodePng(createImage(request.width, request.height, [90, 90, 90, 255]))])),
+      envelope: { warnings: [] },
+    }
+  }
+  const p1 = f.render({ mode: 'beauty' })
+  const p2 = f.studio.renderViews({ ...f.request, projectId: secondCreated.projectId, mode: 'clay' })
+  await twoCross
+  for (const unlock of gates.splice(0)) unlock()
+  const [firstCross, secondCross] = await Promise.all([p1, p2])
+  assert.equal(firstCross.projectId, f.projectId)
+  assert.equal(secondCross.projectId, secondCreated.projectId)
+
+  const listed = await f.studio.listPreviewSets({ projectId: f.projectId })
+  const modes = new Set(listed.revisions[0].diagnostics.map(entry => entry.mode))
+  assert.deepEqual([...modes].sort(), ['beauty', 'clay'])
+})
+
+test('concurrent diagnostic publication tolerates transient project write contention cleanly', async t => {
+  const f = await setup(t)
+  let releaseHold
+  let holding
+  const heldPromise = new Promise(resolve => { holding = resolve })
+  const lease = f.studio.store.withProjectWrite(f.projectId, async () => {
+    holding()
+    await new Promise(resolve => { releaseHold = resolve })
+  })
+  await heldPromise
+  const renderPromise = f.render({ mode: 'clay' })
+  setTimeout(() => releaseHold(), 40)
+  const [, result] = await Promise.all([lease, renderPromise])
+  assert.equal(result.mode, 'clay')
+  assert.equal(result.job.status, 'succeeded')
+})

@@ -653,6 +653,32 @@ hard to get wrong:
   panel disagrees with you, the panel is reading the host and the host is reading disk —
   find the difference rather than assuming either side.
 
+## Parallel tool calling & sandbox boundaries
+
+When your client supports parallel tool calls in one turn, keep concurrency aligned with
+project write locks:
+
+- **Safe to run concurrently in one turn**:
+  - Read-only inspections across projects or revisions (`blender_capabilities`,
+    `blender_recipe_list`, `blender_project_get`, `blender_scene_get`,
+    `blender_scene_validate`, `blender_job_status`, `blender_recipe_parameters`).
+  - Independent preview or diagnostic renders (`blender_preview_render` with `mode:"beauty"`
+    and `mode:"clay"` side by side, distinct view/camera inspections, or previews across different
+    projects). Only identical in-flight diagnostic inspections deduplicate with `RENDER_JOB_CONFLICT`.
+  - Multiple local `blender_asset_ingest` calls on the same project: staging and hashing run
+    concurrently and Host serializes `assets/manifest.json` commits cleanly per project.
+    After they return, declare all ingested assets together in one `blender_scene_patch`.
+- **Must remain serialized per `projectId`**:
+  - **Never** send multiple `blender_scene_patch` or `blender_revision_restore` calls against the
+    same `projectId` in one parallel turn — group related edits from the same modeling step into
+    one atomic `operations[]` array and read the returned `revision` before patching again.
+  - Keep at most one active `blender_final_render` job per project.
+- **Declarative tool sandbox boundary**:
+  - DeepBlend keeps a pure declarative tool sandbox: author and inspect exclusively through
+    `blender_*` SceneSpec/Host tool contracts. Never bypass this boundary with raw shell
+    `.blend` Python scripting, filesystem edits inside project directories, or GUI automation;
+    any OS/desktop CUA workflow remains strictly external in the outer DSH host layer.
+
 ### Imported asset part materials
 
 Save a checkpoint of the imported asset first, then read exact `partId` values from

@@ -110,6 +110,7 @@ def render_views(options, guard):
     # front of it (see `_visibility`). Authored, never inferred.
     parts = plan.get("parts")
     parts = set(str(entry) for entry in parts) if isinstance(parts, list) else set()
+    measure = plan.get("measure", True) is not False
 
     report_progress("open_checkpoint", 5)
     scene = open_checkpoint(checkpoint)
@@ -135,15 +136,16 @@ def render_views(options, guard):
     # Isolation masks are scratch: they are read into numpy and deleted in the
     # same breath, so they live in a private directory that this action removes
     # before returning. Nothing about them is an artifact.
-    scratch = tempfile.mkdtemp(prefix="deepblend-masks-")
+    scratch = tempfile.mkdtemp(prefix="deepblend-masks-") if measure else None
     try:
         for position, entry in enumerate(entries):
             base = 8.0 + (position / float(total)) * 84.0
             measurements.append(
-                _render_one(scene, entry, tracked, parts, object_index, guard, base, scratch)
+                _render_one(scene, entry, tracked, parts, object_index, guard, base, scratch, measure=measure)
             )
     finally:
-        _remove_tree(scratch)
+        if scratch is not None:
+            _remove_tree(scratch)
 
     report_progress("render_views_done", 95)
     return {
@@ -157,7 +159,7 @@ def render_views(options, guard):
     }
 
 
-def _render_one(scene, entry, tracked, parts, object_index, guard, base_percent, scratch):
+def _render_one(scene, entry, tracked, parts, object_index, guard, base_percent, scratch, measure=True):
     """Render one view, then measure it. Returns the view's report entry."""
     if not isinstance(entry, dict):
         raise ActionError("BLENDER_SCRIPT_ERROR", "every view in the plan must be an object")
@@ -209,7 +211,8 @@ def _render_one(scene, entry, tracked, parts, object_index, guard, base_percent,
     actual_camera = scene.camera
     render_config = _render_config(scene)
     camera_facts = _camera_facts(scene, actual_camera)
-    report_progress("measure", base_percent + 5.0, {"view": view_id})
+    if measure:
+        report_progress("measure", base_percent + 5.0, {"view": view_id})
     width, height = png_dimensions(output) or (
         int(scene.render.resolution_x),
         int(scene.render.resolution_y),
@@ -229,7 +232,7 @@ def _render_one(scene, entry, tracked, parts, object_index, guard, base_percent,
         "engine": render_config["engine"],
         "renderConfig": render_config,
         "cameraFacts": camera_facts,
-        "metrics": measure_view(scene, output, tracked, parts, object_index, guard, view_id, scratch),
+        "metrics": measure_view(scene, output, tracked, parts, object_index, guard, view_id, scratch) if measure else None,
     }
     return entry_report
 

@@ -57,6 +57,7 @@ import {
   sceneSpecDigest,
   specChangeAudit,
   sha256,
+  canonicalStringify,
   reviewInputsDigest,
   scoreReview,
   summarizeSceneSpec,
@@ -153,6 +154,44 @@ function assetLibraryDescriptor(entry) {
   const license = typeof entry.license === 'string' ? { source: entry.license } : entry.license
   return { id: entry.id ?? entry.assetId, type: entry.type, path: entry.path, sha256: entry.sha256,
     ...(license ? { license: structuredClone(license) } : {}) }
+}
+
+/**
+ * Compute a stable key for deduplicating identical in-flight diagnostic inspections
+ * while letting distinct modes (`beauty` vs `clay`), views, revisions, or projects run concurrently.
+ */
+function diagnosticRequestKey(request) {
+  try {
+    return canonicalStringify({
+      projectId: request?.projectId ?? null,
+      revision: request?.revision ?? null,
+      mode: request?.mode ?? null,
+      views: Array.isArray(request?.views) ? request.views : null,
+      width: request?.width ?? null,
+      height: request?.height ?? null,
+      samples: request?.samples ?? null,
+      engine: request?.engine ?? null,
+    }) ?? '__invalid__'
+  } catch {
+    return '__invalid__'
+  }
+}
+
+/** Per-project in-process FIFO queue serializing asset manifest commits without holding OS locks during downloads. */
+const assetPublicationQueues = new Map()
+
+async function enqueueAssetPublication(projectDirectory, task) {
+  const previous = assetPublicationQueues.get(projectDirectory) ?? Promise.resolve()
+  const next = previous.catch(() => {}).then(task)
+  const marker = next.catch(() => {})
+  assetPublicationQueues.set(projectDirectory, marker)
+  try {
+    return await next
+  } finally {
+    if (assetPublicationQueues.get(projectDirectory) === marker) {
+      assetPublicationQueues.delete(projectDirectory)
+    }
+  }
 }
 
 export const BLENDER_STUDIO_SERVICE = 'blenderStudio'
@@ -497,6 +536,8 @@ export default class BlenderStudio extends Service {
     })
     /** Live renders, keyed by project/job because job ordinals repeat in every project. */
     this._liveRenders = new Map()
+    /** Active diagnostic inspection keys so concurrent distinct modes/views/projects are not rejected. */
+    this._activeDiagnosticKeys = new Set()
     /** The reconciliation pass, so a caller (or a test) can await the answer. */
     this._reconciliation = null
     /** Findings from the most recent pass, kept for the job surface. */
@@ -519,6 +560,9 @@ export default class BlenderStudio extends Service {
 
   /** @type {Map<string, object>} */
   _liveRenders
+
+  /** @type {Set<string>} */
+  _activeDiagnosticKeys
 
   /** @type {Promise<object[]>|null} */
   _reconciliation
@@ -1423,11 +1467,16 @@ export default class BlenderStudio extends Service {
    */
   async renderViews(request) {
     if (request?.mode !== undefined) {
-      if (this._diagnosticPreviewRunning) throw new BlenderError(BlenderErrorCode.RENDER_JOB_CONFLICT,
-        'An inspection is running. Wait for it or cancel it before starting another.')
-      this._diagnosticPreviewRunning = true
+      const diagnosticKey = diagnosticRequestKey(request)
+      if (this._activeDiagnosticKeys.has(diagnosticKey)) {
+        throw new BlenderError(
+          BlenderErrorCode.RENDER_JOB_CONFLICT,
+          'An identical inspection is running. Wait for it or cancel it before starting another.',
+        )
+      }
+      this._activeDiagnosticKeys.add(diagnosticKey)
       try { return await renderDiagnostic(this, request) }
-      finally { this._diagnosticPreviewRunning = false }
+      finally { this._activeDiagnosticKeys.delete(diagnosticKey) }
     }
     const projectId = request?.projectId
     const record = this.store.readRecord(projectId)
@@ -2997,11 +3046,13 @@ export default class BlenderStudio extends Service {
           }
           relativePath = `assets/raw/${sha256}.${type}`
         }
-        // The slow transfer stays outside the project lease. Publishing bytes and
-        // updating aliases/history form one short, synchronous write section.
-        // On contention the outer finally removes this import's private copy.
-        return this.store.withProjectWrite(projectId, () => {
-          request.signal?.throwIfAborted()
+        // The slow transfer stays outside the project lease. Concurrent in-process asset
+        // imports serialize publication per project directory in FIFO order before acquiring
+        // the short OS write lock, avoiding intra-process REVISION_CONFLICT while preserving
+        // cross-process lock contention behavior.
+        return await enqueueAssetPublication(this.store.projectDirectory(projectId), () =>
+          this.store.withProjectWrite(projectId, () => {
+            request.signal?.throwIfAborted()
           const currentRecord = this.store.readRecord(projectId)
           const destination = resolveInside(this.store.projectDirectory(projectId), relativePath, 'asset destination')
           if (preparedBundle) preparedBundle.publish()
@@ -3078,7 +3129,7 @@ export default class BlenderStudio extends Service {
               // The next patch must use the schema's license object, not a bare string.
               `${license === null ? '' : `, license: ${JSON.stringify({ source: license })}`}}}`,
           }
-        })
+        }))
       } finally {
         removeTree(staging)
       }
