@@ -36,7 +36,7 @@ try {
   await page.goto(`${base}/deepblend/workbench`)
   await page.waitFor(`document.querySelector('[data-action="select-recipe:deepblend.glazed-cup@3.2.0"]')!==null`,45_000)
   const card='[data-recipe="deepblend.glazed-cup"]'
-  await page.waitFor(`(() => {const img=document.querySelector(${JSON.stringify(card+' img')});return img?.complete && img.naturalWidth===960 && img.naturalHeight===720})()`)
+  await page.waitFor(`(() => {const img=document.querySelector(${JSON.stringify(card+' img')});return img?.complete && img.naturalWidth===640 && img.naturalHeight===480})()`)
   const chinese = await page.evaluate(`document.documentElement.lang.toLowerCase().split('-')[0] === 'zh'`)
   const title = chinese ? '青釉带把手杯' : 'Glazed handled cup'
   check('gallery shows the shipped cup render, localized title and author/license',
