@@ -1,6 +1,6 @@
 /** One complete pinned lamp, with a relative world pose followed by measured settling. */
 import { BlenderError, BlenderErrorCode } from './index.js'
-import { LAMP_ASSEMBLY_MANIFEST_SHA256 } from './lamp-placement.js'
+import { LAMP_ASSEMBLY_MANIFEST_SHA256, LAMP_ASSEMBLY_MANIFEST_SHA256S } from './lamp-placement.js'
 import { instantiateRecipeLock } from './recipe.js'
 import { planRecipeGeometryEdit } from './recipe-parameters.js'
 import { canonicalStringify } from './canonical.js'
@@ -50,8 +50,8 @@ function uprightMatrix(matrix) {
 }
 
 export function planLampAssemblyPlacement(lock, currentSpec, parameterState, inputPose = {}) {
-  if (lock?.manifestSha256 !== LAMP_ASSEMBLY_MANIFEST_SHA256) {
-    refuse('whole-recipe placement requires the saved metal-lamp 2.2.0 origin.', BlenderErrorCode.UNSUPPORTED_ACTION)
+  if (!LAMP_ASSEMBLY_MANIFEST_SHA256S.has(lock?.manifestSha256)) {
+    refuse('whole-recipe placement requires the saved metal-lamp 2.2.0 or 2.3.0 origin.', BlenderErrorCode.UNSUPPORTED_ACTION)
   }
   // Also validates every member's complete static rigid pose and all controlled geometry,
   // including unchanged/no-op requests. It never overwrites an independent edit.

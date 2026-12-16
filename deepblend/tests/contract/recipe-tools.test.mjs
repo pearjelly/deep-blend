@@ -229,7 +229,7 @@ test('a compact model catalog still creates and resizes a real speaker with its 
     }
   }
   assert.doesNotMatch(output.text, /"bindings"\s*:/)
-  const catalogBudget = catalog.recipes.length * 5000
+  const catalogBudget = catalog.recipes.length * 6000
   assert.ok(Buffer.byteLength(JSON.stringify(output)) < catalogBudget, 'Model selection should not carry the internal assembly maps')
   const speaker = output.data.recipes.find(recipe => recipe.id === 'deepblend.modular-speaker')
   const selection = { id: speaker.id, version: speaker.version, digest: speaker.digest,

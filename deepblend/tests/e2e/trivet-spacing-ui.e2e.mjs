@@ -66,7 +66,7 @@ try {
   await page.send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: downloads, eventsEnabled: true })
   await authenticateWebPage(page, server)
   await page.goto(base + '/deepblend/workbench')
-  const choice = '[data-action="select-recipe:deepblend.walnut-trivet@1.2.0"]'
+  const choice = '[data-action="select-recipe:deepblend.walnut-trivet@1.3.0"]'
   await page.waitFor(`document.querySelector(${JSON.stringify(choice)}) !== null`, 45000)
   for (const [index, spacing] of [52, 92, 64].entries()) {
     const edgeWidth = [0,1,.5][index]
@@ -97,7 +97,7 @@ try {
         await page.evaluate(`document.querySelector('${field('assembly-preview-camera')}').value === 'detail'`))
     }
     const lock = read(file(id, 'r0001', 'recipe-lock.json'))
-    check(`${spacing} mm: creation locks the selected version, input bytes and spacing`, lock.version === '1.2.0'
+    check(`${spacing} mm: creation locks the selected version, input bytes and spacing`, lock.version === '1.3.0'
       && lock.values['slat-spacing'] === spacing && lock.values['edge-width'] === edgeWidth && sha256(lock.sceneSource) === lock.inputSha256)
   }
   const id = 'trivet-spacing-64'

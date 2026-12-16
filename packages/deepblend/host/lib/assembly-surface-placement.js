@@ -24,7 +24,7 @@ export function describeLampAssemblyPlacement(context, spec) {
       photography: 'preserved', recipe: { id: context.lock.id, version: context.lock.version } }
   } catch (error) {
     if (error.code === BlenderErrorCode.UNSUPPORTED_ACTION
-        && (context.lock.id !== 'deepblend.metal-lamp' || context.lock.version !== '2.2.0')) return null
+        && (context.lock.id !== 'deepblend.metal-lamp' || !['2.2.0', '2.3.0'].includes(context.lock.version))) return null
     return { available: false, scope: 'recipe-assembly', error: { code: error.code ?? 'RECIPE_LOCK_INVALID', message: error.message },
       conflicts: error.details?.conflicts ?? [] }
   }
@@ -69,7 +69,7 @@ export async function applyAssemblySurfacePlacement(transaction, request, { sign
   if (typeof runtime?.inspectAssemblyPlacement !== 'function') refuse(BlenderErrorCode.RUNTIME_UNAVAILABLE, 'the configured runtime does not support complete assembly placement.')
   const spec = store.readRevisionSpec(request.projectId, request.baseRevision)
   const context = readRecipeContext(store, request.projectId, request.baseRevision)
-  if (!context) refuse(BlenderErrorCode.UNSUPPORTED_ACTION, 'select a saved complete metal-lamp 2.2.0 recipe.')
+  if (!context) refuse(BlenderErrorCode.UNSUPPORTED_ACTION, 'select a saved complete metal-lamp 2.2.0 or 2.3.0 recipe.')
   const plan = planLampAssemblyPlacement(context.lock, spec, context.state ?? undefined, request.pose)
   if (request.subjectEntityId !== plan.subjectEntityId || plan.memberEntityIds.includes(request.supportEntityId)) {
     refuse(BlenderErrorCode.SCENE_PATCH_INVALID, 'select the weighted-base anchor of the complete lamp and a support outside the lamp.')

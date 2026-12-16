@@ -25,3 +25,30 @@ export function createSmoothSpeakerBundle(source, previewBytes) {
   if (!checked.ok) throw new Error(checked.summary)
   return bundle
 }
+
+/** Upgrade accepted 2.1.0 speaker with explicit subject-part tags and rim/LED refinements. */
+export function createRefinedSpeakerBundle(source, previewBytes) {
+  if (source.manifest.id !== 'deepblend.modular-speaker' || source.manifest.version !== '2.1.0') {
+    throw new Error('Refined speaker requires the exact version 2.1.0 speaker source')
+  }
+  const scene = JSON.parse(source.sceneBytes), manifest = structuredClone(source.manifest)
+  for (const entity of scene.entities) {
+    if (entity.id !== 'studio-floor') {
+      entity.tags = ['hero-product', 'subject-part']
+    }
+  }
+  scene.lights.find(l => l.id === 'rear-strip').energy = 14.5
+  scene.lights.find(l => l.id === 'rear-strip').color = [1, 0.94, 0.84, 1]
+  scene.lights.find(l => l.id === 'key-softbox').energy = 9.8
+  scene.materials.find(m => m.id === 'status-amber').parameters.emissionStrength = 1.45
+  const sceneBytes = Buffer.from(JSON.stringify(scene, null, 2) + '\n')
+  manifest.version = '2.2.0'
+  manifest.description = '编织格栅桌面音箱，全部主体组件标定精确部件追踪标签，增强背部轮廓光对比与琥珀指示灯自发光。通过三个毫米尺寸参数联动 111 个装配部件与按钮动画，保留外壳颜色、粗糙度和曝光控制。'
+  manifest.source.note = 'Speaker 2.2.0 adds subject-part tags across speaker components, stronger rear rim contrast, and warmer amber LED emission while retaining all 111 parts, button-press track, and 6 controls from 2.1.0.'
+  manifest.input.sha256 = sha256(sceneBytes)
+  manifest.preview.sha256 = sha256(previewBytes)
+  const bundle = { manifest, sceneBytes, previewBytes }
+  const checked = validateRecipePackage(bundle)
+  if (!checked.ok) throw new Error(checked.summary)
+  return bundle
+}

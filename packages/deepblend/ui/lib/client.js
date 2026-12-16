@@ -2177,16 +2177,20 @@ window.__ModuleLoader__.load({
     }
 
     const BUILT_IN_RECIPE_IDS = new Set([
-      'deepblend.glass-ceramic', 'deepblend.glazed-cup', 'deepblend.metal-lamp',
-      'deepblend.modular-speaker', 'deepblend.walnut-trivet',
+      'deepblend.glass-ceramic', 'deepblend.glazed-cup', 'deepblend.interior-living',
+      'deepblend.metal-lamp', 'deepblend.modular-speaker', 'deepblend.walnut-trivet',
     ])
     // Key translations by the authored wording so recipe locks and custom wording remain authoritative.
     const BUILT_IN_RECIPE_ENGLISH = new Map([
       ['玻璃空瓶与青釉托盘', 'Glass bottle and celadon tray'],
       ['带厚底、内壁和圆润瓶肩的透明空瓶，搭配独立瓶盖与有脚圈的青釉托盘。只调整青釉颜色、粗糙度和摄影曝光，玻璃厚壁保持不变。', 'A clear bottle with a thick base, an inner wall and rounded shoulders, with a separate cap and a footed celadon tray. Customize the glaze color, roughness and exposure. The thick glass walls stay fixed.'],
+      ['带厚底、内壁和圆润瓶肩的透明空瓶，搭配独立瓶盖与有脚圈的青釉托盘。保留高反差轮廓棚拍与 1600×1200 成片档位；可调节青釉色、粗糙度、瓶盖横向摆放位置与摄影曝光。', 'A clear bottle with a thick base, inner wall and rounded shoulder, paired with a separate cap and footed celadon tray in a high-contrast studio setup up to 1600×1200. Customize the glaze color, roughness, cap X position and exposure.'],
+      ['瓶盖横向位置（毫米）', 'Cap X position (mm)'],
+      ['左右微调独立瓶盖与内嵌饰片的摆放位置，方便搭配构图或检视器身分离。', 'Adjust the horizontal placement of the detached cap and its ceramic insert inside the tray.'],
       ['同步调整陶瓷托盘和瓶盖饰片的釉色。', 'Change the glaze color on the ceramic tray and the cap insert together.'],
       ['青釉带把手杯', 'Glazed handled cup'],
       ['用高度、杯口外径和壁厚三个毫米参数创建带把手陶瓷杯，杯身与把手连接同步调整；保留釉色、可继续编辑的几何、原生保存和细节预览。', 'Set the height, outer rim diameter and wall thickness of a ceramic handled cup. The cup and handle joints adjust together. Inspect a detail preview and continue editing the saved Blender project.'],
+      ['105 mm 青釉陶瓷杯，3 mm 壁厚，圆润杯沿与杯底，连续连接的把手；搭配胡桃木杯垫、清漆釉面微肌理与冷暖三点布光。支持尺寸与参数精细调节并完整兼容旧版工程。', 'A 105 mm celadon mug with 3 mm wall thickness, smooth rim and base, and continuous handle, seated on a walnut coaster with micro-speckle clearcoat glaze and three-point warm/cool lighting. Preserves full backward compatibility with saved projects.'],
       ['杯身高度（毫米）', 'Cup height (mm)'],
       ['杯身高度，联动把手上下连接位置与默认摄影构图。', 'Change the cup height. Both handle joints and the default framing follow.'],
       ['杯口外径（毫米）', 'Outer rim diameter (mm)'],
@@ -2198,6 +2202,7 @@ window.__ModuleLoader__.load({
       ['调整陶瓷釉面的光泽；数值越小，表面越亮。', 'Set the gloss of the ceramic glaze. Lower values give a shinier finish.'],
       ['香槟金属桌灯', 'Champagne metal lamp'],
       ['连续旋压灯罩、沿曲面延伸的金属细纹、珐琅内衬、曲线弯臂与贴地线缆。分别调整旋压件和拉丝件的粗糙度，同步调整金属颜色与摄影曝光；灯罩外径联动金属壁与内衬，颈口保持，提供独立内衬检查相机。', 'A spun-metal shade with fine grain, an enamel liner, a curved arm and a cable resting on the floor. Adjust the spun and brushed finishes independently, and set the metal color and render exposure. The shade and liner resize together while keeping the neck in place. A detail camera shows the liner and rim.'],
+      ['连续旋压灯罩、沿曲面延伸的金属细纹、暖白乳浊灯胆、石灰石肌理台面与贴地线缆；分别调整旋压与拉丝粗糙度、主金属色、灯罩外径及曝光，并兼容旧版 2.2.0 装配迁移。', 'A spun-metal shade with UV grain, warm glowing opal diffuser, textured travertine tabletop and grounded cable. Adjust spun and brushed roughness, metal color, shade diameter and exposure with full 2.2.0 placement compatibility.'],
       ['灯罩外径（毫米）', 'Shade diameter (mm)'],
       ['调整实际灯罩外径，联动金属壁和内衬；超过230毫米时后移立柱与关节并调整弯臂起段，保持颈口和灯泡。', 'Set the outer shade diameter. The metal shade and liner resize together. Above 230 mm, the upright and joint move back and the first section of the arm adjusts. The neck and bulb stay in place.'],
       ['主金属颜色', 'Metal color'],
@@ -2208,6 +2213,7 @@ window.__ModuleLoader__.load({
       ['支架与弯臂的光泽。数值越小，反光越集中。', 'Set the finish on the support and curved arm. Lower values give tighter reflections.'],
       ['编织格栅桌面音箱', 'Woven-grille desktop speaker'],
       ['编织格栅桌面音箱，平滑经线弯折并保留真实编织间隙，带旋钮、输入键、散热开口与背面接线。通过三个毫米尺寸参数联动箱体、内腔和装配部件，保留按钮动画，并可调整外壳颜色、粗糙度和摄影曝光。', 'A desktop speaker with a woven grille, knobs, input buttons, vents and rear connectors. Three dimensions update the cabinet, cavity and fitted parts together. The button motion is kept, and the case color, roughness and exposure can be adjusted.'],
+      ['编织格栅桌面音箱，全部主体组件标定精确部件追踪标签，增强背部轮廓光对比与琥珀指示灯自发光。通过三个毫米尺寸参数联动 111 个装配部件与按钮动画，保留外壳颜色、粗糙度和曝光控制。', 'A 111-part desktop speaker with explicit subject-part tracking tags, heightened rear rim contrast and warm amber LED glow. Three dimensions update the enclosure, cavity and hardware together while preserving the button animation.'],
       ['箱体宽度（mm）', 'Cabinet width (mm)'],
       ['联动外壳、内腔、前后开口与盖板；格栅、控制模块和脚垫随装配边缘移动，零件自身尺寸保持不变。', 'Resize the case, cavity, front and rear openings and covers. The grille, controls and feet move with the edges and retain their own dimensions.'],
       ['箱体深度（mm）', 'Cabinet depth (mm)'],
@@ -2220,13 +2226,27 @@ window.__ModuleLoader__.load({
       ['主表面粗糙度', 'Surface roughness'],
       ['摄影曝光', 'Exposure'],
       ['调整整体画面的明暗，预览和成品同步生效。', 'Adjust the brightness of previews and final renders together.'],
+      ['调整整体室内画面的明暗，预览和成品同步生效。', 'Adjust interior lighting exposure across previews and final renders together.'],
       ['胡桃木格栅垫 · Walnut trivet', 'Walnut trivet'],
       ['创建240毫米见方的胡桃木格栅垫，设置居中的横条间距和0–1毫米边缘倒角；0保留锐边。 Create a 240 mm walnut trivet with centered slats and adjustable 0–1 mm edge bevels; 0 keeps sharp edges.', 'Create a 240 mm square walnut trivet with centered slats and adjustable edge bevels from 0 to 1 mm. Set the bevel to 0 for sharp edges.'],
+      ['创建240毫米见方胡桃木半榫格栅垫，升级16:9电影感构图、48帧相机环绕动画、清漆木纹浮雕与侧逆掠射光；自由调节间距与0–1毫米边缘倒角。 Create a 16:9 240 mm walnut half-lap trivet with a 48-frame camera orbit, satin wood coat, and adjustable spacing and bevels.', 'Create a 16:9 240 mm walnut half-lap trivet with a 48-frame camera orbit, satin wood clearcoat, sculpted grain bump and raking key lighting, keeping adjustable slat spacing and bevels.'],
       ['木色 · Wood tone', 'Wood tone'],
       ['表面粗糙度 · Finish roughness', 'Finish roughness'],
       ['横条间距（mm） · Slat spacing (mm)', 'Slat spacing (mm)'],
       ['边缘倒角（mm） · Edge width (mm)', 'Edge width (mm)'],
       ['0保留锐边。保存后可继续修改。 0 keeps sharp edges. Continue editing after saving.', 'Set to 0 for sharp edges. You can adjust the bevel after saving.'],
+      ['暖光客厅', 'Warm living room'],
+      ['带开窗墙体、橡木地板、编织地毯、亚麻沙发、胡桃木茶几、黄铜落地灯与绿植的多主体室内空间配方；默认开启 scene 多主体视觉评审，支持沙发面料、胡桃木色、墙面色调、茶几横向位置与曝光调节。', 'A multi-subject living room with a windowed wall, oak floor, boucle rug, linen sofa, walnut coffee table, brass floor lamp and plant. Uses scene review mode by default, with controls for sofa fabric, walnut tone, wall paint, table X offset, wood roughness and exposure.'],
+      ['沙发面料色', 'Sofa fabric color'],
+      ['调整主沙发亚麻织物与底座包布颜色。', 'Change the linen upholstery color on the sofa seat, back and base.'],
+      ['胡桃木色', 'Walnut tone'],
+      ['同步调整茶几、托盘、踢脚线、沙发底座木框与画框木色。', 'Set the walnut tone across the coffee table, tray, plinth, baseboard and art frame.'],
+      ['墙面漆色', 'Wall paint'],
+      ['调整客厅主墙面与建筑立面的暖调涂料颜色。', 'Adjust the warm plaster paint color on the interior walls.'],
+      ['茶几横向位移（mm）', 'Coffee table X offset (mm)'],
+      ['沿客厅横向同步移动胡桃木茶几及桌面花瓶、画册摆件，保持全部摆件与桌面接触。', 'Slide the walnut coffee table together with its vase, tray and books along X while keeping every tabletop prop seated.'],
+      ['木作光泽粗糙度', 'Wood roughness'],
+      ['调整胡桃木茶几与木作表面的哑光程度；数值越小越亮。', 'Set the sheen of the walnut surfaces. Lower values give a glossier finish.'],
     ])
     const recipeText = (id, authored) => readLocale() === 'en' && BUILT_IN_RECIPE_IDS.has(id)
       ? BUILT_IN_RECIPE_ENGLISH.get(authored) ?? authored : authored

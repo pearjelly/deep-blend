@@ -195,7 +195,7 @@
           0.035,
           1
         ],
-        "emissionStrength": 0.8
+        "emissionStrength": 1.45
       }
     },
     {
@@ -248,7 +248,8 @@
         ]
       },
       "tags": [
-        "hero-product"
+        "hero-product",
+        "subject-part"
       ],
       "visible": false
     },
@@ -286,7 +287,8 @@
         ]
       },
       "tags": [
-        "hero-product"
+        "hero-product",
+        "subject-part"
       ],
       "visible": false
     },
@@ -324,7 +326,8 @@
         ]
       },
       "tags": [
-        "hero-product"
+        "hero-product",
+        "subject-part"
       ],
       "visible": false
     },
@@ -362,7 +365,8 @@
         ]
       },
       "tags": [
-        "hero-product"
+        "hero-product",
+        "subject-part"
       ],
       "modifiers": [
         {
@@ -410,7 +414,8 @@
         ]
       },
       "tags": [
-        "hero-product"
+        "hero-product",
+        "subject-part"
       ],
       "visible": false
     },
@@ -448,7 +453,8 @@
         ]
       },
       "tags": [
-        "hero-product"
+        "hero-product",
+        "subject-part"
       ],
       "modifiers": [
         {
@@ -492,7 +498,8 @@
         ]
       },
       "tags": [
-        "hero-product"
+        "hero-product",
+        "subject-part"
       ],
       "modifiers": [
         {
@@ -576,7 +583,8 @@
         ]
       },
       "tags": [
-        "hero-product"
+        "hero-product",
+        "subject-part"
       ]
     },
     {
@@ -637,7 +645,8 @@
         ]
       },
       "tags": [
-        "hero-product"
+        "hero-product",
+        "subject-part"
       ]
     },
     {
@@ -698,7 +707,8 @@
         ]
       },
       "tags": [
-        "hero-product"
+        "hero-product",
+        "subject-part"
       ]
     },
     {
@@ -759,7 +769,8 @@
         ]
       },
       "tags": [
-        "hero-product"
+        "hero-product",
+        "subject-part"
       ]
     },
     {
@@ -820,7 +831,8 @@
         ]
       },
       "tags": [
-        "hero-product"
+        "hero-product",
+        "subject-part"
       ]
     },
     {
@@ -851,7 +863,8 @@
         ]
       },
       "tags": [
-        "hero-product"
+        "hero-product",
+        "subject-part"
       ],
       "visible": false
     },
@@ -1207,7 +1220,8 @@
         ]
       },
       "tags": [
-        "hero-product"
+        "hero-product",
+        "subject-part"
       ],
       "modifiers": [
         {
@@ -1578,7 +1592,8 @@
         ]
       },
       "tags": [
-        "hero-product"
+        "hero-product",
+        "subject-part"
       ],
       "modifiers": [
         {
@@ -1639,7 +1654,8 @@
         ]
       },
       "tags": [
-        "hero-product"
+        "hero-product",
+        "subject-part"
       ],
       "modifiers": [
         {
@@ -1688,7 +1704,8 @@
         ]
       },
       "tags": [
-        "hero-product"
+        "hero-product",
+        "subject-part"
       ]
     },
     {
@@ -1721,7 +1738,8 @@
         ]
       },
       "tags": [
-        "hero-product"
+        "hero-product",
+        "subject-part"
       ]
     },
     {
@@ -1782,7 +1800,8 @@
         ]
       },
       "tags": [
-        "hero-product"
+        "hero-product",
+        "subject-part"
       ]
     },
     {
@@ -1843,7 +1862,8 @@
         ]
       },
       "tags": [
-        "hero-product"
+        "hero-product",
+        "subject-part"
       ]
     },
     {
@@ -1916,7 +1936,8 @@
         ]
       },
       "tags": [
-        "hero-product"
+        "hero-product",
+        "subject-part"
       ]
     },
     {
@@ -1977,7 +1998,8 @@
         ]
       },
       "tags": [
-        "hero-product"
+        "hero-product",
+        "subject-part"
       ]
     },
     {
@@ -2022,7 +2044,8 @@
         ]
       },
       "tags": [
-        "hero-product"
+        "hero-product",
+        "subject-part"
       ]
     },
     {
@@ -2067,7 +2090,8 @@
         ]
       },
       "tags": [
-        "hero-product"
+        "hero-product",
+        "subject-part"
       ]
     },
     {
@@ -2112,7 +2136,8 @@
         ]
       },
       "tags": [
-        "hero-product"
+        "hero-product",
+        "subject-part"
       ]
     },
     {
@@ -2157,7 +2182,8 @@
         ]
       },
       "tags": [
-        "hero-product"
+        "hero-product",
+        "subject-part"
       ]
     },
     {
@@ -2202,7 +2228,8 @@
         ]
       },
       "tags": [
-        "hero-product"
+        "hero-product",
+        "subject-part"
       ]
     },
     {
@@ -2247,7 +2274,8 @@
         ]
       },
       "tags": [
-        "hero-product"
+        "hero-product",
+        "subject-part"
       ]
     },
     {
@@ -2292,7 +2320,8 @@
         ]
       },
       "tags": [
-        "hero-product"
+        "hero-product",
+        "subject-part"
       ]
     },
     {
@@ -2337,7 +2366,8 @@
         ]
       },
       "tags": [
-        "hero-product"
+        "hero-product",
+        "subject-part"
       ]
     },
     {
@@ -2382,7 +2412,8 @@
         ]
       },
       "tags": [
-        "hero-product"
+        "hero-product",
+        "subject-part"
       ]
     },
     {
@@ -2427,7 +2458,8 @@
         ]
       },
       "tags": [
-        "hero-product"
+        "hero-product",
+        "subject-part"
       ]
     },
     {
@@ -2472,7 +2504,8 @@
         ]
       },
       "tags": [
-        "hero-product"
+        "hero-product",
+        "subject-part"
       ]
     },
     {
@@ -2517,7 +2550,8 @@
         ]
       },
       "tags": [
-        "hero-product"
+        "hero-product",
+        "subject-part"
       ]
     },
     {
@@ -2562,7 +2596,8 @@
         ]
       },
       "tags": [
-        "hero-product"
+        "hero-product",
+        "subject-part"
       ]
     },
     {
@@ -2607,7 +2642,8 @@
         ]
       },
       "tags": [
-        "hero-product"
+        "hero-product",
+        "subject-part"
       ]
     },
     {
@@ -2652,7 +2688,8 @@
         ]
       },
       "tags": [
-        "hero-product"
+        "hero-product",
+        "subject-part"
       ]
     },
     {
@@ -2697,7 +2734,8 @@
         ]
       },
       "tags": [
-        "hero-product"
+        "hero-product",
+        "subject-part"
       ]
     },
     {
@@ -2742,7 +2780,8 @@
         ]
       },
       "tags": [
-        "hero-product"
+        "hero-product",
+        "subject-part"
       ]
     },
     {
@@ -2787,7 +2826,8 @@
         ]
       },
       "tags": [
-        "hero-product"
+        "hero-product",
+        "subject-part"
       ]
     },
     {
@@ -2832,7 +2872,8 @@
         ]
       },
       "tags": [
-        "hero-product"
+        "hero-product",
+        "subject-part"
       ]
     },
     {
@@ -2877,7 +2918,8 @@
         ]
       },
       "tags": [
-        "hero-product"
+        "hero-product",
+        "subject-part"
       ]
     },
     {
@@ -2922,7 +2964,8 @@
         ]
       },
       "tags": [
-        "hero-product"
+        "hero-product",
+        "subject-part"
       ]
     },
     {
@@ -2967,7 +3010,8 @@
         ]
       },
       "tags": [
-        "hero-product"
+        "hero-product",
+        "subject-part"
       ]
     },
     {
@@ -3012,7 +3056,8 @@
         ]
       },
       "tags": [
-        "hero-product"
+        "hero-product",
+        "subject-part"
       ]
     },
     {
@@ -3057,7 +3102,8 @@
         ]
       },
       "tags": [
-        "hero-product"
+        "hero-product",
+        "subject-part"
       ]
     },
     {
@@ -3102,7 +3148,8 @@
         ]
       },
       "tags": [
-        "hero-product"
+        "hero-product",
+        "subject-part"
       ]
     },
     {
@@ -3147,7 +3194,8 @@
         ]
       },
       "tags": [
-        "hero-product"
+        "hero-product",
+        "subject-part"
       ]
     },
     {
@@ -3192,7 +3240,8 @@
         ]
       },
       "tags": [
-        "hero-product"
+        "hero-product",
+        "subject-part"
       ]
     },
     {
@@ -3237,7 +3286,8 @@
         ]
       },
       "tags": [
-        "hero-product"
+        "hero-product",
+        "subject-part"
       ]
     },
     {
@@ -3282,7 +3332,8 @@
         ]
       },
       "tags": [
-        "hero-product"
+        "hero-product",
+        "subject-part"
       ]
     },
     {
@@ -3327,7 +3378,8 @@
         ]
       },
       "tags": [
-        "hero-product"
+        "hero-product",
+        "subject-part"
       ]
     },
     {
@@ -3372,7 +3424,8 @@
         ]
       },
       "tags": [
-        "hero-product"
+        "hero-product",
+        "subject-part"
       ]
     },
     {
@@ -3417,7 +3470,8 @@
         ]
       },
       "tags": [
-        "hero-product"
+        "hero-product",
+        "subject-part"
       ]
     },
     {
@@ -3462,7 +3516,8 @@
         ]
       },
       "tags": [
-        "hero-product"
+        "hero-product",
+        "subject-part"
       ]
     },
     {
@@ -3507,7 +3562,8 @@
         ]
       },
       "tags": [
-        "hero-product"
+        "hero-product",
+        "subject-part"
       ]
     },
     {
@@ -3552,7 +3608,8 @@
         ]
       },
       "tags": [
-        "hero-product"
+        "hero-product",
+        "subject-part"
       ]
     },
     {
@@ -3597,7 +3654,8 @@
         ]
       },
       "tags": [
-        "hero-product"
+        "hero-product",
+        "subject-part"
       ]
     },
     {
@@ -3642,7 +3700,8 @@
         ]
       },
       "tags": [
-        "hero-product"
+        "hero-product",
+        "subject-part"
       ]
     },
     {
@@ -3687,7 +3746,8 @@
         ]
       },
       "tags": [
-        "hero-product"
+        "hero-product",
+        "subject-part"
       ]
     },
     {
@@ -3732,7 +3792,8 @@
         ]
       },
       "tags": [
-        "hero-product"
+        "hero-product",
+        "subject-part"
       ]
     },
     {
@@ -3777,7 +3838,8 @@
         ]
       },
       "tags": [
-        "hero-product"
+        "hero-product",
+        "subject-part"
       ]
     },
     {
@@ -3822,7 +3884,8 @@
         ]
       },
       "tags": [
-        "hero-product"
+        "hero-product",
+        "subject-part"
       ]
     },
     {
@@ -3867,7 +3930,8 @@
         ]
       },
       "tags": [
-        "hero-product"
+        "hero-product",
+        "subject-part"
       ]
     },
     {
@@ -3912,7 +3976,8 @@
         ]
       },
       "tags": [
-        "hero-product"
+        "hero-product",
+        "subject-part"
       ]
     },
     {
@@ -3957,7 +4022,8 @@
         ]
       },
       "tags": [
-        "hero-product"
+        "hero-product",
+        "subject-part"
       ]
     },
     {
@@ -4002,7 +4068,8 @@
         ]
       },
       "tags": [
-        "hero-product"
+        "hero-product",
+        "subject-part"
       ]
     },
     {
@@ -4047,7 +4114,8 @@
         ]
       },
       "tags": [
-        "hero-product"
+        "hero-product",
+        "subject-part"
       ]
     },
     {
@@ -4092,7 +4160,8 @@
         ]
       },
       "tags": [
-        "hero-product"
+        "hero-product",
+        "subject-part"
       ]
     },
     {
@@ -4137,7 +4206,8 @@
         ]
       },
       "tags": [
-        "hero-product"
+        "hero-product",
+        "subject-part"
       ]
     },
     {
@@ -4182,7 +4252,8 @@
         ]
       },
       "tags": [
-        "hero-product"
+        "hero-product",
+        "subject-part"
       ]
     },
     {
@@ -4227,7 +4298,8 @@
         ]
       },
       "tags": [
-        "hero-product"
+        "hero-product",
+        "subject-part"
       ]
     },
     {
@@ -4272,7 +4344,8 @@
         ]
       },
       "tags": [
-        "hero-product"
+        "hero-product",
+        "subject-part"
       ]
     },
     {
@@ -4317,7 +4390,8 @@
         ]
       },
       "tags": [
-        "hero-product"
+        "hero-product",
+        "subject-part"
       ]
     },
     {
@@ -4362,7 +4436,8 @@
         ]
       },
       "tags": [
-        "hero-product"
+        "hero-product",
+        "subject-part"
       ]
     },
     {
@@ -4407,7 +4482,8 @@
         ]
       },
       "tags": [
-        "hero-product"
+        "hero-product",
+        "subject-part"
       ]
     },
     {
@@ -4452,7 +4528,8 @@
         ]
       },
       "tags": [
-        "hero-product"
+        "hero-product",
+        "subject-part"
       ]
     },
     {
@@ -4497,7 +4574,8 @@
         ]
       },
       "tags": [
-        "hero-product"
+        "hero-product",
+        "subject-part"
       ]
     },
     {
@@ -4558,7 +4636,8 @@
         ]
       },
       "tags": [
-        "hero-product"
+        "hero-product",
+        "subject-part"
       ]
     },
     {
@@ -4611,7 +4690,8 @@
         ]
       },
       "tags": [
-        "hero-product"
+        "hero-product",
+        "subject-part"
       ]
     },
     {
@@ -4672,7 +4752,8 @@
         ]
       },
       "tags": [
-        "hero-product"
+        "hero-product",
+        "subject-part"
       ]
     },
     {
@@ -4725,7 +4806,8 @@
         ]
       },
       "tags": [
-        "hero-product"
+        "hero-product",
+        "subject-part"
       ]
     },
     {
@@ -4756,7 +4838,8 @@
         ]
       },
       "tags": [
-        "hero-product"
+        "hero-product",
+        "subject-part"
       ]
     },
     {
@@ -4787,7 +4870,8 @@
         ]
       },
       "tags": [
-        "hero-product"
+        "hero-product",
+        "subject-part"
       ]
     },
     {
@@ -4818,7 +4902,8 @@
         ]
       },
       "tags": [
-        "hero-product"
+        "hero-product",
+        "subject-part"
       ]
     },
     {
@@ -4879,7 +4964,8 @@
         ]
       },
       "tags": [
-        "hero-product"
+        "hero-product",
+        "subject-part"
       ]
     },
     {
@@ -4932,7 +5018,8 @@
         ]
       },
       "tags": [
-        "hero-product"
+        "hero-product",
+        "subject-part"
       ]
     },
     {
@@ -4965,7 +5052,8 @@
         ]
       },
       "tags": [
-        "hero-product"
+        "hero-product",
+        "subject-part"
       ],
       "visible": false,
       "modifiers": [
@@ -5014,7 +5102,8 @@
         ]
       },
       "tags": [
-        "hero-product"
+        "hero-product",
+        "subject-part"
       ],
       "modifiers": [
         {
@@ -5058,7 +5147,8 @@
         ]
       },
       "tags": [
-        "hero-product"
+        "hero-product",
+        "subject-part"
       ],
       "modifiers": [
         {
@@ -5094,7 +5184,8 @@
         ]
       },
       "tags": [
-        "hero-product"
+        "hero-product",
+        "subject-part"
       ],
       "visible": false
     },
@@ -5148,7 +5239,8 @@
         ]
       },
       "tags": [
-        "hero-product"
+        "hero-product",
+        "subject-part"
       ],
       "modifiers": [
         {
@@ -5184,7 +5276,8 @@
         ]
       },
       "tags": [
-        "hero-product"
+        "hero-product",
+        "subject-part"
       ],
       "visible": false
     },
@@ -5238,7 +5331,8 @@
         ]
       },
       "tags": [
-        "hero-product"
+        "hero-product",
+        "subject-part"
       ],
       "modifiers": [
         {
@@ -5274,7 +5368,8 @@
         ]
       },
       "tags": [
-        "hero-product"
+        "hero-product",
+        "subject-part"
       ],
       "visible": false
     },
@@ -5328,7 +5423,8 @@
         ]
       },
       "tags": [
-        "hero-product"
+        "hero-product",
+        "subject-part"
       ],
       "modifiers": [
         {
@@ -5364,7 +5460,8 @@
         ]
       },
       "tags": [
-        "hero-product"
+        "hero-product",
+        "subject-part"
       ],
       "visible": false
     },
@@ -5418,7 +5515,8 @@
         ]
       },
       "tags": [
-        "hero-product"
+        "hero-product",
+        "subject-part"
       ],
       "modifiers": [
         {
@@ -5486,7 +5584,8 @@
         ]
       },
       "tags": [
-        "hero-product"
+        "hero-product",
+        "subject-part"
       ]
     },
     {
@@ -5517,7 +5616,8 @@
         ]
       },
       "tags": [
-        "hero-product"
+        "hero-product",
+        "subject-part"
       ]
     },
     {
@@ -5578,7 +5678,8 @@
         ]
       },
       "tags": [
-        "hero-product"
+        "hero-product",
+        "subject-part"
       ]
     },
     {
@@ -5609,7 +5710,8 @@
         ]
       },
       "tags": [
-        "hero-product"
+        "hero-product",
+        "subject-part"
       ]
     },
     {
@@ -5679,7 +5781,8 @@
         ]
       },
       "tags": [
-        "hero-product"
+        "hero-product",
+        "subject-part"
       ]
     },
     {
@@ -5708,7 +5811,8 @@
         ]
       },
       "tags": [
-        "hero-product"
+        "hero-product",
+        "subject-part"
       ]
     },
     {
@@ -5737,7 +5841,8 @@
         ]
       },
       "tags": [
-        "hero-product"
+        "hero-product",
+        "subject-part"
       ]
     },
     {
@@ -5766,7 +5871,8 @@
         ]
       },
       "tags": [
-        "hero-product"
+        "hero-product",
+        "subject-part"
       ]
     },
     {
@@ -5827,7 +5933,8 @@
         ]
       },
       "tags": [
-        "hero-product"
+        "hero-product",
+        "subject-part"
       ]
     },
     {
@@ -5888,7 +5995,8 @@
         ]
       },
       "tags": [
-        "hero-product"
+        "hero-product",
+        "subject-part"
       ]
     },
     {
@@ -5949,7 +6057,8 @@
         ]
       },
       "tags": [
-        "hero-product"
+        "hero-product",
+        "subject-part"
       ]
     },
     {
@@ -6010,7 +6119,8 @@
         ]
       },
       "tags": [
-        "hero-product"
+        "hero-product",
+        "subject-part"
       ]
     },
     {
@@ -6048,7 +6158,7 @@
     {
       "id": "key-softbox",
       "type": "area",
-      "energy": 8.5,
+      "energy": 9.8,
       "size": 0.34,
       "color": [
         1,
@@ -6096,12 +6206,12 @@
     {
       "id": "rear-strip",
       "type": "area",
-      "energy": 11.5,
+      "energy": 14.5,
       "size": 0.23,
       "color": [
         1,
-        0.95,
-        0.86,
+        0.94,
+        0.84,
         1
       ],
       "transform": {

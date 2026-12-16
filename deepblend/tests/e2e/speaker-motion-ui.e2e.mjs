@@ -16,7 +16,7 @@ let server,browser,page,failure,shutdown
 try{
  const rows=JSON.parse(await storePatch(store));rows.find(x=>x.id==='deepblend-blender-runtime').config.blenderPath=process.env.DEEPBLEND_BLENDER_PATH||join(REPO_ROOT,'.tools/Blender.app/Contents/MacOS/Blender')
  server=await startWeb({workspacePath:REPO_ROOT,patch:JSON.stringify(rows)});const base=`http://127.0.0.1:${server.port}`
- const recipes=await fetch(base+'/deepblend/recipes').then(r=>r.json()),recipe=recipes.recipes.find(x=>x.id==='deepblend.modular-speaker');check('the shipped speaker recipe is available',recipe?.version==='2.1.0')
+ const recipes=await fetch(base+'/deepblend/recipes').then(r=>r.json()),recipe=recipes.recipes.find(x=>x.id==='deepblend.modular-speaker');check('the shipped speaker recipe is available',recipe?.version==='2.2.0')
  const response=await fetch(base+'/deepblend/projects',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({projectId:id,title:'音箱运动验证',recipe:{id:recipe.id,version:recipe.version,digest:recipe.digest},renderPreview:false}),signal:AbortSignal.timeout(240000)}),created=await response.json();if(!response.ok||!created.ok)throw Error(JSON.stringify(created.error))
  const original=read('revisions','r0001','scene-spec.json'),checkpoint=hash(file('revisions','r0001','scene.blend')),expected=original.entities.filter(e=>e.tags?.includes('hero-product')&&e.visible!==false).map(e=>e.id).sort(),hidden=original.entities.filter(e=>e.tags?.includes('hero-product')&&e.visible===false)
  check('the source has 100 visible parts and 10 hidden construction tools',expected.length===100&&hidden.length===10)

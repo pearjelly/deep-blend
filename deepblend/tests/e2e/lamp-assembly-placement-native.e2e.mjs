@@ -83,7 +83,7 @@ try {
   check('actual source provider is active', Boolean(ctx.get('blenderRuntime')))
   studio = new Studio(ctx, StudioConfig({ workspaceRoot: output, projectsRoot: join(output, 'store'), reconcileOnStart: false, maxPreviewSamples: 32 }))
   const recipe = studio.listRecipes().recipes.find(recipe => recipe.id === 'deepblend.metal-lamp')
-  check('current pinned recipe is2.2.0', recipe?.version === '2.2.0')
+  check('current pinned recipe is2.3.0', recipe?.version === '2.3.0')
   async function fixture(id, options, diameter) {
     await call('fixture creation', { id, diameter }, () => studio.createProject({ projectId: id, title: 'Complete lamp native placement',
       recipe: { id: recipe.id, version: recipe.version, digest: recipe.digest, ...(diameter ? { parameters: { 'shade-diameter-mm': diameter } } : {}) }, saveCheckpoint: true, renderPreview: false }))

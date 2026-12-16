@@ -456,18 +456,18 @@ test('generator scalar bindings refuse undeclared consumers, unsafe properties, 
   ]) { const bad = structuredClone(bundle); corrupt(bad); assert.equal(validateRecipePackage(bad).ok, false) }
 })
 
-const lampBundle = (historical = false) => {
-  const directory = new URL(historical ? '../fixtures/metal-lamp-v2/' : '../../recipes/metal-lamp/', import.meta.url)
+const lampBundle = (historical = false, overrideDir = null) => {
+  const directory = new URL(overrideDir ?? (historical ? '../fixtures/metal-lamp-v2/' : '../../recipes/metal-lamp/'), import.meta.url)
   return { manifest: JSON.parse(readFileSync(new URL('recipe.json', directory))), sceneBytes: readFileSync(new URL('scene-spec.json', directory)), previewBytes: readFileSync(new URL('preview.png', directory)) }
 }
 
 test('paired lamp diameter control preserves exact authored default and historical v2 lock', () => {
-  const current = lampBundle(), old = lampBundle(true), base = instantiateRecipe(current), historical = instantiateRecipe(old)
-  assert.equal(current.manifest.version, '2.2.0'); assert.equal(old.manifest.version, '2.0.0')
+  const current = lampBundle(), old = lampBundle(true), v22 = lampBundle(false, '../fixtures/metal-lamp-v2.2/'), base = instantiateRecipe(current), historical = instantiateRecipe(old)
+  assert.equal(current.manifest.version, '2.3.0'); assert.equal(old.manifest.version, '2.0.0')
   assert.equal(sha256(old.sceneBytes), '4a9ea6e09e757acf23dc01593a94a3a51776ec697f15853b1ba62f0ed9515f1f')
   assert.deepEqual(base.spec.entities, historical.spec.entities)
-  assert.deepEqual(base.spec.materials, historical.spec.materials)
-  assert.deepEqual(current.previewBytes, old.previewBytes)
+  assert.deepEqual(instantiateRecipe(v22).spec.materials, historical.spec.materials)
+  assert.deepEqual(v22.previewBytes, old.previewBytes)
   assert.deepEqual(instantiateRecipeLock(lockFor(old)).spec, historical.spec)
   assert.throws(() => instantiateRecipeLock(lockFor(old), { 'shade-diameter-mm': 230 }), { code: 'RECIPE_PARAMETER_UNKNOWN' })
   assert.deepEqual(base.spec.cameras.find(c => c.id === 'hero'), historical.spec.cameras.find(c => c.id === 'hero'))
@@ -562,7 +562,7 @@ test('large lamp links every support by 11mm and roundtrips exactly without repl
 })
 
 test('pinned legacy 2.1 project repairs an existing250mm value once, retains lock and independent edits, and roundtrips', () => {
- const current=lampBundle(),old={...current}
+ const current=lampBundle(false,'../fixtures/metal-lamp-v2.2/'),old={...current}
  old.manifest=JSON.parse(readFileSync(new URL('../fixtures/metal-lamp-v21/recipe.json',import.meta.url)))
  const lock=lockFor(old,{'shade-diameter-mm':250}),source=instantiateRecipeLock(lock).spec,originalLock=JSON.stringify(lock)
  source.materials[0].parameters.roughness=.517;source.entities.find(e=>e.id==='swept-upper-arm').generator.segments=36
@@ -939,7 +939,7 @@ function assertLampConflict(lock, current, changes = { 'shade-diameter-mm': 250 
 
 test('a complete pinned lamp placed about a nonzero pivot keeps its world pose through repeated diameter changes', () => {
   const value = lampBundle(), lock = lockFor(value)
-  assert.equal(lock.manifestSha256, '0d59d5340acc9334fbc9787a51fe1dc66fae39631534d581281770013e59c0b5')
+  assert.equal(lock.manifestSha256, 'dce8172cc5d7643172a2244d3360b36359419d6b3d3782ca5537612ac26f784d')
   assert.deepEqual(instantiateRecipeLock(lock).spec.entities.filter(e => e.id !== 'studio-floor').map(e => e.id).sort(), [...lampPartIds].sort())
   const initial = yawLamp(instantiateRecipeLock(lock).spec, lampPose), protectedInputs = JSON.stringify({ lock, initial })
   let current = initial, state

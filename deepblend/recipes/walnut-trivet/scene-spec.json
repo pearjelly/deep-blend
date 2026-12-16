@@ -5,9 +5,9 @@
     "title": "Walnut lattice trivet",
     "activeCamera": "hero",
     "frameStart": 1,
-    "frameEnd": 3,
+    "frameEnd": 48,
     "fps": 24,
-    "aspectRatio": "4:3"
+    "aspectRatio": "16:9"
   },
   "entities": [
     {
@@ -475,7 +475,8 @@
           0.019,
           1
         ],
-        "roughness": 0.44
+        "roughness": 0.38,
+        "coatWeight": 0.14
       },
       "texture": {
         "type": "noise",
@@ -486,7 +487,7 @@
           3.25,
           2.4
         ],
-        "bump": 0.028,
+        "bump": 0.036,
         "colorVariation": 0.62,
         "roughnessVariation": 0.085
       }
@@ -501,7 +502,8 @@
           0.019,
           1
         ],
-        "roughness": 0.44
+        "roughness": 0.38,
+        "coatWeight": 0.14
       },
       "texture": {
         "type": "noise",
@@ -512,7 +514,7 @@
           0.055,
           2.4
         ],
-        "bump": 0.028,
+        "bump": 0.036,
         "colorVariation": 0.62,
         "roughnessVariation": 0.085
       }
@@ -580,12 +582,12 @@
     {
       "id": "key",
       "type": "area",
-      "energy": 6.2,
+      "energy": 8.6,
       "size": 0.31,
       "color": [
         1,
         0.92,
-        0.84
+        0.82
       ],
       "transform": {
         "location": [
@@ -603,11 +605,11 @@
     {
       "id": "fill",
       "type": "area",
-      "energy": 1.6,
+      "energy": 1.45,
       "size": 0.36,
       "color": [
-        0.87,
-        0.93,
+        0.85,
+        0.92,
         1
       ],
       "transform": {
@@ -626,12 +628,12 @@
     {
       "id": "rim",
       "type": "area",
-      "energy": 5.2,
+      "energy": 6.8,
       "size": 0.28,
       "color": [
         1,
         0.95,
-        0.87
+        0.86
       ],
       "transform": {
         "location": [
@@ -660,21 +662,90 @@
     "preview": {
       "engine": "cycles",
       "resolution": [
-        720,
+        960,
         540
       ],
-      "samples": 24,
-      "maxSamplesBudget": 24
+      "samples": 48,
+      "filmTransparent": false,
+      "colorManagement": {
+        "viewTransform": "AgX",
+        "exposure": 0
+      },
+      "maxSamplesBudget": 64
     },
     "final": {
       "engine": "cycles",
       "resolution": [
-        1440,
-        1080
+        2560,
+        1440
       ],
-      "samples": 64,
-      "maxSamplesBudget": 64
+      "samples": 128,
+      "filmTransparent": false,
+      "colorManagement": {
+        "viewTransform": "AgX",
+        "exposure": 0
+      },
+      "maxSamplesBudget": 128
     }
   },
-  "assets": []
+  "assets": [],
+  "animationTracks": [
+    {
+      "id": "hero-orbit-x",
+      "targetKind": "camera",
+      "targetEntityId": "hero",
+      "property": "location.x",
+      "keyframes": [
+        {
+          "frame": 1,
+          "value": 0.31,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 24,
+          "value": 0.33645,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 48,
+          "value": 0.361261,
+          "interpolation": "linear"
+        }
+      ]
+    },
+    {
+      "id": "hero-orbit-y",
+      "targetKind": "camera",
+      "targetEntityId": "hero",
+      "property": "location.y",
+      "keyframes": [
+        {
+          "frame": 1,
+          "value": -0.39,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 24,
+          "value": -0.367425,
+          "interpolation": "linear"
+        },
+        {
+          "frame": 48,
+          "value": -0.343061,
+          "interpolation": "linear"
+        }
+      ]
+    }
+  ],
+  "shots": [
+    {
+      "id": "hero-shot",
+      "cameraId": "hero",
+      "frameRange": [
+        1,
+        48
+      ],
+      "description": "16:9 48-frame hero orbit showcasing half-lap walnut joinery and raking wood grain."
+    }
+  ]
 }

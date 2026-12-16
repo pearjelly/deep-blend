@@ -1,0 +1,8 @@
+我上传了一张客厅灵感参考图 `reference-living-room.png`。请不要照搬原图视角或颜色，而是按它「左侧窗口大面进光 + 中央会客区围合 + 落地灯暖调点缀」的空间布局与氛围特征，在 DeepBlend 沙箱里自由重建一套现代暖光客厅场景：
+
+1. 通过 `blender_asset_ingest` 导入参考图，并用 `blender_scene_patch` 绑定到工程简报（`purposes: ["layout", "atmosphere"]`，`targetCameraId: "hero"`），同时将评审模式切换为 `reviewMode: "scene"`。
+2. 构建完整室内架构与 65 件层次家具（白橡木地板、三格立挺窗、暖调亚麻沙发配双色抱枕、圆倒棱胡桃木茶几与花瓶画册、自发光罩黄铜落地灯、橄榄绿植与立体装饰画），避免任何家具穿模或吊脚。
+3. 使用 `blender_render_views` 同时输出「参考图 vs 3D 渲染（带辅助网格）」并排对照图与 `clay` 3/4 白模结构校验图；确认空间比例无误后渲染 2560×1440 Cycles AgX 终稿。
+4. 在地板上额外验证开启 `shadowCatcher: true` + `filmTransparent: true` 的透明地面阴影层表现。
+5. 调用 `blender_poster_compose` 输出一张 3:4 中文竖版杂志风海报（`editorial-minimal`）和一张 16:9 英文横版建筑分栏海报（`architectural-split`）。
+6. 导出包含预览图与海报成品的可编辑 ZIP，并确认导出包可在 Blender 中重新无报错打开。

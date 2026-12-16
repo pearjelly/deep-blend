@@ -341,20 +341,25 @@ test('source files exclude external binaries and published images have declared 
     }
   }
 
-  for (const [name, expectedPreview] of [
-    ['metal-lamp-v2','a4c39a0679b5c829fa7183b55a5b637d3fcc0f6dfaf89e7dc0f2f319c9ed9572'],
-    ['metal-lamp-v1','e961539a4d22bb78232569c38f66ee51b8ed5d5e352655f35bc4a2adaa9a69f6'],
-    ['modular-speaker-v2','b23f9fa591d1b1a49db6067cf9df872611dde34c2472b07f38ea73590c4e1492'],
-    ['modular-speaker-v1','b23f9fa591d1b1a49db6067cf9df872611dde34c2472b07f38ea73590c4e1492'],
-    ['glazed-cup-v1','c4f93d87bfc528f1435160befda27ec5868d747f21fba50148bcf98a4abbbb92'],
-    ['glazed-cup-v3','b8f7b70e26032ef9f6deae577856a71342c450a0e71e47c804876227d1086807'],
-    ['glazed-cup-v2','ce84a64b8bb3314c83b84f2f96c907fca7ee74cc24ad425c52df6cd915af197f'],
-    ['walnut-trivet-v1','a949ddff4499e1156c35143b27cb055024ef1a11f58939fb035d2f0138ffba22'],
-    ['walnut-trivet-v1.1','a949ddff4499e1156c35143b27cb055024ef1a11f58939fb035d2f0138ffba22'],
+  for (const [name, expectedVersion, expectedPreview] of [
+    ['glass-ceramic-v1', '1.0.0', 'fecf9682091b4878fdbe72632d7d2600f9f7fba8d718849195e8094f36093c8b'],
+    ['metal-lamp-v2.2', '2.2.0', 'a4c39a0679b5c829fa7183b55a5b637d3fcc0f6dfaf89e7dc0f2f319c9ed9572'],
+    ['metal-lamp-v2', '2.0.0', 'a4c39a0679b5c829fa7183b55a5b637d3fcc0f6dfaf89e7dc0f2f319c9ed9572'],
+    ['metal-lamp-v1', '1.0.0', 'e961539a4d22bb78232569c38f66ee51b8ed5d5e352655f35bc4a2adaa9a69f6'],
+    ['modular-speaker-v2.1', '2.1.0', 'd3d8ae075c70300099861a1637cd3182d966f05b3b410f0887b26cc692e0d41d'],
+    ['modular-speaker-v2', '2.0.0', 'b23f9fa591d1b1a49db6067cf9df872611dde34c2472b07f38ea73590c4e1492'],
+    ['modular-speaker-v1', '1.0.0', 'b23f9fa591d1b1a49db6067cf9df872611dde34c2472b07f38ea73590c4e1492'],
+    ['glazed-cup-v1', '1.0.0', 'c4f93d87bfc528f1435160befda27ec5868d747f21fba50148bcf98a4abbbb92'],
+    ['glazed-cup-v3.1', '3.1.0', 'b8f7b70e26032ef9f6deae577856a71342c450a0e71e47c804876227d1086807'],
+    ['glazed-cup-v3', '3.0.0', 'b8f7b70e26032ef9f6deae577856a71342c450a0e71e47c804876227d1086807'],
+    ['glazed-cup-v2', '2.0.0', 'ce84a64b8bb3314c83b84f2f96c907fca7ee74cc24ad425c52df6cd915af197f'],
+    ['walnut-trivet-v1', '1.0.0', 'a949ddff4499e1156c35143b27cb055024ef1a11f58939fb035d2f0138ffba22'],
+    ['walnut-trivet-v1.1', '1.1.0', 'a949ddff4499e1156c35143b27cb055024ef1a11f58939fb035d2f0138ffba22'],
+    ['walnut-trivet-v1.2', '1.2.0', '1bfadbc47279dca97795046d766aa4cc7b1d64700ab639865d137abefb00bf36'],
   ]) {
     const historical=`deepblend/tests/fixtures/${name}`
     const historicalRecipe=JSON.parse(readFileSync(join(ROOT,historical,'recipe.json')))
-    assert.equal(historicalRecipe.version,name==='walnut-trivet-v1.1'?'1.1.0':name==='glazed-cup-v3'?'3.0.0':['glazed-cup-v2','modular-speaker-v2','metal-lamp-v2'].includes(name)?'2.0.0':'1.0.0');assert.equal(historicalRecipe.license,ownLicense)
+    assert.equal(historicalRecipe.version,expectedVersion);assert.equal(historicalRecipe.license,ownLicense)
     assert.equal(historicalRecipe.source.url,'https://github.com/pearjelly/deep-blend')
     assert.equal(historicalRecipe.input.path,'scene-spec.json');assert.equal(historicalRecipe.preview.path,'preview.png')
     assert.equal(hash(readFileSync(join(ROOT,historical,'scene-spec.json'))),historicalRecipe.input.sha256)
@@ -403,6 +408,27 @@ test('source files exclude external binaries and published images have declared 
     for (const field of ['sceneSpecSha256', 'checkpointSha256', 'sourceReceiptSha256']) assert.match(image[field], /^[a-f0-9]{64}$/)
     assert.equal(image.postProcessed, false)
     declared.add(path)
+  }
+
+  const interiorShowcase = JSON.parse(readFileSync(join(ROOT, 'deepblend/showcase/interior-poster/manifest.json')))
+  assert.equal(interiorShowcase.schemaVersion, 'deepblend.interior-showcase/v1')
+  assert.equal(interiorShowcase.license, ownLicense)
+  assert.equal(interiorShowcase.author, 'DeepBlend contributors')
+  assert.equal(interiorShowcase.original, true)
+  assert.equal(interiorShowcase.reviewMode, 'scene')
+  assert.equal(interiorShowcase.sceneSpecSha256, hash(readFileSync(join(ROOT, 'deepblend/showcase/interior-poster/scene-spec.json'))))
+  assert.equal(interiorShowcase.posterSpecSha256, hash(readFileSync(join(ROOT, 'deepblend/showcase/interior-poster/poster-spec.json'))))
+  assert.equal(interiorShowcase.images.length, 6)
+  for (const image of interiorShowcase.images) {
+    const bytes = readFileSync(join(ROOT, image.path))
+    assert.equal(hash(bytes), image.sha256, `${image.path}: interior showcase image differs from its declared provenance`)
+    assert.equal(bytes.length, image.bytes)
+    assert.equal(bytes.toString('hex', 0, 8), '89504e470d0a1a0a')
+    assert.equal(bytes.readUInt32BE(16), image.width)
+    assert.equal(bytes.readUInt32BE(20), image.height)
+    assert.equal(image.license, ownLicense)
+    assert.equal(image.author, 'DeepBlend contributors')
+    declared.add(image.path)
   }
 
   const photographyBase = 'deepblend/docs/assets/photography-reuse'

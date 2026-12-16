@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process'
 import { createLinkedSpeakerBundle } from '../../tools/lib/linked-speaker-recipe.mjs'
 import { instantiateRecipe, validateRecipePackage, RECIPE_CAPABILITIES } from '../../../packages/deepblend/contracts/lib/recipe.js'
 import { compileSceneSpec } from '../../../packages/deepblend/contracts/lib/scene-spec.js'
-import { createSmoothSpeakerBundle } from '../../tools/lib/smooth-speaker-recipe.mjs'
+import { createRefinedSpeakerBundle, createSmoothSpeakerBundle } from '../../tools/lib/smooth-speaker-recipe.mjs'
 
 const directory = new URL('../fixtures/modular-speaker-v1/', import.meta.url)
 const source = { manifest: JSON.parse(readFileSync(new URL('recipe.json', directory))),
@@ -20,7 +20,7 @@ test('the historical assembly remains reproducible and legacy consumers retain t
   assert.deepEqual(JSON.parse(readFileSync(new URL('recipe.json', folder))), bundle.manifest)
   assert.deepEqual(readFileSync(new URL('scene-spec.json', folder)), bundle.sceneBytes)
   assert.deepEqual(readFileSync(new URL('preview.png', folder)), source.previewBytes)
-  assert.match(execFileSync(process.execPath, [new URL('../../tools/build-modular-speaker-recipe.mjs', import.meta.url).pathname, '--check'], { encoding: 'utf8' }), /2\.1\.0 verified/)
+  assert.match(execFileSync(process.execPath, [new URL('../../tools/build-modular-speaker-recipe.mjs', import.meta.url).pathname, '--check'], { encoding: 'utf8' }), /2\.2\.0 verified/)
   const supportedCapabilities = RECIPE_CAPABILITIES.filter(c => !['recipe.geometry-bindings', 'geometry.primitive.dimensions'].includes(c))
   assert.equal(validateRecipePackage(source, { supportedCapabilities }).ok, true)
   assert.equal(instantiateRecipe(source, {}, { supportedCapabilities }).recipe.version, '1.0.0')
@@ -31,12 +31,16 @@ test('the historical assembly remains reproducible and legacy consumers retain t
   }
 })
 
-test('the current speaker changes only the two warp bends and keeps all bounded assembly controls', () => {
+test('the current speaker keeps smooth warp bends, refined subject-part tags and all bounded assembly controls', () => {
+  const v21Folder = new URL('../fixtures/modular-speaker-v2.1/', import.meta.url)
+  const v21 = { manifest: JSON.parse(readFileSync(new URL('recipe.json', v21Folder))),
+    sceneBytes: readFileSync(new URL('scene-spec.json', v21Folder)), previewBytes: readFileSync(new URL('preview.png', v21Folder)) }
+  assert.deepEqual(v21, createSmoothSpeakerBundle(bundle, v21.previewBytes))
   const folder = new URL('../../recipes/modular-speaker/', import.meta.url)
   const current = { manifest: JSON.parse(readFileSync(new URL('recipe.json', folder))),
     sceneBytes: readFileSync(new URL('scene-spec.json', folder)), previewBytes: readFileSync(new URL('preview.png', folder)) }
-  assert.deepEqual(current, createSmoothSpeakerBundle(bundle, current.previewBytes))
-  assert.equal(current.manifest.version, '2.1.0')
+  assert.deepEqual(current, createRefinedSpeakerBundle(v21, current.previewBytes))
+  assert.equal(current.manifest.version, '2.2.0')
   assert.deepEqual(current.manifest.parameters, bundle.manifest.parameters)
   for (const values of [{}, { 'cabinet-width-mm': 300 },
     { 'cabinet-width-mm': 340, 'cabinet-depth-mm': 180, 'cabinet-height-mm': 220 }]) {
@@ -48,7 +52,17 @@ test('the current speaker changes only the two warp bends and keeps all bounded 
       assert.equal(warp.generator.bevelDepth, original.generator.bevelDepth)
       warp.generator = original.generator
     }
-    assert.deepEqual(next, old, 'Sizes, trim, parts, materials, cameras and animation must stay intact')
+    for (const part of next.entities) {
+      if (part.id !== 'studio-floor') {
+        assert.deepEqual(part.tags, ['hero-product', 'subject-part'])
+        part.tags = ['hero-product']
+      }
+    }
+    next.lights.find(l => l.id === 'rear-strip').energy = old.lights.find(l => l.id === 'rear-strip').energy
+    next.lights.find(l => l.id === 'rear-strip').color = old.lights.find(l => l.id === 'rear-strip').color
+    next.lights.find(l => l.id === 'key-softbox').energy = old.lights.find(l => l.id === 'key-softbox').energy
+    next.materials.find(m => m.id === 'status-amber').parameters.emissionStrength = old.materials.find(m => m.id === 'status-amber').parameters.emissionStrength
+    assert.deepEqual(next, old, 'Sizes, trim, parts, cameras and animation must stay intact')
   }
 })
 

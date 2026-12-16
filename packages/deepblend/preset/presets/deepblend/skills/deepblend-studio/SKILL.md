@@ -342,8 +342,10 @@ the current revision and repeat the affected views with the same settings.
 1. **`blender_capabilities`** — what this Blender can actually do: engines, formats,
    GPU. Call it once per session before promising anything. It reports absence as
    data (`installed: false` plus a warning), never as a crash.
-2. **`blender_recipe_list` / `blender_project_create`** — inspect locally validated product recipes
-   before building a matching product from scratch. Create from the returned recipe id, version
+2. **`blender_recipe_list` / `blender_project_create`** — inspect locally validated recipes
+   (including the six built-in `glass-ceramic`, `glazed-cup`, `interior-living`,
+   `metal-lamp`, `modular-speaker`, and `walnut-trivet` packages) before building a
+   matching product or interior from scratch. Create from the returned recipe id, version
    and digest, with only its declared parameter overrides; never combine recipe with sceneSpec.
    Recipe colors are scene-linear RGB, not hex/sRGB. Source/license/hash metadata does not prove
    authorship or artistic quality. A project owns its SceneSpec, revision history and render output;
@@ -444,7 +446,7 @@ the current revision and repeat the affected views with the same settings.
    leaves the earlier revision intact; do not replace refused surface evidence with
    bounding-box separation. A separate ordinary patch remains available when the
    user specifically requests an authored transform rather than surface placement.
-   For a complete saved metal-lamp2.2, first read scene.assemblyPlacement. When it is
+   For a complete saved metal-lamp 2.2 or 2.3, first read scene.assemblyPlacement. When it is
    available, use the same tool with scope="recipe-assembly" and its returned
    subjectEntityId to move all23 members, including the cable and lamp bulb, in one
    verified save. Optional pose.translationMm is a relative world XYZ offset in mm;

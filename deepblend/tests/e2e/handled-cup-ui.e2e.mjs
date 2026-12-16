@@ -34,14 +34,14 @@ try {
   await page.addInitScript(`window.__cupRequests=[];const original=window.fetch;window.fetch=(input,init)=>{let body;try{body=JSON.parse(init?.body)}catch{};window.__cupRequests.push({url:String(input),method:init?.method||'GET',body});return original(input,init)}`)
   await authenticateWebPage(page, server)
   await page.goto(`${base}/deepblend/workbench`)
-  await page.waitFor(`document.querySelector('[data-action="select-recipe:deepblend.glazed-cup@3.1.0"]')!==null`,45_000)
+  await page.waitFor(`document.querySelector('[data-action="select-recipe:deepblend.glazed-cup@3.2.0"]')!==null`,45_000)
   const card='[data-recipe="deepblend.glazed-cup"]'
-  await page.waitFor(`(() => {const img=document.querySelector(${JSON.stringify(card+' img')});return img?.complete && img.naturalWidth===960 && img.naturalHeight===720})()`)
+  await page.waitFor(`(() => {const img=document.querySelector(${JSON.stringify(card+' img')});return img?.complete && img.naturalWidth===640 && img.naturalHeight===480})()`)
   const chinese = await page.evaluate(`document.documentElement.lang.toLowerCase().split('-')[0] === 'zh'`)
   const title = chinese ? '青釉带把手杯' : 'Glazed handled cup'
   check('gallery shows the shipped cup render, localized title and author/license',
     (await page.text(card)).includes('MIT') && (await page.text(card + ' h5')).trim() === title)
-  await clickWorkbenchControl(page, '[data-action="select-recipe:deepblend.glazed-cup@3.1.0"]')
+  await clickWorkbenchControl(page, '[data-action="select-recipe:deepblend.glazed-cup@3.2.0"]')
   await page.fill('[data-field="project-title"]',projectId)
   await page.fill('[data-field="recipe-cup-height-mm"]','115')
   await page.fill('[data-field="recipe-cup-outer-diameter-mm"]','84')
@@ -87,7 +87,7 @@ try {
   await clickWorkbenchControl(page, '[data-action="select-entity:cup"]')
   await page.waitFor('document.querySelector("[data-editor-entity=cup]")!==null')
   check('recipe dimensions and compact attachments display in millimetres with no accidental write',await page.evaluate(`document.querySelector(${JSON.stringify(field('height'))}).value==='125' && document.querySelector(${JSON.stringify(field('wallThickness'))}).value==='4' && document.querySelector(${JSON.stringify(field('rootRadius'))}).value==='9.45' && document.querySelector(${JSON.stringify(field('rootLength'))}).value==='6.3' && window.__cupRequests.every(x=>x.method!=='POST')`))
-  check('v3 transition control is dimensionless and bounded without a write',lock.version==='3.1.0'&&initial.entities.find(e=>e.id==='cup').generator.rootTension===2.5&&await page.evaluate(`(() => {const input=document.querySelector(${JSON.stringify(field('rootTension'))});return input.value==='2.5'&&input.min==='1'&&input.max==='2.5'&&input.step==='0.05'&&window.__cupRequests.every(x=>x.method!=='POST')})()`))
+  check('v3 transition control is dimensionless and bounded without a write',lock.version==='3.2.0'&&initial.entities.find(e=>e.id==='cup').generator.rootTension===2.5&&await page.evaluate(`(() => {const input=document.querySelector(${JSON.stringify(field('rootTension'))});return input.value==='2.5'&&input.min==='1'&&input.max==='2.5'&&input.step==='0.05'&&window.__cupRequests.every(x=>x.method!=='POST')})()`))
   check('cup editor labels and attachment guidance are visible',(await page.text('[data-editor-entity=cup]')).includes('带把手杯体')&&(await page.text('[data-editor-entity=cup]')).includes('检查实际网格')&&(await page.text('[data-editor-entity=cup]')).includes('最大 2.5'))
   await page.fill(field('height'),'110')
   await openCupAdvanced()

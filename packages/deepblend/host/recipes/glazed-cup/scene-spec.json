@@ -23,7 +23,17 @@
           1
         ],
         "roughness": 0.22,
-        "metallic": 0
+        "metallic": 0,
+        "coatWeight": 0.45,
+        "ior": 1.5
+      },
+      "texture": {
+        "type": "noise",
+        "scale": 720,
+        "detail": 3,
+        "bump": 0.00045,
+        "roughnessVariation": 0.025,
+        "colorVariation": 0.014
       }
     },
     {
@@ -37,6 +47,33 @@
           1
         ],
         "roughness": 0.7
+      }
+    },
+    {
+      "id": "coaster-walnut",
+      "shader": "principled",
+      "parameters": {
+        "baseColor": [
+          0.16,
+          0.085,
+          0.042,
+          1
+        ],
+        "roughness": 0.44,
+        "coatWeight": 0.14
+      },
+      "texture": {
+        "type": "noise",
+        "scale": 140,
+        "detail": 4,
+        "stretch": [
+          1,
+          7,
+          1
+        ],
+        "bump": 0.018,
+        "roughnessVariation": 0.05,
+        "colorVariation": 0.03
       }
     }
   ],
@@ -62,6 +99,38 @@
       ]
     },
     {
+      "id": "coaster",
+      "type": "generator",
+      "generator": {
+        "shape": "cylinder",
+        "radius": 0.054,
+        "depth": 0.004,
+        "segments": 72
+      },
+      "materialId": "coaster-walnut",
+      "tags": [
+        "environment",
+        "prop"
+      ],
+      "transform": {
+        "location": [
+          0,
+          0,
+          -0.0022
+        ],
+        "rotationEuler": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
       "id": "floor",
       "type": "generator",
       "generator": {
@@ -76,7 +145,7 @@
         "location": [
           0,
           0,
-          -0.0004
+          -0.0042
         ]
       }
     }
@@ -85,7 +154,7 @@
     {
       "id": "key",
       "type": "area",
-      "energy": 0.65,
+      "energy": 0.85,
       "size": 0.12,
       "transform": {
         "location": [
@@ -98,12 +167,18 @@
           0,
           0.43240777557053783
         ]
-      }
+      },
+      "color": [
+        1,
+        0.93,
+        0.85,
+        1
+      ]
     },
     {
       "id": "fill",
       "type": "area",
-      "energy": 0.35,
+      "energy": 0.38,
       "size": 0.16,
       "transform": {
         "location": [
@@ -116,12 +191,18 @@
           0,
           0.588002622127533
         ]
-      }
+      },
+      "color": [
+        0.85,
+        0.92,
+        1,
+        1
+      ]
     },
     {
       "id": "rim",
       "type": "area",
-      "energy": 0.4,
+      "energy": 0.58,
       "size": 0.1,
       "transform": {
         "location": [
@@ -134,7 +215,13 @@
           0,
           2.677945044588987
         ]
-      }
+      },
+      "color": [
+        1,
+        0.96,
+        0.9,
+        1
+      ]
     }
   ],
   "cameras": [
@@ -220,7 +307,7 @@
         640,
         480
       ],
-      "samples": 32,
+      "samples": 48,
       "maxSamplesBudget": 128,
       "colorManagement": {
         "viewTransform": "AgX",
@@ -230,8 +317,8 @@
     "final": {
       "engine": "cycles",
       "resolution": [
-        960,
-        720
+        1280,
+        960
       ],
       "samples": 128,
       "maxSamplesBudget": 256,
@@ -244,11 +331,11 @@
   "assets": [],
   "world": {
     "color": [
-      0.09,
-      0.09,
-      0.09,
+      0.16,
+      0.17,
+      0.19,
       1
     ],
-    "strength": 0.35
+    "strength": 0.42
   }
 }

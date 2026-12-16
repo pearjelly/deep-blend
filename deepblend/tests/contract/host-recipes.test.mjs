@@ -66,7 +66,7 @@ test('an existing original trivet keeps its exact lock after the gallery gains c
   const directory = studio.store.revisionDirectory(made.projectId, 'r0001')
   const original = Object.fromEntries(['scene-spec.json', 'recipe-lock.json'].map(name => [name, readFileSync(join(directory, name))]))
   cpSync(join(BUILTIN_RECIPES, 'walnut-trivet'), join(recipes, 'lamp'), { recursive: true })
-  assert.equal(catalog.list().recipes[0].version, '1.2.0')
+  assert.equal(catalog.list().recipes[0].version, '1.3.0')
   const parameters = await studio.getRecipeParameters(made.projectId)
   assert.equal(parameters.available, false)
   await assert.rejects(studio.updateRecipeParameters({ projectId: made.projectId, baseRevision: 'r0001',
@@ -84,7 +84,7 @@ test('an existing 1.1 trivet keeps sharp edges and spacing controls after the ga
   const directory=studio.store.revisionDirectory(made.projectId,'r0001')
   const original=Object.fromEntries(['scene-spec.json','recipe-lock.json'].map(name=>[name,readFileSync(join(directory,name))]))
   cpSync(join(BUILTIN_RECIPES,'walnut-trivet'),join(recipes,'lamp'),{recursive:true})
-  assert.equal(catalog.list().recipes[0].version,'1.2.0')
+  assert.equal(catalog.list().recipes[0].version,'1.3.0')
   assert.deepEqual((await studio.getRecipeParameters(made.projectId)).parameters.map(p=>p.id),['slat-spacing'])
   await assert.rejects(studio.updateRecipeParameters({projectId:made.projectId,baseRevision:'r0001',parameters:{'edge-width':.5},saveCheckpoint:false}))
   assert.equal(studio.store.readRecord(made.projectId).currentRevision,'r0001')
@@ -134,7 +134,7 @@ test('an existing 2.0.0 speaker saves a resized revision after the catalog is up
   const source = readFileSync(join(origin, 'scene-spec.json'))
   const lock = readFileSync(join(origin, 'recipe-lock.json'))
   cpSync(join(BUILTIN_RECIPES, 'modular-speaker'), join(recipes, 'lamp'), { recursive: true })
-  assert.equal(catalog.list().recipes[0].version, '2.1.0')
+  assert.equal(catalog.list().recipes[0].version, '2.2.0')
   const intent = { projectId: made.projectId, baseRevision: 'r0001',
     parameters: { 'cabinet-width-mm': 300 }, saveCheckpoint: false }
   const saved = await studio.updateRecipeParameters(intent)
@@ -220,14 +220,15 @@ test('the distributed Host carries the validated self-contained recipes', () => 
   const result = new RecipeCatalog().list()
   assert.deepEqual(result.errors, [])
   assert.deepEqual(Object.fromEntries(result.recipes.map(recipe => [recipe.id, recipe.parameters.length])), {
-    'deepblend.glass-ceramic': 3,
+    'deepblend.glass-ceramic': 4,
     'deepblend.glazed-cup': 6,
+    'deepblend.interior-living': 6,
     'deepblend.metal-lamp': 5,
     'deepblend.modular-speaker': 6,
     'deepblend.walnut-trivet': 4,
   })
   assert.ok(result.recipes.every(recipe => recipe.license === 'MIT'))
-  for (const name of ['glass-ceramic', 'glazed-cup', 'metal-lamp', 'modular-speaker', 'walnut-trivet']) {
+  for (const name of ['glass-ceramic', 'glazed-cup', 'interior-living', 'metal-lamp', 'modular-speaker', 'walnut-trivet']) {
     for (const file of ['recipe.json', 'scene-spec.json', 'preview.png', 'LICENSE']) {
       assert.ok(readFileSync(join(BUILTIN_RECIPES, name, file)).equals(
         readFileSync(new URL(`../../recipes/${name}/${file}`, import.meta.url))), `${name}/${file} differs from its reviewed source`)
@@ -524,7 +525,7 @@ test('same recipe ID can expose distinct versions and removed v1 cannot silently
   cpSync(new URL('../fixtures/metal-lamp-v1/',import.meta.url),join(recipes,'historical'),{recursive:true})
   cpSync(new URL('../fixtures/metal-lamp-v2/',import.meta.url),join(recipes,'middle'),{recursive:true})
   const items=catalog.list();assert.deepEqual(items.errors,[])
-  assert.deepEqual(items.recipes.map(r=>r.version).sort(),['1.0.0','2.0.0','2.2.0'])
+  assert.deepEqual(items.recipes.map(r=>r.version).sort(),['1.0.0','2.0.0','2.3.0'])
   const middle=items.recipes.find(r=>r.version==='2.0.0'),middleSelection={id:middle.id,version:middle.version,digest:middle.digest}
   const middleInstance=catalog.instantiate(middleSelection)
   assert.equal(middleInstance.lock.version,'2.0.0')
@@ -542,10 +543,10 @@ test('same recipe ID can expose distinct versions and removed v1 cannot silently
   assert.throws(()=>catalog.instantiate(selection),{code:'RECIPE_NOT_FOUND'})
   rmSync(join(recipes,'middle'),{recursive:true})
   assert.throws(()=>catalog.instantiate(middleSelection),{code:'RECIPE_NOT_FOUND'})
-  assert.equal(catalog.list().recipes[0].version,'2.2.0')
+  assert.equal(catalog.list().recipes[0].version,'2.3.0')
   assert(before.equals(readFileSync(lockPath)));assert(source.equals(readFileSync(join(directory,'scene-spec.json'))))
   const current=catalog.instantiate(request)
-  assert.equal(current.lock.version,'2.2.0');assert.equal(current.lock.values['spun-roughness'],.28);assert.equal(current.lock.values['brushed-roughness'],.39)
+  assert.equal(current.lock.version,'2.3.0');assert.equal(current.lock.values['spun-roughness'],.28);assert.equal(current.lock.values['brushed-roughness'],.39)
 })
 
 test('cup versions keep distinct transition defaults and immutable historical source locks', async t => {
@@ -554,9 +555,9 @@ test('cup versions keep distinct transition defaults and immutable historical so
   cpSync(new URL('../fixtures/glazed-cup-v2/',import.meta.url),join(recipes,'cup-middle'),{recursive:true})
   cpSync(new URL('../fixtures/glazed-cup-v1/',import.meta.url),join(recipes,'cup-old'),{recursive:true})
   cpSync(new URL('../fixtures/glazed-cup-v3/',import.meta.url),join(recipes,'cup-previous'),{recursive:true})
-  const entries=catalog.list().recipes.filter(r=>r.id==='deepblend.glazed-cup');assert.deepEqual(entries.map(r=>r.version).sort(),['1.0.0','2.0.0','3.0.0','3.1.0'])
+  const entries=catalog.list().recipes.filter(r=>r.id==='deepblend.glazed-cup');assert.deepEqual(entries.map(r=>r.version).sort(),['1.0.0','2.0.0','3.0.0','3.2.0'])
   const select=version=>{const r=entries.find(r=>r.version===version);return {id:r.id,version:r.version,digest:r.digest}}
-  const original=select('1.0.0'),middle=select('2.0.0'),current=select('3.1.0')
+  const original=select('1.0.0'),middle=select('2.0.0'),current=select('3.2.0')
   assert.equal(catalog.instantiate(original).sceneSpec.entities.find(e=>e.id==='cup').generator.rootTension,1)
   assert.equal(catalog.instantiate(middle).sceneSpec.entities.find(e=>e.id==='cup').generator.rootTension,1.5)
   assert.equal(catalog.instantiate(current).sceneSpec.entities.find(e=>e.id==='cup').generator.rootTension,2.5)
@@ -571,12 +572,12 @@ test('cup versions keep distinct transition defaults and immutable historical so
   assert.equal(JSON.parse(lock.sceneSource).entities.find(e=>e.id==='cup').generator.rootTension,undefined)
   rmSync(join(recipes,'cup-old'),{recursive:true});assert.throws(()=>catalog.instantiate(original),{code:'RECIPE_NOT_FOUND'})
   rmSync(join(recipes,'cup-middle'),{recursive:true});assert.throws(()=>catalog.instantiate(middle),{code:'RECIPE_NOT_FOUND'})
-  assert.equal(catalog.instantiate(current).lock.version,'3.1.0')
+  assert.equal(catalog.instantiate(current).lock.version,'3.2.0')
   for(const [p,b]of Object.entries(before))assert(b.equals(readFileSync(join(directory,p))))
   for(const [p,b]of Object.entries(middleBefore))assert(b.equals(readFileSync(join(middleDirectory,p))))
 })
 
-test('a saved 2.0.0 speaker remains editable after the installed catalog advances to 2.1.0', t => {
+test('a saved 2.0.0 speaker remains editable after the installed catalog advances to 2.2.0', t => {
   const root = mkdtempSync(join(tmpdir(), 'deepblend-speaker-upgrade-'))
   t.after(() => rmSync(root, { recursive: true, force: true }))
   cpSync(new URL('../fixtures/modular-speaker-v2/', import.meta.url), join(root, 'speaker'), { recursive: true })
@@ -586,7 +587,7 @@ test('a saved 2.0.0 speaker remains editable after the installed catalog advance
   rmSync(join(root, 'speaker'), { recursive: true })
   cpSync(new URL('../../recipes/modular-speaker/', import.meta.url), join(root, 'speaker'), { recursive: true })
   assert.deepEqual(catalog.list().errors, [])
-  assert.equal(catalog.list().recipes[0].version, '2.1.0')
+  assert.equal(catalog.list().recipes[0].version, '2.2.0')
   assert.throws(() => catalog.instantiate(request), { code: 'RECIPE_NOT_FOUND' })
   const replay = instantiateRecipeLock(saved.lock, { 'cabinet-width-mm': 300 })
   assert.equal(replay.recipe.version, '2.0.0')
@@ -618,6 +619,7 @@ test('cup three-dimension creation and continued editing retain native intent, a
 
 test('legacy250mm repair persists across hand edits, retry and restore without changing historical lock bytes', async t => {
  const {studio,recipes,catalog}=setup(t)
+ cpSync(new URL('../fixtures/metal-lamp-v2.2/',import.meta.url),join(recipes,'lamp'),{recursive:true})
  writeFileSync(join(recipes,'lamp','recipe.json'),readFileSync(new URL('../fixtures/metal-lamp-v21/recipe.json',import.meta.url)))
  const legacy=catalog.list().recipes[0],made=await studio.createProject({title:'Legacy250mm',saveCheckpoint:false,recipe:{id:legacy.id,version:legacy.version,digest:legacy.digest,parameters:{'shade-diameter-mm':250}}})
  const origin=studio.store.revisionDirectory(made.projectId,'r0001'),before=readFileSync(join(origin,'recipe-lock.json'))

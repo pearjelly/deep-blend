@@ -1,9 +1,9 @@
 {
   "schemaVersion": "deepblend.recipe/v1",
   "id": "deepblend.walnut-trivet",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "title": "胡桃木格栅垫 · Walnut trivet",
-  "description": "创建240毫米见方的胡桃木格栅垫，设置居中的横条间距和0–1毫米边缘倒角；0保留锐边。 Create a 240 mm walnut trivet with centered slats and adjustable 0–1 mm edge bevels; 0 keeps sharp edges.",
+  "description": "创建240毫米见方胡桃木半榫格栅垫，升级16:9电影感构图、48帧相机环绕动画、清漆木纹浮雕与侧逆掠射光；自由调节间距与0–1毫米边缘倒角。 Create a 16:9 240 mm walnut half-lap trivet with a 48-frame camera orbit, satin wood coat, and adjustable spacing and bevels.",
   "author": {
     "name": "DeepBlend contributors",
     "url": "https://github.com/pearjelly/deep-blend"
@@ -11,30 +11,31 @@
   "license": "MIT",
   "source": {
     "url": "https://github.com/pearjelly/deep-blend",
-    "note": "Exact 1.1.0 source with explicit per-face UVs and 0.5 mm convex edge finishing. Preview is the actual default 720x540 / 24 sample Host render; only PNG metadata was removed. Native/source provenance: deepblend/docs/validation/timber-edge-preview-1121.json."
+    "note": "Walnut-trivet 1.3.0 upgrades 16:9 framing, 2560x1440 final profile, 48-frame hero orbit animation, wood bump 0.036, coatWeight 0.14, and raking key lighting while keeping halfLaps and 4 parameters compatible."
   },
   "compatibility": {
     "sceneSchemaVersion": "deepblend.scene/v1",
     "capabilities": [
+      "animation.transform",
       "geometry.joinery.half_lap",
+      "geometry.joinery.half_lap.edge_finish",
       "geometry.modifiers",
       "geometry.primitive",
       "geometry.procedural.mesh",
       "material.principled",
       "material.procedural",
-      "recipe.geometry-bindings",
       "recipe.array-bindings",
-      "geometry.joinery.half_lap.edge_finish",
+      "recipe.geometry-bindings",
       "recipe.half-lap-bindings"
     ]
   },
   "input": {
     "path": "scene-spec.json",
-    "sha256": "4290f5e49d52475f29e27bd62b8a81bc259bd5cb8156f152054664d7a4b8bfbd"
+    "sha256": "b23d0d51dd2a92496fe6688ff5c611edafc6337f8379864aac9385b7c51e700b"
   },
   "preview": {
     "path": "preview.png",
-    "sha256": "1bfadbc47279dca97795046d766aa4cc7b1d64700ab639865d137abefb00bf36",
+    "sha256": "4c765f120383a5de7e3bb35657a0c007e46fae729d36f3eb5283f14ddde877dd",
     "mediaType": "image/png",
     "alt": "浅色石面上的胡桃木格栅垫，默认78毫米间距与0.5毫米倒角的实际Blender渲染。 Native Blender render of the walnut trivet at 78 mm spacing and 0.5 mm edge width."
   },
@@ -65,8 +66,8 @@
       "id": "surface-roughness",
       "title": "表面粗糙度 · Finish roughness",
       "type": "number",
-      "default": 0.44,
-      "minimum": 0.3,
+      "default": 0.38,
+      "minimum": 0.25,
       "maximum": 0.65,
       "bindings": [
         {

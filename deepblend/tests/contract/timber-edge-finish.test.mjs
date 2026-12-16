@@ -50,34 +50,43 @@ test('the exact 1.1 recipe and locked sources keep their original sharp edges', 
   assert.throws(() => instantiateRecipeLock(lockFor(value), { 'edge-width': .5 }))
 })
 
-function currentRecipe() {
-  const directory = new URL('../../recipes/walnut-trivet/', import.meta.url)
+function currentRecipe(overrideDir = '../../recipes/walnut-trivet/') {
+  const directory = new URL(overrideDir, import.meta.url)
   return { manifest: JSON.parse(readFileSync(new URL('recipe.json', directory))),
     sceneBytes: readFileSync(new URL('scene-spec.json', directory)), previewBytes: readFileSync(new URL('preview.png', directory)) }
 }
 
-test('the 1.2 gallery default finishes the original geometry with usable face UVs and its actual native preview', () => {
-  const value = currentRecipe(), legacy = JSON.parse(fixture().sceneBytes), source = JSON.parse(value.sceneBytes)
-  assert.equal(value.manifest.version, '1.2.0')
+test('the 1.2 historical and 1.3 current gallery preserve geometry, usable face UVs, and provenance', () => {
+  const v12 = currentRecipe('../fixtures/walnut-trivet-v1.2/'), legacy = JSON.parse(fixture().sceneBytes), v12Source = JSON.parse(v12.sceneBytes)
+  assert.equal(v12.manifest.version, '1.2.0')
+  assert.equal(validateRecipePackage(v12).ok, true)
+  const v12Stripped = structuredClone(v12Source)
+  delete v12Stripped.halfLaps[0].edgeWidth
+  for (const entity of v12Stripped.entities.filter(e => ids.includes(e.id))) delete entity.generator.faceUvs
+  assert.deepEqual(v12Stripped, legacy)
+  const provenance = JSON.parse(readFileSync(new URL('../../docs/validation/timber-edge-preview-1121.json', import.meta.url)))
+  assert.equal(provenance.inputSha256, sha256(v12.sceneBytes))
+  assert.equal(provenance.packagedPng.sha256, sha256(v12.previewBytes))
+  assert.equal(provenance.nativeReadback.overlapCells, 0)
+  assert.equal(provenance.nativeReadback.crossings, 12)
+  assert.equal(Object.values(provenance.uvReadback).reduce((total,item) => total+item.degenerateUvTriangles,0), 0)
+
+  const value = currentRecipe(), source = JSON.parse(value.sceneBytes)
+  assert.equal(value.manifest.version, '1.3.0')
   assert.equal(validateRecipePackage(value).ok, true)
   assert.deepEqual(instantiateRecipe(value).spec, compileSceneSpec(source).spec)
   assert.equal(source.halfLaps[0].edgeWidth, .0005)
-  const stripped = structuredClone(source)
-  delete stripped.halfLaps[0].edgeWidth
-  for (const entity of stripped.entities.filter(e => ids.includes(e.id))) {
+  assert.deepEqual(source.entities, v12Source.entities)
+  assert.deepEqual(source.cameras, v12Source.cameras)
+  assert.equal(source.project.aspectRatio, '16:9')
+  assert.deepEqual(source.renderProfiles.final.resolution, [2560, 1440])
+  assert.equal(source.shots?.[0]?.frameRange?.[1], 48)
+  for (const entity of source.entities.filter(e => ids.includes(e.id))) {
     for (const uv of entity.generator.faceUvs) {
       const [a,b,c] = uv
       assert.ok(Math.abs((b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0])) > 0)
     }
-    delete entity.generator.faceUvs
   }
-  assert.deepEqual(stripped, legacy)
-  const provenance = JSON.parse(readFileSync(new URL('../../docs/validation/timber-edge-preview-1121.json', import.meta.url)))
-  assert.equal(provenance.inputSha256, sha256(value.sceneBytes))
-  assert.equal(provenance.packagedPng.sha256, sha256(value.previewBytes))
-  assert.equal(provenance.nativeReadback.overlapCells, 0)
-  assert.equal(provenance.nativeReadback.crossings, 12)
-  assert.equal(Object.values(provenance.uvReadback).reduce((total,item) => total+item.degenerateUvTriangles,0), 0)
 })
 
 test('current gallery spacing and edge controls combine at their limits without changing photography or source bytes', () => {

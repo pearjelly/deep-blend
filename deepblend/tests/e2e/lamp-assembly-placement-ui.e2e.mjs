@@ -52,7 +52,7 @@ try {
   }
   const list = await fetch(base + '/deepblend/recipes').then(response => response.json())
   const recipe = list.recipes.find(recipe => recipe.id === 'deepblend.metal-lamp')
-  check('actual Host serves the current2.2 lamp recipe', recipe?.version === '2.2.0')
+  check('actual Host serves the current2.3 lamp recipe', recipe?.version === '2.3.0')
   async function prepare(projectId, diameter, preview) {
     await post('/deepblend/projects', { projectId, title: projectId, recipe: { id: recipe.id, version: recipe.version, digest: recipe.digest,
       ...(diameter ? { parameters: { 'shade-diameter-mm': diameter } } : {}) }, renderPreview: false })

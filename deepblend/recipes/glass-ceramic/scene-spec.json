@@ -41,14 +41,14 @@
         ],
         "roughness": 0.2,
         "metallic": 0,
-        "coatWeight": 0.3,
+        "coatWeight": 0.42,
         "ior": 1.48
       },
       "texture": {
         "type": "noise",
         "scale": 900,
         "detail": 2,
-        "bump": 0.0007,
+        "bump": 0.0012,
         "roughnessVariation": 0.022,
         "colorVariation": 0.012
       }
@@ -1106,7 +1106,7 @@
     {
       "id": "key-softbox",
       "type": "area",
-      "energy": 15,
+      "energy": 18,
       "size": 0.45,
       "color": [
         1,
@@ -1129,7 +1129,7 @@
     {
       "id": "fill-softbox",
       "type": "area",
-      "energy": 7,
+      "energy": 8.2,
       "size": 0.32,
       "color": [
         0.9,
@@ -1152,7 +1152,7 @@
     {
       "id": "back-softbox",
       "type": "area",
-      "energy": 18,
+      "energy": 23,
       "size": 0.4,
       "color": [
         1,
@@ -1175,7 +1175,7 @@
     {
       "id": "top-softbox",
       "type": "area",
-      "energy": 8,
+      "energy": 9.5,
       "size": 0.38,
       "color": [
         1,
@@ -1382,8 +1382,8 @@
     "final": {
       "engine": "cycles",
       "resolution": [
-        1024,
-        768
+        1600,
+        1200
       ],
       "samples": 128,
       "filmTransparent": false,
@@ -1397,11 +1397,11 @@
   "assets": [],
   "world": {
     "color": [
-      0.64,
-      0.7,
-      0.72,
+      0.68,
+      0.73,
+      0.76,
       1
     ],
-    "strength": 0.45
+    "strength": 0.52
   }
 }
