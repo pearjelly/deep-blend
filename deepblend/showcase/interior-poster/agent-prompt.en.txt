@@ -1,0 +1,8 @@
+I have attached an interior inspiration photo (`reference-living-room.png`). Rather than copying its camera angle or colors literally, use its spatial cues—broad natural daylight from the left window bay, anchored central seating circulation, and warm evening practical accents—to reconstruct an original warm sunlit living room in DeepBlend:
+
+1. Ingest the reference photo with `blender_asset_ingest`, bind it to the project brief via `blender_scene_patch` (`purposes: ["layout", "atmosphere"]`, `targetCameraId: "hero"`), and switch `reviewMode` to `"scene"`.
+2. Build a multi-subject architectural living room cleanly grounded on an oak floor: tall mullioned left window bay, linen sofa with terracotta/sage pillows, chamfered walnut coffee table with ceramic vessel and art books, brass floor lamp with warm shade glow, olive plant, and framed geometric relief art.
+3. Run `blender_render_views` to produce both a side-by-side reference comparison sheet (`compareReferenceId`, `compareGuides: true`) and a `clay` three-quarter structural pass before rendering a 2560x1440 Cycles AgX still via `blender_final_render`.
+4. Verify a `shadowCatcher: true` + `filmTransparent: true` floor pass on a diagnostic revision.
+5. Call `blender_poster_compose` (`sharp@0.35.5 + SVG`) to compose a 3:4 vertical bilingual `editorial-minimal` poster and a 16:9 wide English `architectural-split` poster directly from the verified still delivery.
+6. Export an editable ZIP archive (`includePreview: true`, `includePosters: true`) and confirm the packaged `.blend` opens cleanly in Blender.

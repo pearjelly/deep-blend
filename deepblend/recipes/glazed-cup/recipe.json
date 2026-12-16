@@ -1,9 +1,9 @@
 {
   "schemaVersion": "deepblend.recipe/v1",
   "id": "deepblend.glazed-cup",
-  "version": "3.1.0",
+  "version": "3.2.0",
   "title": "青釉带把手杯",
-  "description": "用高度、杯口外径和壁厚三个毫米参数创建带把手陶瓷杯，杯身与把手连接同步调整；保留釉色、可继续编辑的几何、原生保存和细节预览。",
+  "description": "105 mm 青釉陶瓷杯，3 mm 壁厚，圆润杯沿与杯底，连续连接的把手；搭配胡桃木杯垫、清漆釉面微肌理与冷暖三点布光。支持尺寸与参数精细调节并完整兼容旧版工程。",
   "author": {
     "name": "DeepBlend contributors",
     "url": "https://github.com/pearjelly/deep-blend"
@@ -11,7 +11,7 @@
   "license": "MIT",
   "source": {
     "url": "https://github.com/pearjelly/deep-blend",
-    "note": "Original procedural handled cup with explicit 2.5 endpoint tension, retained body dimensions and analytic corner normals. Actual fixed hero-camera Blender preview and SceneSpec bytes are pinned. Historical v1 and v2 are preserved byte-for-byte in their fixtures; technical evidence is not artistic approval."
+    "note": "Glazed-cup 3.2.0 upgrades clearcoat ceramic sheen (coatWeight 0.45 + micro-speckle texture), 3-point warm/cool studio lighting, 1280x960 final profile, and adds a grounded walnut coaster below z=-0.0002 while keeping the cup generator and all 6 parameters identical."
   },
   "compatibility": {
     "sceneSchemaVersion": "deepblend.scene/v1",
@@ -21,17 +21,18 @@
       "geometry.handled_cup.tension.extended",
       "geometry.primitive",
       "material.principled",
-      "recipe.geometry-bindings",
-      "recipe.generator-bindings"
+      "material.procedural",
+      "recipe.generator-bindings",
+      "recipe.geometry-bindings"
     ]
   },
   "input": {
     "path": "scene-spec.json",
-    "sha256": "ad9ae3509dc1cb9ebd01acc153f5d6724a7d2e7318d90858dedb55d2ca3cb09c"
+    "sha256": "dd8924ee2501508478cc4717cdaf3b51bac03d5ca889e20846236d0927128755"
   },
   "preview": {
     "path": "preview.png",
-    "sha256": "b8f7b70e26032ef9f6deae577856a71342c450a0e71e47c804876227d1086807",
+    "sha256": "46b6d8e59ff2f7a8a0dc46d587a7d985565047774f3c2fe4be010716878d7b21",
     "mediaType": "image/png",
     "alt": "青釉带把手杯默认参数的实际 Blender 主视角渲染"
   },
@@ -168,7 +169,7 @@
           "kind": "generator",
           "entityId": "cup",
           "property": "handleRadius",
-          "multiplier": 6.875e-05
+          "multiplier": 0.00006875
         },
         {
           "kind": "generator",
@@ -180,7 +181,7 @@
           "kind": "generator",
           "entityId": "cup",
           "property": "rootLength",
-          "multiplier": 7.5e-05
+          "multiplier": 0.000075
         },
         {
           "kind": "camera",

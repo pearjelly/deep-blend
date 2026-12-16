@@ -34,7 +34,7 @@ try{
   const list=await(await fetch(`${base}/deepblend/recipes`)).json()
   const recipes=list.recipes
   check('the actual Host lists three lamp versions without a duplicate conflict',recipes?.filter(r=>r.id==='deepblend.metal-lamp').length===3,{list})
-  for(const version of ['1.0.0','2.0.0','2.2.0']){
+  for(const version of ['1.0.0','2.0.0','2.3.0']){
     const item=recipes.find(r=>r.id==='deepblend.metal-lamp'&&r.version===version)
     const response=await fetch(base+item.previewUrl),bytes=Buffer.from(await response.arrayBuffer())
     const expected=readFileSync(join(version==='1.0.0'?oldFolder:version==='2.0.0'?middleFolder:join(REPO_ROOT,'deepblend/recipes/metal-lamp'),'preview.png'))
@@ -54,11 +54,11 @@ try{
   await clickWorkbenchControl(page, choice('1.0.0'));await page.fill(field('surface-roughness'),'.48');await page.fill(field('exposure'),'-.2')
   await clickWorkbenchControl(page, '[data-action="select-recipe:deepblend.glazed-cup@3.0.0"]');await page.fill(field('exposure'),'-.4')
   check('historical cup keeps its original controls without new dimensions',await page.count(field('cup-height-mm'))===0&&await page.count(field('cup-wall-mm'))===0)
-  await clickWorkbenchControl(page, '[data-action="select-recipe:deepblend.glazed-cup@3.1.0"]')
+  await clickWorkbenchControl(page, '[data-action="select-recipe:deepblend.glazed-cup@3.2.0"]')
   await page.fill(field('cup-height-mm'),'115');await page.fill(field('cup-outer-diameter-mm'),'84');await page.fill(field('cup-wall-mm'),'4')
   await clickWorkbenchControl(page, '[data-action="select-recipe:deepblend.glazed-cup@3.0.0"]')
   check('new cup dimensions do not overwrite historical cup settings',await page.evaluate(`document.querySelector(${JSON.stringify(field('exposure'))}).value==='-0.4'&&document.querySelector(${JSON.stringify(field('cup-height-mm'))})===null`))
-  await clickWorkbenchControl(page, '[data-action="select-recipe:deepblend.glazed-cup@3.1.0"]')
+  await clickWorkbenchControl(page, '[data-action="select-recipe:deepblend.glazed-cup@3.2.0"]')
   check('current cup restores its three dimensions independently',await page.evaluate(`document.querySelector(${JSON.stringify(field('cup-height-mm'))}).value==='115'&&document.querySelector(${JSON.stringify(field('cup-outer-diameter-mm'))}).value==='84'&&document.querySelector(${JSON.stringify(field('cup-wall-mm'))}).value==='4'&&window.__recipeWrites.length===0`))
   await clickWorkbenchControl(page, '[data-action="select-recipe:deepblend.glazed-cup@3.0.0"]')
   await clickWorkbenchControl(page, choice('2.0.0'))

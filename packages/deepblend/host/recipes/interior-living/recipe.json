@@ -1,0 +1,221 @@
+{
+  "schemaVersion": "deepblend.recipe/v1",
+  "id": "deepblend.interior-living",
+  "version": "1.0.0",
+  "title": "暖光客厅",
+  "description": "带开窗墙体、橡木地板、编织地毯、亚麻沙发、胡桃木茶几、黄铜落地灯与绿植的多主体室内空间配方；默认开启 scene 多主体视觉评审，支持沙发面料、胡桃木色、墙面色调、茶几横向位置与曝光调节。",
+  "author": {
+    "name": "DeepBlend contributors",
+    "url": "https://github.com/pearjelly/deep-blend"
+  },
+  "license": "MIT",
+  "source": {
+    "url": "https://github.com/pearjelly/deep-blend",
+    "note": "Original self-contained procedural warm living-room recipe using reviewMode \"scene\" and multi-camera interior framing. SceneSpec bytes and native Blender Cycles preview are pinned by SHA-256."
+  },
+  "compatibility": {
+    "sceneSchemaVersion": "deepblend.scene/v1",
+    "capabilities": [
+      "geometry.curve",
+      "geometry.lathe",
+      "geometry.modifiers",
+      "geometry.primitive",
+      "geometry.primitive.dimensions",
+      "material.emission",
+      "material.principled",
+      "material.procedural",
+      "recipe.geometry-bindings"
+    ]
+  },
+  "input": {
+    "path": "scene-spec.json",
+    "sha256": "0233feeb9ac99f23b6eb698caa74a28479f0c237cd5dfc40a28b84498c60eae1"
+  },
+  "preview": {
+    "path": "preview.png",
+    "sha256": "e1552bcd24fffac770c41ea000c5c4712df8427a82fb77180b328a1bb391e2e8",
+    "mediaType": "image/png",
+    "alt": "暖光客厅默认参数的实际 Blender Cycles 主视角渲染"
+  },
+  "parameters": [
+    {
+      "id": "sofa-color",
+      "title": "沙发面料色",
+      "description": "调整主沙发亚麻织物与底座包布颜色。",
+      "type": "color",
+      "default": [
+        0.64,
+        0.59,
+        0.52
+      ],
+      "bindings": [
+        {
+          "kind": "material",
+          "materialId": "sofa-linen",
+          "property": "baseColor"
+        }
+      ]
+    },
+    {
+      "id": "wood-tone",
+      "title": "胡桃木色",
+      "description": "同步调整茶几、托盘、踢脚线、沙发底座木框与画框木色。",
+      "type": "color",
+      "default": [
+        0.125,
+        0.056,
+        0.025
+      ],
+      "bindings": [
+        {
+          "kind": "material",
+          "materialId": "walnut-wood",
+          "property": "baseColor"
+        }
+      ]
+    },
+    {
+      "id": "wall-tone",
+      "title": "墙面漆色",
+      "description": "调整客厅主墙面与建筑立面的暖调涂料颜色。",
+      "type": "color",
+      "default": [
+        0.81,
+        0.77,
+        0.7
+      ],
+      "bindings": [
+        {
+          "kind": "material",
+          "materialId": "wall-plaster",
+          "property": "baseColor"
+        }
+      ]
+    },
+    {
+      "id": "table-offset-x-mm",
+      "title": "茶几横向位移（mm）",
+      "description": "沿客厅横向同步移动胡桃木茶几及桌面花瓶、画册摆件，保持全部摆件与桌面接触。",
+      "type": "number",
+      "default": 0,
+      "minimum": -220,
+      "maximum": 220,
+      "bindings": [
+        {
+          "kind": "entity",
+          "entityId": "coffee-table-leg-fl",
+          "property": "location",
+          "axis": "x",
+          "multiplier": 0.001
+        },
+        {
+          "kind": "entity",
+          "entityId": "coffee-table-leg-fr",
+          "property": "location",
+          "axis": "x",
+          "multiplier": 0.001
+        },
+        {
+          "kind": "entity",
+          "entityId": "coffee-table-leg-bl",
+          "property": "location",
+          "axis": "x",
+          "multiplier": 0.001
+        },
+        {
+          "kind": "entity",
+          "entityId": "coffee-table-leg-br",
+          "property": "location",
+          "axis": "x",
+          "multiplier": 0.001
+        },
+        {
+          "kind": "entity",
+          "entityId": "coffee-table-top",
+          "property": "location",
+          "axis": "x",
+          "multiplier": 0.001
+        },
+        {
+          "kind": "entity",
+          "entityId": "table-tray",
+          "property": "location",
+          "axis": "x",
+          "multiplier": 0.001
+        },
+        {
+          "kind": "entity",
+          "entityId": "ceramic-vase",
+          "property": "location",
+          "axis": "x",
+          "multiplier": 0.001
+        },
+        {
+          "kind": "entity",
+          "entityId": "vase-stem-1",
+          "property": "location",
+          "axis": "x",
+          "multiplier": 0.001
+        },
+        {
+          "kind": "entity",
+          "entityId": "vase-stem-2",
+          "property": "location",
+          "axis": "x",
+          "multiplier": 0.001
+        },
+        {
+          "kind": "entity",
+          "entityId": "art-book-bottom",
+          "property": "location",
+          "axis": "x",
+          "multiplier": 0.001
+        },
+        {
+          "kind": "entity",
+          "entityId": "art-book-top",
+          "property": "location",
+          "axis": "x",
+          "multiplier": 0.001
+        }
+      ]
+    },
+    {
+      "id": "wood-roughness",
+      "title": "木作光泽粗糙度",
+      "description": "调整胡桃木茶几与木作表面的哑光程度；数值越小越亮。",
+      "type": "number",
+      "default": 0.36,
+      "minimum": 0.2,
+      "maximum": 0.55,
+      "bindings": [
+        {
+          "kind": "material",
+          "materialId": "walnut-wood",
+          "property": "roughness"
+        }
+      ]
+    },
+    {
+      "id": "exposure",
+      "title": "摄影曝光",
+      "description": "调整整体室内画面的明暗，预览和成品同步生效。",
+      "type": "number",
+      "default": 0,
+      "minimum": -1,
+      "maximum": 1,
+      "bindings": [
+        {
+          "kind": "render-profile",
+          "profile": "preview",
+          "property": "exposure"
+        },
+        {
+          "kind": "render-profile",
+          "profile": "final",
+          "property": "exposure"
+        }
+      ]
+    }
+  ]
+}

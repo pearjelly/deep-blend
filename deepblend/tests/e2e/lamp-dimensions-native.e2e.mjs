@@ -190,7 +190,7 @@ try{
   check('actual source provider is active',Boolean(ctx.get('blenderRuntime')))
   studio=new Studio(ctx,StudioConfig({workspaceRoot:output,projectsRoot:join(output,'store'),reconcileOnStart:false,maxPreviewSamples:64}))
   const recipe=studio.listRecipes().recipes.find(item=>item.id==='deepblend.metal-lamp')
-  check('actual shipped Host catalog exposes lamp2.2',recipe?.version==='2.2.0')
+  check('actual shipped Host catalog exposes lamp2.3',recipe?.version==='2.3.0')
   json('source-inputs.json',{node:process.version,blender,files:Object.fromEntries([
     'packages/deepblend/contracts/lib/lamp-placement.js','packages/deepblend/contracts/lib/recipe-parameters.js',
     'deepblend/tests/lib/inspect-native-lamp.py','deepblend/tests/e2e/lamp-dimensions-native.e2e.mjs'

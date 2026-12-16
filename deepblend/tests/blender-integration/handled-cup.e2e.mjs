@@ -145,7 +145,7 @@ try{
   // Exercise the shipped parameter route, independent of the direct generator patches above.
   if(group==='all'||group==='parameters'){
   const catalog=await studio.listRecipes()
-  const recipe=catalog.recipes.find(r=>r.id==='deepblend.glazed-cup'&&r.version==='3.1.0')
+  const recipe=catalog.recipes.find(r=>r.id==='deepblend.glazed-cup'&&r.version==='3.2.0')
   check('current cup exposes guarded generator bindings',recipe&&['cup-height-mm','cup-outer-diameter-mm','cup-wall-mm'].every(id=>recipe.parameters.some(p=>p.id===id&&p.bindings.some(b=>b.kind==='generator'))))
   const selector={id:recipe.id,version:recipe.version,digest:recipe.digest}
   const historical=join(ROOT,'deepblend/tests/fixtures/glazed-cup-v3')

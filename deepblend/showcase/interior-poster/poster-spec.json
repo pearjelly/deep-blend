@@ -1,0 +1,71 @@
+{
+  "schemaVersion": "deepblend.showcase-posters/v1",
+  "renderer": "deepblend.sharp-svg/v1",
+  "posters": [
+    {
+      "file": "poster-vertical-3x4.png",
+      "request": {
+        "posterId": "quiet-living-3x4",
+        "sizePreset": "poster-3x4",
+        "template": "editorial-minimal",
+        "eyebrow": "INTERIOR RECONSTRUCTION · NO. 06",
+        "headline": "暖光客厅 · Quiet Living",
+        "subheadline": "参考图自由重建 × Cycles AgX 光影 × 原生 SVG 排版",
+        "badges": [
+          "reviewMode: scene",
+          "Sharp + SVG",
+          "Zero External Deps"
+        ],
+        "specs": [
+          { "label": "SUBJECTS", "value": "65 Entities" },
+          { "label": "LENS", "value": "28 mm AgX" },
+          { "label": "LIGHTING", "value": "Sun + 2700K Lamp" },
+          { "label": "FORMAT", "value": "1800 × 2400" }
+        ],
+        "footer": "DEEPBLEND STUDIO · PR 5 INTERIOR BENCHMARK",
+        "theme": {
+          "mode": "dark",
+          "accentColor": "#E59F52",
+          "scrimOpacity": 0.72
+        },
+        "layout": {
+          "imageFit": "cover",
+          "safeMargin": 0.06,
+          "align": "left"
+        }
+      }
+    },
+    {
+      "file": "poster-wide-16x9.png",
+      "request": {
+        "posterId": "quiet-living-16x9",
+        "sizePreset": "poster-16x9",
+        "template": "architectural-split",
+        "eyebrow": "REFERENCE TO RENDER TO POSTER",
+        "headline": "Quiet Living Room",
+        "subheadline": "Architectural living room reconstructed in Blender 5.2 from an imported reference study and composed natively via sharp + SVG.",
+        "badges": [
+          "Recipe #6 Baseline",
+          "Multi-Subject Review",
+          "Editable .blend"
+        ],
+        "specs": [
+          { "label": "REVIEW MODE", "value": "scene (Multi-Subject)" },
+          { "label": "RESOLUTION", "value": "2560 × 1440 Cycles" },
+          { "label": "COLOR", "value": "AgX Tone Mapping" },
+          { "label": "ARCHIVE", "value": "ZIP + Posters" }
+        ],
+        "footer": "DEEPBLEND STUDIO · NATIVE BLENDER + SHARP SHOWCASE",
+        "theme": {
+          "mode": "light",
+          "accentColor": "#9A5B25"
+        },
+        "layout": {
+          "imageFit": "cover",
+          "safeMargin": 0.055,
+          "align": "left"
+        }
+      }
+    }
+  ]
+}

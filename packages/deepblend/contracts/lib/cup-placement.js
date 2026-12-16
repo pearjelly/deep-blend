@@ -2,7 +2,10 @@
 import { canonicalStringify } from './canonical.js'
 import { compileSceneSpec } from './scene-spec.js'
 
-const source = 'db9859743b99e6f18329c7e7b10d67879f1a8b0a0d2174ba0a074eb0cede7971'
+const sources = new Set([
+  'db9859743b99e6f18329c7e7b10d67879f1a8b0a0d2174ba0a074eb0cede7971',
+  'b5bf67b8fdbc137c0116f110fd62c38365c45168b2f763cae6d48cba25d04231',
+])
 const near = (a, b) => Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((v, i) => Number.isFinite(v) && Number.isFinite(b[i]) && Math.abs(v - b[i]) <= 1e-9)
 const rotation = ([x, y, z]) => {
   const cx = Math.cos(x), sx = Math.sin(x), cy = Math.cos(y), sy = Math.sin(y), cz = Math.cos(z), sz = Math.sin(z)
@@ -12,7 +15,7 @@ const multiply = (m, p) => m.map(row => row.reduce((s, v, i) => s + v*p[i], 0))
 const transpose = m => m[0].map((_, i) => m.map(row => row[i]))
 
 export function placedCupCameras(lock, current, before, after, parameterState) {
-  if (lock.manifestSha256 !== source) return { before, after }
+  if (!sources.has(lock.manifestSha256)) return { before, after }
   current = compileSceneSpec(current).spec
   const anchor = before.spec.entities.find(e => e.id === 'cup'), actual = current.entities.find(e => e.id === 'cup')
   if (!actual || actual.type !== anchor.type || actual.generator?.shape !== anchor.generator.shape ||

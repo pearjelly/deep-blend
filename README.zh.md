@@ -97,6 +97,14 @@ npm_config_ignore_workspace_root_check=true npm_config_auto_install_peers=false 
 
 最新案例视频围绕佛塔庭院展开，共五段镜头：37.5 秒、900 帧、24 fps、1280 × 720，Cycles / 128 samples。[播放完整视频并查看关键帧](https://pearjelly.github.io/deep-blend/pagoda/) · [案例记录](deepblend/showcase/pagoda/README.md) · [素材来源与许可](deepblend/docs/assets/showcase/pagoda/CREDITS.md)。
 
+### 暖光客厅：参考图自由重建 → 原生海报成品标杆 (`interior-poster`)
+
+| 1. 参考图输入 (`layout` + `atmosphere`) | 2. 自由重建 3D 终稿 (`2560×1440` AgX) | 3. 原生 `sharp + SVG` 竖版海报 (`1800×2400`) |
+| --- | --- | --- |
+| [![暖光客厅灵感参考图](https://raw.githubusercontent.com/pearjelly/deep-blend/main/deepblend/docs/assets/showcase/interior-poster/reference-living-room.png)](deepblend/docs/assets/showcase/interior-poster/reference-living-room.png) | [![暖光客厅 2560x1440 Cycles AgX 终稿](https://raw.githubusercontent.com/pearjelly/deep-blend/main/deepblend/docs/assets/showcase/interior-poster/hero-2560x1440.png)](deepblend/docs/assets/showcase/interior-poster/hero-2560x1440.png) | [![暖光客厅 3:4 竖版成品海报](https://raw.githubusercontent.com/pearjelly/deep-blend/main/deepblend/docs/assets/showcase/interior-poster/poster-vertical-3x4.png)](deepblend/docs/assets/showcase/interior-poster/poster-vertical-3x4.png) |
+
+同一条可复现工作流同时交付：[参考图并排对照渲染](deepblend/docs/assets/showcase/interior-poster/reference-vs-render.png)、[3/4 白模结构校验](deepblend/docs/assets/showcase/interior-poster/clay-3quarter.png)、[16:9 英文横版建筑分栏海报](deepblend/docs/assets/showcase/interior-poster/poster-wide-16x9.png)、`shadowCatcher` 透明地面阴影验证与可编辑 ZIP Blender 重开校验。详见 [案例说明与复现指南](deepblend/showcase/interior-poster/README.md) · [原创 MIT 来源声明](deepblend/showcase/interior-poster/CREDITS.md)。
+
 ## 真实作品：光与材质
 
 用本机安装的 DeepBlend 制作三组产品场景：琥珀玻璃、香槟金属灯具、编织格栅音箱。每组包含高清主图、材质近景和一段 **6 秒 / 1080p / 24 fps** 的真实镜头动画。
@@ -122,6 +130,8 @@ npm_config_ignore_workspace_root_check=true npm_config_auto_install_peers=false 
 | [Cycles 实际渲染的金属台灯](deepblend/benchmarks/previews/metal-lamp-hero.png) | [Cycles 实际渲染的空心玻璃瓶与陶瓷托盘](deepblend/benchmarks/previews/glass-ceramic-hero.png) |
 | **桌面音箱** | **青釉带把手杯** |
 | [Cycles 实际渲染的桌面音箱](deepblend/benchmarks/previews/modular-speaker-hero.png) | [青釉杯教程交付的原始 PNG](deepblend/docs/assets/creator-tutorial/cup-final-frame.png) |
+| **胡桃木格栅垫（1.3.0）** | **暖光客厅 · 第 6 内置配方（1.0.0）** |
+| [Cycles 16:9 渲染的胡桃木格栅垫](deepblend/recipes/walnut-trivet/preview.png) | [Cycles 渲染的暖光客厅多主体室内配方](deepblend/recipes/interior-living/preview.png) |
 
 在[作品配方](deepblend/docs/recipes.md)中选起点，调整颜色、粗糙度和曝光，创建后直接看实际预览。
 创建失败时保留输入，按提示修复后可重试原请求；已保存但回执丢失的项目会直接恢复，避免重复创建。[浏览器创建草稿](deepblend/docs/creation-drafts.md)可在重载或重新打开后明确选择继续，多个页面各自保留输入。
@@ -311,7 +321,7 @@ deepblend/
                       coverage-merge.mjs —— 那份读数的合并规则：行级判定写在模块里，因为它在四轮里错过四次
                                             （`contract/probe-merge.test.mjs` 用合成的 V8 报告驱动它）
   tests/              单元、契约、Blender 集成、组合激活、真实模型 e2e
-    contract/         164 个 *.test.mjs（当前源码）
+    contract/         165 个 *.test.mjs（当前源码）
     lib/              dsh-deployment.mjs —— 定位并加载运行中的 DSH 部署
                       command-claims.mjs —— 「文档里点名的命令是否存在」只有一份（模板与证据日志共用）
                       milestone-claims.mjs —— 「不许复述里程碑状态」只有一份（README / CONTRIBUTING / 模板共用）
@@ -371,7 +381,7 @@ packages/deepblend/
 ```
 $ node deepblend/tests/run.mjs
 Error [ERR_MODULE_NOT_FOUND]: Cannot find package '@deepblend/dsh-blender-contracts'
-DeepBlend tests: 32/164 file(s) passed
+DeepBlend tests: 32/165 file(s) passed
 ```
 
 （这两个数字**由检查钉住** ✓：`contract/readme-fresh-clone.test.mjs` 会造一份没有 `node_modules` 的树、
@@ -431,8 +441,8 @@ CI 另有固定 Linux 运行时的真实检查，覆盖 Host 灰模/材质、Age
 Linux 专用安装器 `deepblend/tools/install-ci-runtimes.mjs` 提供 `npm run ci:runtimes:install` 与只读的 `npm run ci:runtimes:check`。
 范围与证据保留见[CI 说明](deepblend/docs/ci.md)；它不替代完整本地验收或在线美术评审。
 
-预期：**60 个套件、223 个文件**全部通过。其中契约层（`run.mjs`，不需要 Blender）的当前文件结构与实际断言快照分别记录为
-**164 个文件 = 2171 项自计断言（34 个文件打印计数）+ 2496 个 `node:test` 用例（130 个文件）**。
+预期：**60 个套件、224 个文件**全部通过。其中契约层（`run.mjs`，不需要 Blender）的当前文件结构与实际断言快照分别记录为
+**165 个文件 = 2171 项自计断言（34 个文件打印计数）+ 2499 个 `node:test` 用例（131 个文件）**。
 需要 Blender 的那几层把总断言数推到 **1400 项以上**（M4 那一次完整 run 记为 1400；
 M5 之后重测过一次，逐套件数字见 `deepblend/docs/milestone-status.md` §14）。
 

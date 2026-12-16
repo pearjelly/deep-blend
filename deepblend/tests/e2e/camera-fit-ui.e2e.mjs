@@ -40,7 +40,7 @@ try {
   }
   const list = await fetch(base + '/deepblend/recipes').then(response => response.json())
   const recipe = list.recipes.find(recipe => recipe.id === 'deepblend.metal-lamp')
-  check('actual candidate Host serves lamp2.2', recipe?.version === '2.2.0')
+  check('actual candidate Host serves lamp2.3', recipe?.version === '2.3.0')
   await post('/deepblend/projects', { projectId: id, title: '完整取景 · 已摆放台灯', recipe: { id: recipe.id, version: recipe.version, digest: recipe.digest }, renderPreview: false })
   protect('r0001')
   await post(`/deepblend/projects/${id}/patch`, { baseRevision: 'r0001', saveCheckpoint: true, renderPreview: false, operations: [

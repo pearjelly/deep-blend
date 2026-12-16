@@ -61,7 +61,7 @@ try {
   const fill = async (key, value) => { await page.fill(field(key), String(value)); await page.waitFor(`document.querySelector(${JSON.stringify(field(key))}).value===${JSON.stringify(String(value))}`) }
   const writes = () => page.evaluate('window.__photoRequests.filter(item=>item.method==="POST")')
   const saved = async revision => page.waitFor(`(()=>{const box=document.querySelector('[data-photography-saved="${revision}"]'),img=box?.querySelector('img');return img?.complete&&img.naturalWidth>0&&!document.querySelector('[data-action="photo-retry"]').disabled})()`, 180000)
-  check('saved camera and light values load without an implicit write', await page.evaluate(`document.querySelector(${JSON.stringify(field('camera-lens'))}).value==='60'&&document.querySelector(${JSON.stringify(field('light-energy'))}).value==='0.65'&&document.querySelector('[data-action="photo-save"]').disabled`) && (await writes()).length === 0)
+  check('saved camera and light values load without an implicit write', await page.evaluate(`document.querySelector(${JSON.stringify(field('camera-lens'))}).value==='60'&&document.querySelector(${JSON.stringify(field('light-energy'))}).value==='0.85'&&document.querySelector('[data-action="photo-save"]').disabled`) && (await writes()).length === 0)
   check('a targeted camera disables rotation that the target would override', await page.evaluate(`document.querySelector(${JSON.stringify(field('camera-rotationEuler-x'))}).disabled`))
   await fill('samples', 8); await fill('light-energy', .9)
   await page.evaluate(`document.querySelector(${JSON.stringify(field('light-size'))}).focus()`); await fill('light-size', .14)
@@ -71,7 +71,7 @@ try {
   await page.evaluate('new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)))')
   check('polling retains the typed value and focus', await page.evaluate(`document.activeElement===document.querySelector(${JSON.stringify(field('light-size'))})&&document.activeElement.value==='0.14'`))
   await selectProject('photography-other')
-  check('another project starts from its own saved light', await page.evaluate(`document.querySelector(${JSON.stringify(field('light-energy'))}).value==='0.65'`))
+  check('another project starts from its own saved light', await page.evaluate(`document.querySelector(${JSON.stringify(field('light-energy'))}).value==='0.85'`))
   await selectProject(projectId)
   check('returning to a project retains its unsubmitted photography draft', await page.evaluate(`document.querySelector(${JSON.stringify(field('light-energy'))}).value==='0.9'&&document.querySelector(${JSON.stringify(field('light-size'))}).value==='0.14'`) && (await writes()).length === 0)
   const pointer = await page.click('[data-action="photo-save"]'); await saved('r0002')

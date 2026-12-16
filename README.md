@@ -92,6 +92,14 @@ The robot uses the source asset’s static frame-1 pose; the film demonstrates t
 
 The latest case film is a five-shot courtyard pagoda sequence: 37.5 seconds, 900 frames, 24 fps, 1280 × 720, rendered with Cycles at 128 samples. [Watch the film and view key frames](https://pearjelly.github.io/deep-blend/pagoda/) · [Case notes](deepblend/showcase/pagoda/README.md) · [Asset credits](deepblend/docs/assets/showcase/pagoda/CREDITS.md).
 
+### Reference Reconstruction → Native Poster Showcase (`interior-poster`)
+
+| 1. Reference Photo (`layout` + `atmosphere`) | 2. Reconstructed 3D Render (`2560×1440`) | 3. Native `sharp + SVG` Poster (`1800×2400`) |
+| --- | --- | --- |
+| [![Golden hour living room reference](https://raw.githubusercontent.com/pearjelly/deep-blend/main/deepblend/docs/assets/showcase/interior-poster/reference-living-room.png)](deepblend/docs/assets/showcase/interior-poster/reference-living-room.png) | [![Quiet Living 2560x1440 Cycles AgX render](https://raw.githubusercontent.com/pearjelly/deep-blend/main/deepblend/docs/assets/showcase/interior-poster/hero-2560x1440.png)](deepblend/docs/assets/showcase/interior-poster/hero-2560x1440.png) | [![Quiet Living 3:4 editorial poster](https://raw.githubusercontent.com/pearjelly/deep-blend/main/deepblend/docs/assets/showcase/interior-poster/poster-vertical-3x4.png)](deepblend/docs/assets/showcase/interior-poster/poster-vertical-3x4.png) |
+
+Also verified in the same end-to-end run: [side-by-side reference comparison sheet](deepblend/docs/assets/showcase/interior-poster/reference-vs-render.png), [3/4 clay structural review](deepblend/docs/assets/showcase/interior-poster/clay-3quarter.png), [16:9 architectural-split poster](deepblend/docs/assets/showcase/interior-poster/poster-wide-16x9.png), `shadowCatcher` transparent floor pass, and Blender reopening of the editable ZIP export. [Full case notes & replay script](deepblend/showcase/interior-poster/README.md) · [MIT Credits](deepblend/showcase/interior-poster/CREDITS.md).
+
 ## Real work: light and material
 
 Three product studies made with the locally installed DeepBlend plugin: amber glass, a champagne-metal lamp and a speaker with a physical woven grille. Each includes a high-resolution hero, a material close-up and a **6-second / 1080p / 24 fps** camera animation.
@@ -117,6 +125,8 @@ The cup image comes from the [recorded tutorial](deepblend/docs/assets/creator-t
 | [Cycles render of a metal task lamp](deepblend/benchmarks/previews/metal-lamp-hero.png) | [Cycles render of a hollow glass vessel and ceramic tray](deepblend/benchmarks/previews/glass-ceramic-hero.png) |
 | **Desktop speaker** | **Glazed handled cup** |
 | [Cycles render of a desktop speaker](deepblend/benchmarks/previews/modular-speaker-hero.png) | [Original PNG from the glazed cup walkthrough](deepblend/docs/assets/creator-tutorial/cup-final-frame.png) |
+| **Walnut lattice trivet (`1.3.0`)** | **Warm living room — Built-in Recipe #6 (`1.0.0`)** |
+| [16:9 Cycles render of the walnut trivet](deepblend/recipes/walnut-trivet/preview.png) | [Cycles render of the multi-subject warm living room](deepblend/recipes/interior-living/preview.png) |
 
 Pick a [recipe](deepblend/docs/recipes.md), adjust its exposed color, roughness and exposure, and create a project with a rendered preview.
 Creation errors keep your inputs and offer repair guidance and explicit retry. If a saved project's reply was lost, retry recovers it without creating another project. [Browser creation drafts](deepblend/docs/creation-drafts.md) can be explicitly continued after reload or reopening, with separate drafts for each page.

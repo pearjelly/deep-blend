@@ -11,7 +11,7 @@ import { RECIPE_CAPABILITIES, RecipeError, recipeCapabilitiesForScene, validateR
 
 const root = resolve(import.meta.dirname, '../../..')
 const recipeRoot = join(root, 'deepblend/recipes')
-const names = ['glass-ceramic', 'glazed-cup', 'metal-lamp', 'modular-speaker', 'walnut-trivet']
+const names = ['glass-ceramic', 'glazed-cup', 'interior-living', 'metal-lamp', 'modular-speaker', 'walnut-trivet']
 function load(name = 'glass-ceramic') {
   const path = join(recipeRoot, name)
   return { manifest: JSON.parse(readFileSync(join(path, 'recipe.json'))),
@@ -85,7 +85,8 @@ test('defaults instantiate exactly the public compiled input, with deterministic
     assert.deepEqual(bundle.sceneBytes, bytes)
     assert.match(first.recipe.manifestSha256, /^[a-f0-9]{64}$/)
     assert.equal(first.recipe.id, bundle.manifest.id)
-    assert.equal(first.recipe.version, name==='glazed-cup' ? '3.1.0' : name==='modular-speaker' ? '2.1.0' : name==='metal-lamp' ? '2.2.0' : name==='walnut-trivet' ? '1.2.0' : '1.0.0')
+    const expectedVersions = { 'glass-ceramic': '1.1.0', 'glazed-cup': '3.2.0', 'interior-living': '1.0.0', 'metal-lamp': '2.3.0', 'modular-speaker': '2.2.0', 'walnut-trivet': '1.3.0' }
+    assert.equal(first.recipe.version, expectedVersions[name])
     assert.equal(first.recipe.inputSha256, sha256(bundle.sceneBytes))
   }
 })
@@ -327,22 +328,22 @@ test('invalid SceneSpec and missing content return structured errors without Ble
 
 const historicalLamp = () => { const directory=join(root,'deepblend/tests/fixtures/metal-lamp-v1');return {manifest:JSON.parse(readFileSync(join(directory,'recipe.json'))),sceneBytes:readFileSync(join(directory,'scene-spec.json')),previewBytes:readFileSync(join(directory,'preview.png'))} }
 
-test('lamp v2.1 preserves native benchmark hero defaults, UV grain and exact preview pixels with reproducible packaging', () => {
+test('lamp v2.3 preserves native benchmark hero entities, UV grain and reproducible packaging', () => {
   const bundle=load('metal-lamp'),instance=instantiateRecipe(bundle),mat=id=>instance.spec.materials.find(m=>m.id===id)
-  assert.equal(bundle.manifest.version,'2.2.0')
+  assert.equal(bundle.manifest.version,'2.3.0')
   assert.deepEqual(bundle.manifest.parameters.map(p=>p.id),['shade-diameter-mm','main-color','spun-roughness','brushed-roughness','exposure'])
   assert.equal(mat('champagne-spun').parameters.roughness,.28);assert.equal(mat('champagne-brushed').parameters.roughness,.39)
   assert.deepEqual(mat('champagne-spun').texture,{type:'noise',coordinates:'uv',uvMap:'UVMap',scale:1,detail:2,stretch:[.0001,800,1],bump:.006,roughnessVariation:.035,colorVariation:.012})
   const original=JSON.parse(readFileSync(join(root,'deepblend/tests/fixtures/metal-lamp-v2/scene-spec.json')))
   assert.deepEqual(JSON.parse(bundle.sceneBytes).entities,original.entities)
-  assert.deepEqual(JSON.parse(bundle.sceneBytes).materials,original.materials)
+  assert.equal(mat('opal-warm').parameters.emissionStrength,3.6)
+  assert.ok(mat('warm-stone').texture?.bump>0)
   assert.deepEqual(instance.spec.cameras.find(c=>c.id==='hero'),compileSceneSpec(original).spec.cameras.find(c=>c.id==='hero'))
+  const v22Preview=readFileSync(join(root,'deepblend/tests/fixtures/metal-lamp-v2.2/preview.png'))
   const native=readFileSync(join(root,'deepblend/benchmarks/previews/metal-lamp-hero.png'))
-  assert.deepEqual(decodePng(bundle.previewBytes),decodePng(native),'Metadata removal must preserve every decoded pixel')
-  const imageChunks=bytes=>{const chunks=[];for(let offset=8;offset<bytes.length;){const end=offset+12+bytes.readUInt32BE(offset),kind=bytes.toString('ascii',offset+4,offset+8);if(['IHDR','IDAT','IEND'].includes(kind))chunks.push(bytes.subarray(offset,end));offset=end}return Buffer.concat(chunks)}
-  assert.deepEqual(imageChunks(bundle.previewBytes),imageChunks(native),'Encoded image chunks must remain byte-identical')
+  assert.deepEqual(decodePng(v22Preview),decodePng(native),'Historical v2.2 metadata removal must preserve every decoded pixel')
   assert.equal(sha256(canonicalStringify(original)),JSON.parse(readFileSync(join(root,'deepblend/benchmarks/previews/manifest.json'))).images.find(p=>p.caseId==='metal-lamp').candidateInputSha256)
-  assert.match(execFileSync(process.execPath,[join(root,'deepblend/tools/build-metal-lamp-recipe.mjs'),'--check'],{encoding:'utf8'}),/2\.2\.0 verified/)
+  assert.match(execFileSync(process.execPath,[join(root,'deepblend/tools/build-metal-lamp-recipe.mjs'),'--check'],{encoding:'utf8'}),/2\.3\.0 verified/)
 })
 
 test('lamp builder refuses changed source or native image before packaging unverified content', t => {
@@ -354,7 +355,7 @@ test('lamp builder refuses changed source or native image before packaging unver
   cpSync(join(root,'deepblend/recipes/metal-lamp'),join(temporary,'deepblend/recipes/metal-lamp'),{recursive:true})
   const tool=join(temporary,'deepblend/tools/build-metal-lamp-recipe.mjs');cpSync(join(root,'deepblend/tools/build-metal-lamp-recipe.mjs'),tool)
   const run=()=>execFileSync(process.execPath,[tool,'--check'],{encoding:'utf8',stdio:['ignore','pipe','pipe']})
-  assert.match(run(),/2\.2\.0 verified/)
+  assert.match(run(),/2\.3\.0 verified/)
   const input=join(temporary,'deepblend/benchmarks/metal-lamp/scene-spec.json'),before=readFileSync(input),scene=JSON.parse(before)
   scene.materials.find(m=>m.id==='champagne-spun').parameters.roughness=.33;writeFileSync(input,JSON.stringify(scene))
   assert.throws(run,error=>error.status===1&&String(error.stderr).includes('Benchmark source changed'))
@@ -417,7 +418,7 @@ test('cup transition capability describes actual shape use and refuses unsupport
 
 test('extended cup transitions require support and declaration beyond the original tension capability', () => {
   const bundle=load('glazed-cup'), supported=RECIPE_CAPABILITIES.filter(c=>c!=='geometry.handled_cup.tension.extended')
-  assert.equal(bundle.manifest.version,'3.1.0')
+  assert.equal(bundle.manifest.version,'3.2.0')
   assert.equal(instantiateRecipe(bundle).spec.entities.find(e=>e.id==='cup').generator.rootTension,2.5)
   assert.equal(validateRecipePackage(bundle).ok,true)
   assert.equal(validateRecipePackage(bundle,{supportedCapabilities:supported}).ok,false)

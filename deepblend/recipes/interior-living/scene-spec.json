@@ -1,0 +1,3033 @@
+{
+  "schemaVersion": "deepblend.scene/v1",
+  "project": {
+    "id": "interior-living",
+    "title": "暖光客厅",
+    "goal": "Warm sunlit architectural living room with a windowed wall, oak flooring, boucle rug, linen sofa, walnut coffee table, brass floor lamp, framed relief art and indoor foliage, authored with multi-subject scene review.",
+    "units": "metric",
+    "fps": 24,
+    "frameStart": 1,
+    "frameEnd": 48,
+    "aspectRatio": "16:9",
+    "activeCamera": "hero",
+    "reviewMode": "scene"
+  },
+  "materials": [
+    {
+      "id": "floor-oak",
+      "shader": "principled",
+      "parameters": {
+        "baseColor": [
+          0.27,
+          0.165,
+          0.095,
+          1
+        ],
+        "roughness": 0.42,
+        "metallic": 0,
+        "coatWeight": 0.16
+      },
+      "texture": {
+        "type": "noise",
+        "scale": 32,
+        "detail": 3,
+        "stretch": [
+          0.14,
+          3.2,
+          1
+        ],
+        "bump": 0.018,
+        "colorVariation": 0.24,
+        "roughnessVariation": 0.08
+      }
+    },
+    {
+      "id": "wall-plaster",
+      "shader": "principled",
+      "parameters": {
+        "baseColor": [
+          0.81,
+          0.77,
+          0.7,
+          1
+        ],
+        "roughness": 0.88,
+        "metallic": 0
+      },
+      "texture": {
+        "type": "noise",
+        "scale": 35,
+        "detail": 2,
+        "bump": 0.005,
+        "colorVariation": 0.025,
+        "roughnessVariation": 0.04
+      }
+    },
+    {
+      "id": "rug-boucle",
+      "shader": "principled",
+      "parameters": {
+        "baseColor": [
+          0.71,
+          0.67,
+          0.6,
+          1
+        ],
+        "roughness": 0.95,
+        "metallic": 0
+      },
+      "texture": {
+        "type": "noise",
+        "scale": 240,
+        "detail": 4,
+        "bump": 0.032,
+        "colorVariation": 0.09,
+        "roughnessVariation": 0.06
+      }
+    },
+    {
+      "id": "sofa-linen",
+      "shader": "principled",
+      "parameters": {
+        "baseColor": [
+          0.64,
+          0.59,
+          0.52,
+          1
+        ],
+        "roughness": 0.88,
+        "metallic": 0
+      },
+      "texture": {
+        "type": "noise",
+        "scale": 260,
+        "detail": 3,
+        "bump": 0.018,
+        "colorVariation": 0.048,
+        "roughnessVariation": 0.05
+      }
+    },
+    {
+      "id": "pillow-terracotta",
+      "shader": "principled",
+      "parameters": {
+        "baseColor": [
+          0.54,
+          0.21,
+          0.12,
+          1
+        ],
+        "roughness": 0.86,
+        "metallic": 0
+      },
+      "texture": {
+        "type": "noise",
+        "scale": 240,
+        "detail": 3,
+        "bump": 0.015,
+        "colorVariation": 0.04
+      }
+    },
+    {
+      "id": "pillow-sage",
+      "shader": "principled",
+      "parameters": {
+        "baseColor": [
+          0.22,
+          0.31,
+          0.22,
+          1
+        ],
+        "roughness": 0.86,
+        "metallic": 0
+      },
+      "texture": {
+        "type": "noise",
+        "scale": 240,
+        "detail": 3,
+        "bump": 0.015,
+        "colorVariation": 0.04
+      }
+    },
+    {
+      "id": "walnut-wood",
+      "shader": "principled",
+      "parameters": {
+        "baseColor": [
+          0.125,
+          0.056,
+          0.025,
+          1
+        ],
+        "roughness": 0.36,
+        "metallic": 0,
+        "coatWeight": 0.2
+      },
+      "texture": {
+        "type": "noise",
+        "scale": 72,
+        "detail": 2.5,
+        "stretch": [
+          0.14,
+          2.5,
+          1.5
+        ],
+        "bump": 0.022,
+        "colorVariation": 0.32,
+        "roughnessVariation": 0.07
+      }
+    },
+    {
+      "id": "brushed-brass",
+      "shader": "principled",
+      "parameters": {
+        "baseColor": [
+          0.76,
+          0.57,
+          0.27,
+          1
+        ],
+        "metallic": 0.96,
+        "roughness": 0.24
+      },
+      "texture": {
+        "type": "noise",
+        "scale": 420,
+        "detail": 2,
+        "bump": 0.002,
+        "roughnessVariation": 0.04
+      }
+    },
+    {
+      "id": "dark-bronze",
+      "shader": "principled",
+      "parameters": {
+        "baseColor": [
+          0.055,
+          0.048,
+          0.044,
+          1
+        ],
+        "metallic": 0.85,
+        "roughness": 0.36
+      }
+    },
+    {
+      "id": "lamp-shade-linen",
+      "shader": "principled",
+      "parameters": {
+        "baseColor": [
+          0.92,
+          0.83,
+          0.67,
+          1
+        ],
+        "roughness": 0.75,
+        "metallic": 0,
+        "emissionColor": [
+          1,
+          0.74,
+          0.4,
+          1
+        ],
+        "emissionStrength": 1.8
+      }
+    },
+    {
+      "id": "opal-warm",
+      "shader": "emission",
+      "parameters": {
+        "emissionColor": [
+          1,
+          0.76,
+          0.42,
+          1
+        ],
+        "emissionStrength": 14
+      }
+    },
+    {
+      "id": "ceramic-cream",
+      "shader": "principled",
+      "parameters": {
+        "baseColor": [
+          0.78,
+          0.74,
+          0.66,
+          1
+        ],
+        "roughness": 0.24,
+        "metallic": 0,
+        "coatWeight": 0.38
+      },
+      "texture": {
+        "type": "noise",
+        "scale": 500,
+        "detail": 2,
+        "bump": 0.002,
+        "colorVariation": 0.02
+      }
+    },
+    {
+      "id": "foliage-olive",
+      "shader": "principled",
+      "parameters": {
+        "baseColor": [
+          0.14,
+          0.28,
+          0.12,
+          1
+        ],
+        "roughness": 0.44,
+        "metallic": 0,
+        "coatWeight": 0.14
+      }
+    },
+    {
+      "id": "book-cloth",
+      "shader": "principled",
+      "parameters": {
+        "baseColor": [
+          0.19,
+          0.23,
+          0.27,
+          1
+        ],
+        "roughness": 0.75,
+        "metallic": 0
+      }
+    },
+    {
+      "id": "art-canvas",
+      "shader": "principled",
+      "parameters": {
+        "baseColor": [
+          0.79,
+          0.75,
+          0.68,
+          1
+        ],
+        "roughness": 0.84,
+        "metallic": 0
+      }
+    },
+    {
+      "id": "art-ochre",
+      "shader": "principled",
+      "parameters": {
+        "baseColor": [
+          0.62,
+          0.34,
+          0.16,
+          1
+        ],
+        "roughness": 0.72,
+        "metallic": 0
+      }
+    },
+    {
+      "id": "sky-courtyard",
+      "shader": "emission",
+      "parameters": {
+        "emissionColor": [
+          0.96,
+          0.91,
+          0.82,
+          1
+        ],
+        "emissionStrength": 1.65
+      }
+    }
+  ],
+  "entities": [
+    {
+      "id": "floor",
+      "type": "generator",
+      "generator": {
+        "shape": "plane",
+        "size": 12
+      },
+      "materialId": "floor-oak",
+      "transform": {
+        "location": [
+          0,
+          0,
+          0
+        ],
+        "rotationEuler": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "tags": [
+        "environment"
+      ]
+    },
+    {
+      "id": "back-wall",
+      "type": "generator",
+      "generator": {
+        "shape": "cube",
+        "dimensions": [
+          6.8,
+          0.16,
+          3.1
+        ]
+      },
+      "materialId": "wall-plaster",
+      "transform": {
+        "location": [
+          0,
+          2.38,
+          1.55
+        ],
+        "rotationEuler": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "tags": [
+        "environment"
+      ]
+    },
+    {
+      "id": "right-wall",
+      "type": "generator",
+      "generator": {
+        "shape": "cube",
+        "dimensions": [
+          0.16,
+          5.4,
+          3.1
+        ]
+      },
+      "materialId": "wall-plaster",
+      "transform": {
+        "location": [
+          3.32,
+          -0.24,
+          1.55
+        ],
+        "rotationEuler": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "tags": [
+        "environment"
+      ]
+    },
+    {
+      "id": "ceiling",
+      "type": "generator",
+      "generator": {
+        "shape": "cube",
+        "dimensions": [
+          6.8,
+          5.4,
+          0.12
+        ]
+      },
+      "materialId": "wall-plaster",
+      "transform": {
+        "location": [
+          0,
+          -0.24,
+          3.16
+        ],
+        "rotationEuler": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "tags": [
+        "environment"
+      ]
+    },
+    {
+      "id": "baseboard-back",
+      "type": "generator",
+      "generator": {
+        "shape": "cube",
+        "dimensions": [
+          6.48,
+          0.018,
+          0.1
+        ]
+      },
+      "materialId": "walnut-wood",
+      "transform": {
+        "location": [
+          0,
+          2.291,
+          0.05
+        ],
+        "rotationEuler": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "tags": [
+        "environment"
+      ]
+    },
+    {
+      "id": "baseboard-left",
+      "type": "generator",
+      "generator": {
+        "shape": "cube",
+        "dimensions": [
+          0.018,
+          4.9,
+          0.1
+        ]
+      },
+      "materialId": "walnut-wood",
+      "transform": {
+        "location": [
+          -2.391,
+          -0.15,
+          0.05
+        ],
+        "rotationEuler": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "tags": [
+        "environment"
+      ]
+    },
+    {
+      "id": "wall-left-sill",
+      "type": "generator",
+      "generator": {
+        "shape": "cube",
+        "dimensions": [
+          0.16,
+          5.2,
+          0.36
+        ]
+      },
+      "materialId": "wall-plaster",
+      "transform": {
+        "location": [
+          -2.48,
+          -0.22,
+          0.18
+        ],
+        "rotationEuler": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "tags": [
+        "environment"
+      ]
+    },
+    {
+      "id": "wall-left-header",
+      "type": "generator",
+      "generator": {
+        "shape": "cube",
+        "dimensions": [
+          0.16,
+          5.2,
+          0.64
+        ]
+      },
+      "materialId": "wall-plaster",
+      "transform": {
+        "location": [
+          -2.48,
+          -0.22,
+          2.78
+        ],
+        "rotationEuler": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "tags": [
+        "environment"
+      ]
+    },
+    {
+      "id": "wall-left-front",
+      "type": "generator",
+      "generator": {
+        "shape": "cube",
+        "dimensions": [
+          0.16,
+          2.07,
+          2.1
+        ]
+      },
+      "materialId": "wall-plaster",
+      "transform": {
+        "location": [
+          -2.48,
+          -1.785,
+          1.41
+        ],
+        "rotationEuler": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "tags": [
+        "environment"
+      ]
+    },
+    {
+      "id": "wall-left-rear",
+      "type": "generator",
+      "generator": {
+        "shape": "cube",
+        "dimensions": [
+          0.16,
+          0.93,
+          2.1
+        ]
+      },
+      "materialId": "wall-plaster",
+      "transform": {
+        "location": [
+          -2.48,
+          1.915,
+          1.41
+        ],
+        "rotationEuler": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "tags": [
+        "environment"
+      ]
+    },
+    {
+      "id": "window-sill",
+      "type": "generator",
+      "generator": {
+        "shape": "rounded_box",
+        "dimensions": [
+          0.24,
+          2.28,
+          0.032
+        ],
+        "bevel": {
+          "width": 0.005,
+          "segments": 2
+        }
+      },
+      "materialId": "walnut-wood",
+      "transform": {
+        "location": [
+          -2.44,
+          0.35,
+          0.36
+        ],
+        "rotationEuler": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "tags": [
+        "environment"
+      ]
+    },
+    {
+      "id": "window-frame-top",
+      "type": "generator",
+      "generator": {
+        "shape": "cube",
+        "dimensions": [
+          0.05,
+          2.2,
+          0.045
+        ]
+      },
+      "materialId": "dark-bronze",
+      "transform": {
+        "location": [
+          -2.48,
+          0.35,
+          2.4375
+        ],
+        "rotationEuler": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "tags": [
+        "environment"
+      ]
+    },
+    {
+      "id": "window-frame-bottom",
+      "type": "generator",
+      "generator": {
+        "shape": "cube",
+        "dimensions": [
+          0.05,
+          2.2,
+          0.045
+        ]
+      },
+      "materialId": "dark-bronze",
+      "transform": {
+        "location": [
+          -2.48,
+          0.35,
+          0.398
+        ],
+        "rotationEuler": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "tags": [
+        "environment"
+      ]
+    },
+    {
+      "id": "window-frame-front",
+      "type": "generator",
+      "generator": {
+        "shape": "cube",
+        "dimensions": [
+          0.05,
+          0.045,
+          2.085
+        ]
+      },
+      "materialId": "dark-bronze",
+      "transform": {
+        "location": [
+          -2.48,
+          -0.7275,
+          1.4175
+        ],
+        "rotationEuler": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "tags": [
+        "environment"
+      ]
+    },
+    {
+      "id": "window-frame-rear",
+      "type": "generator",
+      "generator": {
+        "shape": "cube",
+        "dimensions": [
+          0.05,
+          0.045,
+          2.085
+        ]
+      },
+      "materialId": "dark-bronze",
+      "transform": {
+        "location": [
+          -2.48,
+          1.4275,
+          1.4175
+        ],
+        "rotationEuler": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "tags": [
+        "environment"
+      ]
+    },
+    {
+      "id": "window-mullion-center",
+      "type": "generator",
+      "generator": {
+        "shape": "cube",
+        "dimensions": [
+          0.045,
+          0.04,
+          2.04
+        ]
+      },
+      "materialId": "dark-bronze",
+      "transform": {
+        "location": [
+          -2.48,
+          0.35,
+          1.4175
+        ],
+        "rotationEuler": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "tags": [
+        "environment"
+      ]
+    },
+    {
+      "id": "window-transom",
+      "type": "generator",
+      "generator": {
+        "shape": "cube",
+        "dimensions": [
+          0.045,
+          2.155,
+          0.036
+        ]
+      },
+      "materialId": "dark-bronze",
+      "transform": {
+        "location": [
+          -2.48,
+          0.35,
+          1.88
+        ],
+        "rotationEuler": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "tags": [
+        "environment"
+      ]
+    },
+    {
+      "id": "exterior-courtyard-wall",
+      "type": "generator",
+      "generator": {
+        "shape": "cube",
+        "dimensions": [
+          0.18,
+          6,
+          0.9
+        ]
+      },
+      "materialId": "wall-plaster",
+      "transform": {
+        "location": [
+          -4.4,
+          0.6,
+          0.45
+        ],
+        "rotationEuler": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "tags": [
+        "environment"
+      ]
+    },
+    {
+      "id": "exterior-garden-hedge",
+      "type": "generator",
+      "generator": {
+        "shape": "rounded_box",
+        "dimensions": [
+          0.45,
+          5.2,
+          0.45
+        ],
+        "bevel": {
+          "width": 0.08,
+          "segments": 2
+        }
+      },
+      "materialId": "foliage-olive",
+      "transform": {
+        "location": [
+          -4.05,
+          0.6,
+          0.68
+        ],
+        "rotationEuler": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "tags": [
+        "environment"
+      ]
+    },
+    {
+      "id": "area-rug",
+      "type": "generator",
+      "generator": {
+        "shape": "rounded_box",
+        "dimensions": [
+          2.75,
+          2.1,
+          0.014
+        ],
+        "bevel": {
+          "width": 0.005,
+          "segments": 2
+        }
+      },
+      "materialId": "rug-boucle",
+      "transform": {
+        "location": [
+          0.15,
+          0.45,
+          0.007
+        ],
+        "rotationEuler": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "tags": [
+        "subject-part"
+      ]
+    },
+    {
+      "id": "sofa-leg-fl",
+      "type": "generator",
+      "generator": {
+        "shape": "cylinder",
+        "radius": 0.022,
+        "depth": 0.14,
+        "segments": 32,
+        "bevel": {
+          "width": 0.003,
+          "segments": 2
+        }
+      },
+      "materialId": "walnut-wood",
+      "transform": {
+        "location": [
+          -0.88,
+          1.18,
+          0.07
+        ],
+        "rotationEuler": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "tags": [
+        "subject-part"
+      ]
+    },
+    {
+      "id": "sofa-leg-fr",
+      "type": "generator",
+      "generator": {
+        "shape": "cylinder",
+        "radius": 0.022,
+        "depth": 0.14,
+        "segments": 32,
+        "bevel": {
+          "width": 0.003,
+          "segments": 2
+        }
+      },
+      "materialId": "walnut-wood",
+      "transform": {
+        "location": [
+          1.04,
+          1.18,
+          0.07
+        ],
+        "rotationEuler": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "tags": [
+        "subject-part"
+      ]
+    },
+    {
+      "id": "sofa-leg-bl",
+      "type": "generator",
+      "generator": {
+        "shape": "cylinder",
+        "radius": 0.022,
+        "depth": 0.14,
+        "segments": 32,
+        "bevel": {
+          "width": 0.003,
+          "segments": 2
+        }
+      },
+      "materialId": "walnut-wood",
+      "transform": {
+        "location": [
+          -0.88,
+          1.86,
+          0.07
+        ],
+        "rotationEuler": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "tags": [
+        "subject-part"
+      ]
+    },
+    {
+      "id": "sofa-leg-br",
+      "type": "generator",
+      "generator": {
+        "shape": "cylinder",
+        "radius": 0.022,
+        "depth": 0.14,
+        "segments": 32,
+        "bevel": {
+          "width": 0.003,
+          "segments": 2
+        }
+      },
+      "materialId": "walnut-wood",
+      "transform": {
+        "location": [
+          1.04,
+          1.86,
+          0.07
+        ],
+        "rotationEuler": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "tags": [
+        "subject-part"
+      ]
+    },
+    {
+      "id": "sofa-plinth",
+      "type": "generator",
+      "generator": {
+        "shape": "rounded_box",
+        "dimensions": [
+          2.14,
+          0.86,
+          0.055
+        ],
+        "bevel": {
+          "width": 0.006,
+          "segments": 2
+        }
+      },
+      "materialId": "walnut-wood",
+      "transform": {
+        "location": [
+          0.08,
+          1.52,
+          0.1675
+        ],
+        "rotationEuler": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "tags": [
+        "subject-part"
+      ]
+    },
+    {
+      "id": "sofa-base",
+      "type": "generator",
+      "generator": {
+        "shape": "rounded_box",
+        "dimensions": [
+          1.8,
+          0.84,
+          0.12
+        ],
+        "bevel": {
+          "width": 0.016,
+          "segments": 3
+        }
+      },
+      "materialId": "sofa-linen",
+      "transform": {
+        "location": [
+          0.08,
+          1.52,
+          0.255
+        ],
+        "rotationEuler": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "tags": [
+        "subject-part"
+      ]
+    },
+    {
+      "id": "sofa-seat-left",
+      "type": "generator",
+      "generator": {
+        "shape": "rounded_box",
+        "dimensions": [
+          0.89,
+          0.78,
+          0.145
+        ],
+        "bevel": {
+          "width": 0.032,
+          "segments": 4
+        }
+      },
+      "materialId": "sofa-linen",
+      "transform": {
+        "location": [
+          -0.372,
+          1.49,
+          0.385
+        ],
+        "rotationEuler": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "tags": [
+        "hero-product",
+        "subject-part"
+      ]
+    },
+    {
+      "id": "sofa-seat-right",
+      "type": "generator",
+      "generator": {
+        "shape": "rounded_box",
+        "dimensions": [
+          0.89,
+          0.78,
+          0.145
+        ],
+        "bevel": {
+          "width": 0.032,
+          "segments": 4
+        }
+      },
+      "materialId": "sofa-linen",
+      "transform": {
+        "location": [
+          0.532,
+          1.49,
+          0.385
+        ],
+        "rotationEuler": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "tags": [
+        "hero-product",
+        "subject-part"
+      ]
+    },
+    {
+      "id": "sofa-back",
+      "type": "generator",
+      "generator": {
+        "shape": "rounded_box",
+        "dimensions": [
+          1.78,
+          0.22,
+          0.48
+        ],
+        "bevel": {
+          "width": 0.038,
+          "segments": 4
+        }
+      },
+      "materialId": "sofa-linen",
+      "transform": {
+        "location": [
+          0.08,
+          1.83,
+          0.555
+        ],
+        "rotationEuler": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "tags": [
+        "hero-product",
+        "subject-part"
+      ]
+    },
+    {
+      "id": "sofa-arm-left",
+      "type": "generator",
+      "generator": {
+        "shape": "rounded_box",
+        "dimensions": [
+          0.16,
+          0.84,
+          0.36
+        ],
+        "bevel": {
+          "width": 0.026,
+          "segments": 3
+        }
+      },
+      "materialId": "sofa-linen",
+      "transform": {
+        "location": [
+          -0.905,
+          1.52,
+          0.375
+        ],
+        "rotationEuler": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "tags": [
+        "subject-part"
+      ]
+    },
+    {
+      "id": "sofa-arm-right",
+      "type": "generator",
+      "generator": {
+        "shape": "rounded_box",
+        "dimensions": [
+          0.16,
+          0.84,
+          0.36
+        ],
+        "bevel": {
+          "width": 0.026,
+          "segments": 3
+        }
+      },
+      "materialId": "sofa-linen",
+      "transform": {
+        "location": [
+          1.065,
+          1.52,
+          0.375
+        ],
+        "rotationEuler": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "tags": [
+        "subject-part"
+      ]
+    },
+    {
+      "id": "sofa-cushion-left",
+      "type": "generator",
+      "generator": {
+        "shape": "rounded_box",
+        "dimensions": [
+          0.42,
+          0.15,
+          0.4
+        ],
+        "bevel": {
+          "width": 0.045,
+          "segments": 4
+        }
+      },
+      "materialId": "pillow-terracotta",
+      "transform": {
+        "location": [
+          -0.56,
+          1.6400000000000001,
+          0.63
+        ],
+        "rotationEuler": [
+          -0.24,
+          0.06,
+          0.28
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "tags": [
+        "subject-part"
+      ]
+    },
+    {
+      "id": "sofa-cushion-right",
+      "type": "generator",
+      "generator": {
+        "shape": "rounded_box",
+        "dimensions": [
+          0.42,
+          0.15,
+          0.4
+        ],
+        "bevel": {
+          "width": 0.045,
+          "segments": 4
+        }
+      },
+      "materialId": "pillow-sage",
+      "transform": {
+        "location": [
+          0.72,
+          1.6400000000000001,
+          0.63
+        ],
+        "rotationEuler": [
+          -0.24,
+          -0.05,
+          -0.26
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "tags": [
+        "subject-part"
+      ]
+    },
+    {
+      "id": "coffee-table-leg-fl",
+      "type": "generator",
+      "generator": {
+        "shape": "cylinder",
+        "radius": 0.021,
+        "depth": 0.35,
+        "segments": 32,
+        "bevel": {
+          "width": 0.003,
+          "segments": 2
+        }
+      },
+      "materialId": "walnut-wood",
+      "transform": {
+        "location": [
+          -0.31000000000000005,
+          0.03,
+          0.189
+        ],
+        "rotationEuler": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "tags": [
+        "subject-part"
+      ]
+    },
+    {
+      "id": "coffee-table-leg-fr",
+      "type": "generator",
+      "generator": {
+        "shape": "cylinder",
+        "radius": 0.021,
+        "depth": 0.35,
+        "segments": 32,
+        "bevel": {
+          "width": 0.003,
+          "segments": 2
+        }
+      },
+      "materialId": "walnut-wood",
+      "transform": {
+        "location": [
+          0.61,
+          0.03,
+          0.189
+        ],
+        "rotationEuler": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "tags": [
+        "subject-part"
+      ]
+    },
+    {
+      "id": "coffee-table-leg-bl",
+      "type": "generator",
+      "generator": {
+        "shape": "cylinder",
+        "radius": 0.021,
+        "depth": 0.35,
+        "segments": 32,
+        "bevel": {
+          "width": 0.003,
+          "segments": 2
+        }
+      },
+      "materialId": "walnut-wood",
+      "transform": {
+        "location": [
+          -0.31000000000000005,
+          0.47,
+          0.189
+        ],
+        "rotationEuler": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "tags": [
+        "subject-part"
+      ]
+    },
+    {
+      "id": "coffee-table-leg-br",
+      "type": "generator",
+      "generator": {
+        "shape": "cylinder",
+        "radius": 0.021,
+        "depth": 0.35,
+        "segments": 32,
+        "bevel": {
+          "width": 0.003,
+          "segments": 2
+        }
+      },
+      "materialId": "walnut-wood",
+      "transform": {
+        "location": [
+          0.61,
+          0.47,
+          0.189
+        ],
+        "rotationEuler": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "tags": [
+        "subject-part"
+      ]
+    },
+    {
+      "id": "coffee-table-top",
+      "type": "generator",
+      "generator": {
+        "shape": "rounded_box",
+        "dimensions": [
+          1.14,
+          0.62,
+          0.036
+        ],
+        "bevel": {
+          "width": 0.009,
+          "segments": 3
+        }
+      },
+      "materialId": "walnut-wood",
+      "transform": {
+        "location": [
+          0.15,
+          0.25,
+          0.382
+        ],
+        "rotationEuler": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "tags": [
+        "hero-product",
+        "subject-part"
+      ]
+    },
+    {
+      "id": "table-tray",
+      "type": "generator",
+      "generator": {
+        "shape": "cylinder",
+        "radius": 0.145,
+        "depth": 0.014,
+        "segments": 48,
+        "bevel": {
+          "width": 0.002,
+          "segments": 2
+        }
+      },
+      "materialId": "walnut-wood",
+      "transform": {
+        "location": [
+          -0.03,
+          0.28,
+          0.407
+        ],
+        "rotationEuler": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "tags": [
+        "subject-part"
+      ]
+    },
+    {
+      "id": "ceramic-vase",
+      "type": "generator",
+      "generator": {
+        "shape": "lathe",
+        "segments": 48,
+        "profile": [
+          [
+            0,
+            0
+          ],
+          [
+            0.048,
+            0
+          ],
+          [
+            0.068,
+            0.038
+          ],
+          [
+            0.072,
+            0.088
+          ],
+          [
+            0.056,
+            0.14
+          ],
+          [
+            0.034,
+            0.182
+          ],
+          [
+            0.036,
+            0.205
+          ],
+          [
+            0.03,
+            0.205
+          ],
+          [
+            0.028,
+            0.175
+          ],
+          [
+            0.044,
+            0.135
+          ],
+          [
+            0.048,
+            0.02
+          ],
+          [
+            0,
+            0.012
+          ]
+        ]
+      },
+      "materialId": "ceramic-cream",
+      "transform": {
+        "location": [
+          -0.03,
+          0.28,
+          0.414
+        ],
+        "rotationEuler": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "tags": [
+        "detail",
+        "subject-part"
+      ]
+    },
+    {
+      "id": "vase-stem-1",
+      "type": "generator",
+      "generator": {
+        "shape": "curve",
+        "path": [
+          [
+            0,
+            0,
+            0.16
+          ],
+          [
+            0.015,
+            0.008,
+            0.25
+          ],
+          [
+            0.052,
+            0.02,
+            0.34
+          ],
+          [
+            0.085,
+            0.025,
+            0.41
+          ]
+        ],
+        "radius": 0.003,
+        "pathInterpolation": "bezier",
+        "curveResolution": 12,
+        "capEnds": true
+      },
+      "materialId": "foliage-olive",
+      "transform": {
+        "location": [
+          -0.03,
+          0.28,
+          0.414
+        ],
+        "rotationEuler": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "tags": [
+        "subject-part"
+      ]
+    },
+    {
+      "id": "vase-stem-2",
+      "type": "generator",
+      "generator": {
+        "shape": "curve",
+        "path": [
+          [
+            0,
+            0,
+            0.16
+          ],
+          [
+            -0.018,
+            -0.01,
+            0.24
+          ],
+          [
+            -0.048,
+            -0.022,
+            0.32
+          ],
+          [
+            -0.072,
+            -0.015,
+            0.38
+          ]
+        ],
+        "radius": 0.0028,
+        "pathInterpolation": "bezier",
+        "curveResolution": 12,
+        "capEnds": true
+      },
+      "materialId": "foliage-olive",
+      "transform": {
+        "location": [
+          -0.03,
+          0.28,
+          0.414
+        ],
+        "rotationEuler": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "tags": [
+        "subject-part"
+      ]
+    },
+    {
+      "id": "art-book-bottom",
+      "type": "generator",
+      "generator": {
+        "shape": "rounded_box",
+        "dimensions": [
+          0.28,
+          0.21,
+          0.024
+        ],
+        "bevel": {
+          "width": 0.002,
+          "segments": 2
+        }
+      },
+      "materialId": "book-cloth",
+      "transform": {
+        "location": [
+          0.37,
+          0.21,
+          0.412
+        ],
+        "rotationEuler": [
+          0,
+          0,
+          0.08
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "tags": [
+        "subject-part"
+      ]
+    },
+    {
+      "id": "art-book-top",
+      "type": "generator",
+      "generator": {
+        "shape": "rounded_box",
+        "dimensions": [
+          0.24,
+          0.18,
+          0.018
+        ],
+        "bevel": {
+          "width": 0.002,
+          "segments": 2
+        }
+      },
+      "materialId": "ceramic-cream",
+      "transform": {
+        "location": [
+          0.38,
+          0.215,
+          0.433
+        ],
+        "rotationEuler": [
+          0,
+          0,
+          -0.12
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "tags": [
+        "subject-part"
+      ]
+    },
+    {
+      "id": "floor-lamp-base",
+      "type": "generator",
+      "generator": {
+        "shape": "cylinder",
+        "radius": 0.15,
+        "depth": 0.026,
+        "segments": 48,
+        "bevel": {
+          "width": 0.004,
+          "segments": 2
+        }
+      },
+      "materialId": "dark-bronze",
+      "transform": {
+        "location": [
+          -1.36,
+          1.5,
+          0.013
+        ],
+        "rotationEuler": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "tags": [
+        "subject-part"
+      ]
+    },
+    {
+      "id": "floor-lamp-stem",
+      "type": "generator",
+      "generator": {
+        "shape": "cylinder",
+        "radius": 0.012,
+        "depth": 1.38,
+        "segments": 24
+      },
+      "materialId": "brushed-brass",
+      "transform": {
+        "location": [
+          -1.36,
+          1.5,
+          0.716
+        ],
+        "rotationEuler": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "tags": [
+        "subject-part"
+      ]
+    },
+    {
+      "id": "floor-lamp-arm",
+      "type": "generator",
+      "generator": {
+        "shape": "curve",
+        "path": [
+          [
+            -1.36,
+            1.5,
+            1.4
+          ],
+          [
+            -1.32,
+            1.48,
+            1.55
+          ],
+          [
+            -1.2200000000000002,
+            1.44,
+            1.59
+          ],
+          [
+            -1.1400000000000001,
+            1.42,
+            1.49
+          ]
+        ],
+        "radius": 0.009,
+        "pathInterpolation": "bezier",
+        "curveResolution": 14,
+        "capEnds": true
+      },
+      "materialId": "brushed-brass",
+      "transform": {
+        "location": [
+          0,
+          0,
+          0
+        ],
+        "rotationEuler": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "tags": [
+        "subject-part"
+      ]
+    },
+    {
+      "id": "floor-lamp-shade",
+      "type": "generator",
+      "generator": {
+        "shape": "lathe",
+        "segments": 48,
+        "closedProfile": true,
+        "profile": [
+          [
+            0.19,
+            0
+          ],
+          [
+            0.185,
+            0
+          ],
+          [
+            0.15,
+            0.26
+          ],
+          [
+            0.155,
+            0.26
+          ]
+        ]
+      },
+      "materialId": "lamp-shade-linen",
+      "transform": {
+        "location": [
+          -1.1400000000000001,
+          1.42,
+          1.25
+        ],
+        "rotationEuler": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "tags": [
+        "subject-part"
+      ]
+    },
+    {
+      "id": "floor-lamp-bulb",
+      "type": "generator",
+      "generator": {
+        "shape": "uv_sphere",
+        "radius": 0.036,
+        "segments": 20,
+        "ringCount": 12
+      },
+      "materialId": "opal-warm",
+      "transform": {
+        "location": [
+          -1.1400000000000001,
+          1.42,
+          1.38
+        ],
+        "rotationEuler": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "tags": [
+        "subject-part"
+      ]
+    },
+    {
+      "id": "art-frame",
+      "type": "generator",
+      "generator": {
+        "shape": "rounded_box",
+        "dimensions": [
+          1.18,
+          0.04,
+          0.84
+        ],
+        "bevel": {
+          "width": 0.004,
+          "segments": 2
+        }
+      },
+      "materialId": "walnut-wood",
+      "transform": {
+        "location": [
+          0.08,
+          2.28,
+          1.56
+        ],
+        "rotationEuler": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "tags": [
+        "subject-part"
+      ]
+    },
+    {
+      "id": "art-mat",
+      "type": "generator",
+      "generator": {
+        "shape": "cube",
+        "dimensions": [
+          1.1,
+          0.025,
+          0.76
+        ]
+      },
+      "materialId": "art-canvas",
+      "transform": {
+        "location": [
+          0.08,
+          2.27,
+          1.56
+        ],
+        "rotationEuler": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "tags": [
+        "subject-part"
+      ]
+    },
+    {
+      "id": "art-relief-1",
+      "type": "generator",
+      "generator": {
+        "shape": "rounded_box",
+        "dimensions": [
+          0.38,
+          0.018,
+          0.46
+        ],
+        "bevel": {
+          "width": 0.003,
+          "segments": 2
+        }
+      },
+      "materialId": "art-ochre",
+      "transform": {
+        "location": [
+          -0.08,
+          2.256,
+          1.59
+        ],
+        "rotationEuler": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "tags": [
+        "subject-part"
+      ]
+    },
+    {
+      "id": "art-relief-2",
+      "type": "generator",
+      "generator": {
+        "shape": "cylinder",
+        "radius": 0.16,
+        "depth": 0.018,
+        "segments": 40
+      },
+      "materialId": "pillow-sage",
+      "transform": {
+        "location": [
+          0.27,
+          2.256,
+          1.48
+        ],
+        "rotationEuler": [
+          1.5707963267948966,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "tags": [
+        "subject-part"
+      ]
+    },
+    {
+      "id": "side-table-top",
+      "type": "generator",
+      "generator": {
+        "shape": "cylinder",
+        "radius": 0.23,
+        "depth": 0.024,
+        "segments": 48,
+        "bevel": {
+          "width": 0.005,
+          "segments": 2
+        }
+      },
+      "materialId": "walnut-wood",
+      "transform": {
+        "location": [
+          1.5,
+          1.46,
+          0.52
+        ],
+        "rotationEuler": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "tags": [
+        "subject-part"
+      ]
+    },
+    {
+      "id": "side-table-stem",
+      "type": "generator",
+      "generator": {
+        "shape": "cylinder",
+        "radius": 0.025,
+        "depth": 0.49,
+        "segments": 24
+      },
+      "materialId": "dark-bronze",
+      "transform": {
+        "location": [
+          1.5,
+          1.46,
+          0.263
+        ],
+        "rotationEuler": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "tags": [
+        "subject-part"
+      ]
+    },
+    {
+      "id": "side-table-base",
+      "type": "generator",
+      "generator": {
+        "shape": "cylinder",
+        "radius": 0.145,
+        "depth": 0.018,
+        "segments": 36,
+        "bevel": {
+          "width": 0.003,
+          "segments": 2
+        }
+      },
+      "materialId": "dark-bronze",
+      "transform": {
+        "location": [
+          1.5,
+          1.46,
+          0.009
+        ],
+        "rotationEuler": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "tags": [
+        "subject-part"
+      ]
+    },
+    {
+      "id": "side-table-cup",
+      "type": "generator",
+      "generator": {
+        "shape": "cylinder",
+        "radius": 0.04,
+        "depth": 0.075,
+        "segments": 32,
+        "bevel": {
+          "width": 0.003,
+          "segments": 2
+        }
+      },
+      "materialId": "ceramic-cream",
+      "transform": {
+        "location": [
+          1.46,
+          1.44,
+          0.5695
+        ],
+        "rotationEuler": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "tags": [
+        "subject-part"
+      ]
+    },
+    {
+      "id": "planter-pot",
+      "type": "generator",
+      "generator": {
+        "shape": "lathe",
+        "segments": 40,
+        "profile": [
+          [
+            0,
+            0
+          ],
+          [
+            0.14,
+            0
+          ],
+          [
+            0.19,
+            0.3
+          ],
+          [
+            0.182,
+            0.34
+          ],
+          [
+            0.164,
+            0.34
+          ],
+          [
+            0.17,
+            0.28
+          ],
+          [
+            0,
+            0.28
+          ]
+        ]
+      },
+      "materialId": "ceramic-cream",
+      "transform": {
+        "location": [
+          1.82,
+          1.64,
+          0
+        ],
+        "rotationEuler": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "tags": [
+        "subject-part"
+      ]
+    },
+    {
+      "id": "plant-stem-main",
+      "type": "generator",
+      "generator": {
+        "shape": "curve",
+        "path": [
+          [
+            1.82,
+            1.64,
+            0.26
+          ],
+          [
+            1.79,
+            1.61,
+            0.62
+          ],
+          [
+            1.72,
+            1.57,
+            0.96
+          ],
+          [
+            1.66,
+            1.52,
+            1.24
+          ]
+        ],
+        "radius": 0.012,
+        "pathInterpolation": "bezier",
+        "curveResolution": 12,
+        "capEnds": true
+      },
+      "materialId": "walnut-wood",
+      "transform": {
+        "location": [
+          0,
+          0,
+          0
+        ],
+        "rotationEuler": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "tags": [
+        "subject-part"
+      ]
+    },
+    {
+      "id": "plant-stem-side",
+      "type": "generator",
+      "generator": {
+        "shape": "curve",
+        "path": [
+          [
+            1.82,
+            1.64,
+            0.26
+          ],
+          [
+            1.87,
+            1.58,
+            0.56
+          ],
+          [
+            1.95,
+            1.5,
+            0.84
+          ]
+        ],
+        "radius": 0.009,
+        "pathInterpolation": "bezier",
+        "curveResolution": 12,
+        "capEnds": true
+      },
+      "materialId": "walnut-wood",
+      "transform": {
+        "location": [
+          0,
+          0,
+          0
+        ],
+        "rotationEuler": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "tags": [
+        "subject-part"
+      ]
+    },
+    {
+      "id": "plant-leaf-1",
+      "type": "generator",
+      "generator": {
+        "shape": "uv_sphere",
+        "radius": 1,
+        "segments": 18,
+        "ringCount": 10
+      },
+      "materialId": "foliage-olive",
+      "transform": {
+        "location": [
+          1.65,
+          1.5,
+          1.24
+        ],
+        "rotationEuler": [
+          0.42,
+          0.2,
+          -0.6
+        ],
+        "scale": [
+          0.11,
+          0.18,
+          0.01
+        ]
+      },
+      "tags": [
+        "subject-part"
+      ]
+    },
+    {
+      "id": "plant-leaf-2",
+      "type": "generator",
+      "generator": {
+        "shape": "uv_sphere",
+        "radius": 1,
+        "segments": 18,
+        "ringCount": 10
+      },
+      "materialId": "foliage-olive",
+      "transform": {
+        "location": [
+          1.74,
+          1.58,
+          1.08
+        ],
+        "rotationEuler": [
+          -0.35,
+          -0.3,
+          0.5
+        ],
+        "scale": [
+          0.1,
+          0.16,
+          0.01
+        ]
+      },
+      "tags": [
+        "subject-part"
+      ]
+    },
+    {
+      "id": "plant-leaf-3",
+      "type": "generator",
+      "generator": {
+        "shape": "uv_sphere",
+        "radius": 1,
+        "segments": 18,
+        "ringCount": 10
+      },
+      "materialId": "foliage-olive",
+      "transform": {
+        "location": [
+          1.68,
+          1.67,
+          0.96
+        ],
+        "rotationEuler": [
+          0.3,
+          -0.25,
+          1.2
+        ],
+        "scale": [
+          0.1,
+          0.16,
+          0.01
+        ]
+      },
+      "tags": [
+        "subject-part"
+      ]
+    },
+    {
+      "id": "plant-leaf-4",
+      "type": "generator",
+      "generator": {
+        "shape": "uv_sphere",
+        "radius": 1,
+        "segments": 18,
+        "ringCount": 10
+      },
+      "materialId": "foliage-olive",
+      "transform": {
+        "location": [
+          1.96,
+          1.48,
+          0.86
+        ],
+        "rotationEuler": [
+          0.48,
+          -0.2,
+          -1.1
+        ],
+        "scale": [
+          0.095,
+          0.15,
+          0.01
+        ]
+      },
+      "tags": [
+        "subject-part"
+      ]
+    },
+    {
+      "id": "plant-leaf-5",
+      "type": "generator",
+      "generator": {
+        "shape": "uv_sphere",
+        "radius": 1,
+        "segments": 18,
+        "ringCount": 10
+      },
+      "materialId": "foliage-olive",
+      "transform": {
+        "location": [
+          1.88,
+          1.53,
+          0.72
+        ],
+        "rotationEuler": [
+          -0.3,
+          0.28,
+          -0.4
+        ],
+        "scale": [
+          0.09,
+          0.145,
+          0.01
+        ]
+      },
+      "tags": [
+        "subject-part"
+      ]
+    }
+  ],
+  "lights": [
+    {
+      "id": "window-sun",
+      "type": "sun",
+      "energy": 15,
+      "angle": 0.035,
+      "color": [
+        1,
+        0.85,
+        0.62,
+        1
+      ],
+      "transform": {
+        "location": [
+          -4.2,
+          -0.9,
+          3
+        ],
+        "rotationEuler": [
+          1.058702,
+          0,
+          -1.233174
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "window-sky-fill",
+      "type": "area",
+      "energy": 52,
+      "size": 1.9,
+      "color": [
+        0.84,
+        0.91,
+        1,
+        1
+      ],
+      "transform": {
+        "location": [
+          -2.35,
+          0.35,
+          1.45
+        ],
+        "rotationEuler": [
+          1.276114,
+          0,
+          -1.46945
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "floor-lamp-glow",
+      "type": "point",
+      "energy": 110,
+      "size": 0.14,
+      "color": [
+        1,
+        0.7,
+        0.32,
+        1
+      ],
+      "transform": {
+        "location": [
+          -1.1400000000000001,
+          1.42,
+          1.32
+        ],
+        "rotationEuler": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "room-bounce-fill",
+      "type": "area",
+      "energy": 28,
+      "size": 2.8,
+      "color": [
+        0.98,
+        0.95,
+        0.9,
+        1
+      ],
+      "transform": {
+        "location": [
+          1.85,
+          -1.65,
+          2.65
+        ],
+        "rotationEuler": [
+          0.989671,
+          0,
+          0.614663
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    }
+  ],
+  "cameras": [
+    {
+      "id": "hero",
+      "role": "active-camera",
+      "lens": 28,
+      "sensorWidth": 36,
+      "clipping": [
+        0.05,
+        50
+      ],
+      "transform": {
+        "location": [
+          2.02,
+          -2.28,
+          1.24
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "targetPoint": [
+        -0.08,
+        0.9,
+        0.68
+      ]
+    },
+    {
+      "id": "sofa-nook",
+      "role": "three-quarter",
+      "lens": 38,
+      "sensorWidth": 36,
+      "clipping": [
+        0.05,
+        50
+      ],
+      "transform": {
+        "location": [
+          0.92,
+          -1.42,
+          1.06
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "targetPoint": [
+        -0.62,
+        1.35,
+        0.76
+      ]
+    },
+    {
+      "id": "table-detail",
+      "role": "detail",
+      "lens": 65,
+      "sensorWidth": 36,
+      "clipping": [
+        0.05,
+        50
+      ],
+      "transform": {
+        "location": [
+          0.9,
+          -0.78,
+          0.78
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "targetPoint": [
+        0.12,
+        0.25,
+        0.43
+      ]
+    },
+    {
+      "id": "overview",
+      "role": "top",
+      "lens": 26,
+      "sensorWidth": 36,
+      "clipping": [
+        0.05,
+        50
+      ],
+      "transform": {
+        "location": [
+          0.22,
+          -1.75,
+          2.55
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "targetPoint": [
+        0.05,
+        0.88,
+        0.45
+      ]
+    }
+  ],
+  "shots": [
+    {
+      "id": "living-hero",
+      "cameraId": "hero",
+      "frameRange": [
+        1,
+        48
+      ],
+      "description": "Warm afternoon sunlight across the oak floor, linen sofa, coffee table and brass floor lamp."
+    }
+  ],
+  "animationTracks": [],
+  "renderProfiles": {
+    "preview": {
+      "engine": "cycles",
+      "resolution": [
+        960,
+        540
+      ],
+      "samples": 48,
+      "filmTransparent": false,
+      "colorManagement": {
+        "viewTransform": "AgX",
+        "exposure": 0
+      },
+      "maxSamplesBudget": 128
+    },
+    "final": {
+      "engine": "cycles",
+      "resolution": [
+        2560,
+        1440
+      ],
+      "samples": 128,
+      "filmTransparent": false,
+      "colorManagement": {
+        "viewTransform": "AgX",
+        "exposure": 0
+      },
+      "maxSamplesBudget": 256
+    }
+  },
+  "assets": [],
+  "world": {
+    "color": [
+      0.86,
+      0.89,
+      0.95,
+      1
+    ],
+    "strength": 0.38
+  }
+}

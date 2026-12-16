@@ -1,0 +1,95 @@
+{
+  "schemaVersion": "deepblend.interior-showcase/v1",
+  "caseId": "interior-poster",
+  "title": "Quiet Living · 暖光客厅重建与海报工作流",
+  "recipeOrigin": "deepblend.interior-living@1.0.0",
+  "reviewMode": "scene",
+  "license": "MIT",
+  "author": "DeepBlend contributors",
+  "original": true,
+  "sourceRepository": "https://github.com/pearjelly/deep-blend",
+  "sceneSpecSha256": "2857545a4aed59502817db51ef4374026e269f868d28317d00cfb24fbfd9a434",
+  "posterSpecSha256": "f9b6e2c95edfd1c49d87526657a5ea31e89afac47fa1324f918adf37e33d265a",
+  "verification": {
+    "blenderVersion": "5.2.1 LTS",
+    "posterRenderer": "deepblend.sharp-svg/v1",
+    "referenceComparisonGuides": true,
+    "shadowCatcherPass": {
+      "revision": "r0003",
+      "filmTransparent": true,
+      "isShadowCatcher": true
+    },
+    "editableSnapshot": {
+      "archiveBytes": 8110627,
+      "archiveSha256": "073368852a9efd5c4100888cb5ba96eab4419d8623dca7aad436a195d650f298",
+      "includePosters": true,
+      "entryCount": 15,
+      "blenderReopenObjects": 73,
+      "blenderReopenCameras": 4,
+      "blenderReopenMaterials": 16,
+      "readyState": "ready"
+    }
+  },
+  "images": [
+    {
+      "file": "reference-living-room.png",
+      "path": "deepblend/docs/assets/showcase/interior-poster/reference-living-room.png",
+      "sha256": "eb9ff05ad29f044eeb01ea38459566cc8ca5e83a7780ca23774ea34db94018e1",
+      "bytes": 1149202,
+      "width": 1280,
+      "height": 960,
+      "license": "MIT",
+      "author": "DeepBlend contributors"
+    },
+    {
+      "file": "reference-vs-render.png",
+      "path": "deepblend/docs/assets/showcase/interior-poster/reference-vs-render.png",
+      "sha256": "1cf8a4b4bf0d9078af3dd6efa4190a520dcf0408af09cd0e62e708264aade8f1",
+      "bytes": 1148392,
+      "width": 1656,
+      "height": 746,
+      "license": "MIT",
+      "author": "DeepBlend contributors"
+    },
+    {
+      "file": "clay-3quarter.png",
+      "path": "deepblend/docs/assets/showcase/interior-poster/clay-3quarter.png",
+      "sha256": "444231c8f1a553f8f2be6fab0a3112c4a9fc30bd82d77dfe5258f65d0e415b56",
+      "bytes": 840837,
+      "width": 1280,
+      "height": 720,
+      "license": "MIT",
+      "author": "DeepBlend contributors"
+    },
+    {
+      "file": "hero-2560x1440.png",
+      "path": "deepblend/docs/assets/showcase/interior-poster/hero-2560x1440.png",
+      "sha256": "1d94fb8c3553e0c1a90e8b434b32c33df69d7e3018a33aad1e857b75cbeec9d4",
+      "bytes": 3344535,
+      "width": 2560,
+      "height": 1440,
+      "license": "MIT",
+      "author": "DeepBlend contributors"
+    },
+    {
+      "file": "poster-vertical-3x4.png",
+      "path": "deepblend/docs/assets/showcase/interior-poster/poster-vertical-3x4.png",
+      "sha256": "9de7a62027fcba287a31616f6265f77da71ab250bf9daba6fdb78d2a038978f4",
+      "bytes": 2464068,
+      "width": 1800,
+      "height": 2400,
+      "license": "MIT",
+      "author": "DeepBlend contributors"
+    },
+    {
+      "file": "poster-wide-16x9.png",
+      "path": "deepblend/docs/assets/showcase/interior-poster/poster-wide-16x9.png",
+      "sha256": "5a67af4865111edf2fd2afda575f2b8864ca8244d4a6619ffc2fb97ab5df723c",
+      "bytes": 2343032,
+      "width": 2560,
+      "height": 1440,
+      "license": "MIT",
+      "author": "DeepBlend contributors"
+    }
+  ]
+}

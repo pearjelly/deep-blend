@@ -132,11 +132,11 @@
         "roughness": 0.35,
         "emissionColor": [
           1,
-          0.72,
-          0.38,
+          0.82,
+          0.56,
           1
         ],
-        "emissionStrength": 2.5
+        "emissionStrength": 3.6
       }
     },
     {
@@ -184,6 +184,14 @@
           1
         ],
         "roughness": 0.72
+      },
+      "texture": {
+        "type": "noise",
+        "scale": 260,
+        "detail": 3,
+        "bump": 0.0008,
+        "roughnessVariation": 0.035,
+        "colorVariation": 0.015
       }
     }
   ],
@@ -2207,7 +2215,7 @@
     {
       "id": "rear-edge-softbox",
       "type": "area",
-      "energy": 17,
+      "energy": 21,
       "size": 0.4,
       "color": [
         0.84,
@@ -2279,12 +2287,12 @@
     {
       "id": "bulb-practical",
       "type": "point",
-      "energy": 0.65,
+      "energy": 1.15,
       "size": 0.006,
       "color": [
         1,
-        0.73,
-        0.42,
+        0.72,
+        0.38,
         1
       ],
       "transform": {

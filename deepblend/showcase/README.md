@@ -51,3 +51,9 @@ The latest case is a five-shot courtyard film based on DeepBlend project revisio
 [Watch the film](https://pearjelly.github.io/deep-blend/pagoda/) · [Case notes and SceneSpec](pagoda/README.md) · [Asset credits](../docs/assets/showcase/pagoda/CREDITS.md)
 
 The seated Buddha and source textures use the Minneapolis Institute of Art CC0 model. Supporting assets are CC0 from Poly Haven. The operator-supplied visual reference is not redistributed. See the case credits for scope and sources.
+
+## 暖光客厅：参考图自由重建与原生海报 / Quiet Living (Reference → Render → Poster)
+
+The PR 5 interior benchmark demonstrates the full declarative indoor workflow without external models or rendering plugins: ingest an original MIT inspiration photo (`layout` + `atmosphere`), reconstruct a 65-entity living space (`reviewMode: "scene"`, built atop built-in recipe [`deepblend.interior-living`](../recipes/interior-living/recipe.json)), verify framing with `compareReferenceId` guides and `clay` three-quarter views, render a `2560×1440` Cycles AgX still, validate a `shadowCatcher` floor pass, compose bilingual `3:4` (`1800×2400`) & `16:9` (`2560×1440`) posters natively via `sharp@0.35.5 + SVG`, and reopen the exported editable ZIP in Blender 5.2.1.
+
+[Case guide & metrics](interior-poster/README.md) · [Brief](interior-poster/BRIEF.md) · [SceneSpec](interior-poster/scene-spec.json) · [Poster Spec](interior-poster/poster-spec.json) · [MIT Credits](interior-poster/CREDITS.md)
