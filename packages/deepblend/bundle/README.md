@@ -57,19 +57,19 @@ The robot uses the source asset’s static frame-1 pose; the film demonstrates t
 - **Continue a creation draft.** Reload or reopen the workbench, explicitly restore inputs saved in this browser, then create or retry the captured request. Restoring never submits automatically. [Draft guide](https://github.com/pearjelly/deep-blend/blob/main/deepblend/docs/creation-drafts.md).
 - **Compare starting points.** Switch recipes and keep each set of edits; resetting affects only the selected recipe. Comparison settings also stay with your browser draft. [Comparison guide](https://github.com/pearjelly/deep-blend/blob/main/deepblend/docs/recipe-comparison.md).
 - **Review saved versions.** Open a saved/current comparison from history, keep unsaved edits, and read differences for the displayed pair. Viewing does not restore or render. [Version guide](https://github.com/pearjelly/deep-blend/blob/main/deepblend/docs/version-comparison.md).
-- **Start with something concrete.** Choose a lamp, glass-and-ceramic scene, speaker or handled
+- **Start with something concrete.** Choose a living room, walnut trivet, lamp, glass-and-ceramic scene, speaker or handled
   cup from the recipe gallery; adjust its exposed parameters and create a project with a real preview.
 - **Bring your own assets.** Preview and insert GLB, glTF or OBJ models. Select multiple files or
   a directory to keep external textures and buffers together; add image textures and HDR/EXR lighting.
 - **Shape the scene.** Edit dimensions, profiles, bevels, arrays and local materials. Adjust
   existing cameras and lights, or add an area fill light, directly in the workbench. Reuse camera settings and the light rig from a saved work and version, check the draft, then explicitly save.
 - **Judge the actual change.** Compare saved revisions, inspect a fixed camera and frame in
-  beauty or clay mode, and save reference images with your design goal.
-- **Finish or pick up later.** Render PNG frames and an MP4, inspect job progress, cancel work
+  beauty or clay mode, save reference images with your design goal, and compare saved renders side by side against reference photos.
+- **Finish or pick up later.** Render PNG frames and an MP4, compose multi-size PNG posters in Poster Studio, inspect job progress, cancel work
   or resume missing frames. Completed frames can continue straight to encoding; delivery records
   retain frame sources and actual render settings.
 
-The agent preset exposes **20 tools** for scene editing, complete fitted views, previews, visual review and delivery.
+The agent preset exposes **21 tools** for scene editing, complete fitted views, previews, visual review, poster composition and delivery.
 Immutable revisions keep earlier scene states available, and expensive operations use an approval gate.
 
 ## Install

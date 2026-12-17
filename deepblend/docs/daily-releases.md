@@ -1122,3 +1122,8 @@ npm 首包写入后即时读回为 404。确认首包的公开版本和归档后
 ### 2026-12-13 · 0.40.0 对话导出可编辑工程（含 0.37.0–0.39.0 累积发布）
 
 北京时间 16:57:14 从主线 `d23f6ad0` 发布。合并发布可编辑副本附带已保存预览（0.37.0）、Blender 文件浏览器项目相对路径（0.38.0）、英文工作台内置配方本地化（0.39.0）与 Agent 对话直接导出可编辑 Blender ZIP（0.40.0）。主线 6 项 CI 全绿，GitHub Release 压缩包、7 个 npm 包及源码/npm/tarball 三路线均回读为 `0.40.0`。[主线 CI](https://github.com/pearjelly/deep-blend/actions/runs/49064602550) · [GitHub Release](https://github.com/pearjelly/deep-blend/releases/tag/v0.40.0) · [版本说明](releases/0.40.0.md)
+
+
+### 2026-12-17 · 0.41.0 发版候选准备（并发底座、DSH 0.3.0-rc.2、室内参考图重建与原生海报交付）
+
+基于最新 `origin/main`（`e515ab0f`）同步版本源及 8 份包清单至 `0.41.0`，汇总自 `v0.40.0` 以来的全部合入改动（PR `#114`–`#120`）：英文工作台与技能文档本地化缺口补齐（关闭 Issue #45）、诊断渲染与资产导入并发改造及多视角 `measure: false` 快通道、最低 DSH 升级至 `0.3.0-rc.2` 与 256K 审阅预算、参考图并排对照与 `reviewMode: "scene"` 多主体评审闭环、基于内置 `sharp@0.35.5 + SVG` 的原生海报合成引擎与 Poster Studio（第 21 个工具 `blender_poster_compose`、`HOST_API_VERSION: 7`），以及第 6 内置配方「暖光客厅」（`deepblend.interior-living` `1.0.0`）、参考图重建海报标杆案例 `interior-poster` 与既有 5 配方升级。当前处于发版 PR 准备与验证阶段，尚未推送 `v0.41.0` Tag 或正式发布 GitHub Release / npm。[候选说明](releases/0.41.0.md)
