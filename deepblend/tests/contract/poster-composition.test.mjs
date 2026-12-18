@@ -105,6 +105,81 @@ test('poster contract escapes XML entities, wraps CJK/Latin text, and validates 
   assert.equal(valid.value.theme.accentColor, '#EAB308')
 })
 
+test('poster paths, jobs and automatic candidates must match the saved revision and original PNG bytes', async t => {
+  const workspaceRoot = mkdtempSync(join(tmpdir(), 'poster-origin-'))
+  t.after(() => rmSync(workspaceRoot, { recursive: true, force: true }))
+  const studio = new BlenderStudio(ownerHttpContext(), StudioConfig({
+    workspaceRoot, projectsRoot: join(workspaceRoot, 'projects'), reconcileOnStart: false,
+  }))
+  t.after(() => studio.editableSnapshots.dispose())
+  const sceneSpec = JSON.parse(readFileSync(new URL('../../fixtures/product-turntable/scene-spec.json', import.meta.url)))
+  const { projectId, revision: { revision } } = await studio.transactions.createProject({ title: 'Source', sceneSpec, saveCheckpoint: false })
+  const dir = studio.store.projectDirectory(projectId)
+  const put = (path, value) => {
+    mkdirSync(dirname(join(dir, path)), { recursive: true })
+    writeFileSync(join(dir, path), Buffer.isBuffer(value) ? value : JSON.stringify(value))
+  }
+  const manifest = studio.store.readRevisionManifest(projectId, revision)
+  const sourcePath = 'renders/render-0001/frames/frame_0001.png'
+  const preview = 'revisions/r0001/previews/one.png'
+  const png = await makeTestPng(320, 240, 'blue')
+  const alternate = await makeTestPng(320, 240, 'red')
+  const image = { frame: 1, width: 320, height: 240, bytes: png.length, sha256: sha256(png) }
+  const cameraId = 'camera-main'
+  const entry = { ...image, cameraId, kind: 'preview', path: preview, mime: 'image/png' }
+  const save = patch => put('revisions/r0001/revision-manifest.json', { ...manifest, previews: [{ ...entry, ...patch }] })
+  put(preview, png)
+  save({})
+  const request = args => studio.composePoster({ projectId, revision, headline: 'First', posterId: 'proof', ...args })
+  const reject = args => assert.rejects(request(args), err => ['POSTER_SOURCE_MISSING', 'POSTER_REQUEST_INVALID'].includes(err.code))
+  // Historical own-path previews without explicit source labels remain valid.
+  assert.equal((await request({})).poster.source.sha256, image.sha256)
+  for (const patch of [{ sourceRevision: 'r0002' }, { projectId: 'another' }, { sourceDigest: '0'.repeat(64) }, { sha256: null }]) {
+    save(patch)
+    await reject({ sourcePath: preview })
+    await reject({ cameraId })
+    await reject({})
+  }
+  save({})
+  put(preview, alternate)
+  await reject({ sourcePath: preview })
+  await reject({ cameraId })
+  await reject({})
+  put(preview, png)
+  put(sourcePath, png)
+  const renderJobId = 'render-0001'
+  const key = { projectId, jobId: renderJobId, revisionId: revision }
+  const job = { ...key, sceneSpecDigest: manifest.digest, cameraId, status: 'completed', filePrefix: 'frame_', filePadding: 4,
+    frameStart: 1, frameEnd: 1, renderConfig: { resolution: [320, 240] }, deliveryKind: 'still',
+    delivery: { kind: 'still', verified: true, image } }
+  const binding = { frame: 1, sourceId: 'source', sha256: image.sha256, stat: { bytes: image.bytes } }
+  put('renders/render-0001/manifest.json', { ...key, schemaVersion: 'deepblend.still-delivery/v1',
+    image, source: { sceneSpecDigest: manifest.digest }, render: { provenance: { frames: [binding] } } })
+  put('renders/render-0001/frame-sources.json', { ...key, schemaVersion: 'deepblend.frame-sources/v1',
+    frames: { 1: binding }, sources: { source: { id: 'source', revisionId: revision } } })
+  const saveJob = patch => put('renders/render-0001/job.json', { ...job, ...patch })
+  for (const patch of [{ revisionId: 'r0002' }, { projectId: 'another' }, { sceneSpecDigest: 'a'.repeat(64) },
+    { status: 'running' }, { delivery: { ...job.delivery, verified: false } }]) {
+    saveJob(patch)
+    await reject({ sourcePath })
+    await reject({ renderJobId })
+  }
+  saveJob({})
+  await reject({ sourcePath, frame: 2 })
+  await reject({ sourcePath: preview, renderJobId })
+  for (const input of [{ sourcePath }, { renderJobId }, {}]) {
+    const { poster } = await request(input)
+    assert.equal(poster.source.renderJobId, renderJobId)
+    assert.equal(poster.source.frame, 1)
+    assert.equal(poster.source.cameraId, cameraId)
+  }
+  assert.equal((await request({ cameraId })).poster.source.kind, 'preview')
+  const before = readFileSync(join(dir, 'revisions/r0001/posters/poster-manifest.json'))
+  put(sourcePath, alternate)
+  for (const input of [{ sourcePath }, { renderJobId }, {}]) await reject(input)
+  assert.deepEqual(readFileSync(join(dir, 'revisions/r0001/posters/poster-manifest.json')), before)
+})
+
 test('sharp + SVG poster composer renders all 4 aspect presets and templates with deterministic PNG output', async () => {
   const darkSource = await makeTestPng(800, 600, { r: 24, g: 28, b: 36, alpha: 1 })
   const lightSource = await makeTestPng(640, 480, { r: 238, g: 240, b: 244, alpha: 1 })

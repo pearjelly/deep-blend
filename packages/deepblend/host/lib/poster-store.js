@@ -5,18 +5,19 @@
  */
 
 import { randomUUID } from 'node:crypto'
-import { readFileSync } from 'node:fs'
-import { isAbsolute, join } from 'node:path'
+import { isAbsolute } from 'node:path'
 import {
   BlenderError,
   BlenderErrorCode,
   POSTER_MANIFEST_VERSION,
   POSTER_SPEC_VERSION,
   buildPosterDownloadUrl,
-  sha256,
+  sceneSpecDigest,
   validatePosterSpec,
 } from '@deepblend/dsh-blender-contracts'
-import { openSnapshotFile } from './editable-snapshot-archive.js'
+import { DIAGNOSTIC_VERSION } from './diagnostic-preview.js'
+import { snapshotJson } from './editable-snapshot-plan.js'
+import { openSnapshotFile, readSnapshotSource } from './editable-snapshot-archive.js'
 import { parseRevisionId, revisionPreviewSource } from './project-store.js'
 import {
   fileSha256,
@@ -38,233 +39,121 @@ function allocatePosterId() {
   return `poster-${stamp}-${randomUUID().slice(0, 8)}`
 }
 
-function readSafePng(projectDir, relativePath, label = 'poster source') {
-  if (typeof relativePath !== 'string' || relativePath.length === 0 || isAbsolute(relativePath)) {
-    throw new BlenderError(BlenderErrorCode.PATH_OUTSIDE_WORKSPACE, `${label} must be a project-relative path.`)
-  }
-  const resolved = resolveInside(projectDir, relativePath, label)
-  if (!isFile(resolved)) {
-    throw new BlenderError(BlenderErrorCode.POSTER_SOURCE_MISSING, `Source image "${relativePath}" does not exist.`)
-  }
-  const bytes = readFileSync(resolved)
-  return { resolved, bytes, sha256: sha256(bytes) }
-}
+const invalidSource = message => { throw new BlenderError(BlenderErrorCode.POSTER_REQUEST_INVALID, message) }
+const missingSource = message => { throw new BlenderError(BlenderErrorCode.POSTER_SOURCE_MISSING, message) }
 
-function resolveJobFrameSource({ store, renderJobs, projectId, revision, jobId, requestedFrame }) {
-  const projectDir = store.projectDirectory(projectId)
-  const job = renderJobs.read(projectId, jobId)
-  if (revision && job.revisionId !== revision) {
-    throw new BlenderError(BlenderErrorCode.POSTER_REQUEST_INVALID,
-      `Render job "${jobId}" belongs to revision ${job.revisionId}, not ${revision}.`)
-  }
-  if (job.status !== 'completed' || job.delivery?.verified !== true) {
-    throw new BlenderError(BlenderErrorCode.POSTER_SOURCE_MISSING,
-      `Render job "${jobId}" is not a completed, verified delivery yet (status: ${job.status}).`)
-  }
-  const frame = requestedFrame ?? job.delivery?.image?.frame ?? job.frameStart
-  if (!Number.isInteger(frame) || frame < job.frameStart || frame > job.frameEnd) {
-    throw new BlenderError(BlenderErrorCode.POSTER_REQUEST_INVALID,
-      `Frame ${String(frame)} is outside render job "${jobId}" range (${job.frameStart}..${job.frameEnd}).`)
-  }
-  const framePath = `renders/${job.jobId}/frames/frame_${String(frame).padStart(4, '0')}.png`
-  const file = readSafePng(projectDir, framePath, 'render frame')
-  if (job.delivery?.kind === 'still' && job.delivery?.image?.sha256 && file.sha256 !== job.delivery.image.sha256) {
-    throw new BlenderError(BlenderErrorCode.POSTER_SOURCE_MISSING,
-      `Render frame "${framePath}" digest differs from its verified delivery manifest.`)
-  }
-  return {
-    kind: 'render-frame',
-    projectId,
-    revision: job.revisionId,
-    path: framePath,
-    bytes: file.bytes,
-    sha256: file.sha256,
-    cameraId: job.cameraId ?? null,
-    frame,
-    renderJobId: job.jobId,
+// Use the same provenance and same-file checks as original frame downloads.
+// Job numbers are local to a project; a renders/ path alone is not provenance.
+async function verifiedFrame({ snapshots, root, projectId, revision, digest, job, jobId, frame, cameraId, path, signal }) {
+  if (job.projectId !== projectId || job.jobId !== jobId || job.revisionId !== revision || job.sceneSpecDigest !== digest)
+    invalidSource('The render job does not belong to this project and saved scene.')
+  const number = frame ?? job.delivery?.image?.frame ?? job.frameStart
+  const relative = `renders/${jobId}/frames/frame_${String(number).padStart(4, '0')}.png`
+  if (!Number.isSafeInteger(number) || number < job.frameStart || number > job.frameEnd ||
+      (path && path !== relative) || (cameraId && cameraId !== job.cameraId))
+    invalidSource('The frame path, camera or frame number conflicts with the render job.')
+  if (job.status !== 'completed' || job.delivery?.verified !== true)
+    missingSource('The selected render is not a completed, verified delivery.')
+  try {
+    const still = job.deliveryKind === 'still' || job.delivery.kind === 'still'
+    const expected = still ? job.delivery.image?.sha256
+      : (await snapshotJson(root, 'renders/' + jobId + '/frame-sources.json', 16 * 1024 ** 2, signal)).value.frames?.[number]?.sha256
+    if (!SHA256_RE.test(expected ?? '') || (still && job.deliveryKind !== 'still'))
+      missingSource('Missing frame identity.')
+    const opened = await snapshots.openFrame({ projectId, revision, jobId, frame: number, sha256: expected,
+      expectedStoreIdentity: snapshots.storeIdentity, signal })
+    try {
+      const chunks = []
+      for await (const chunk of opened.stream) chunks.push(chunk)
+      return { kind: 'render-frame', projectId, revision, path: relative, bytes: Buffer.concat(chunks), sha256: expected,
+        cameraId: job.cameraId ?? null, frame: number, renderJobId: jobId, sceneSpecDigest: digest }
+    } finally { await opened.close() }
+  } catch {
+    signal?.throwIfAborted()
+    missingSource('The render frame no longer matches its verified delivery. Render it again.')
   }
 }
 
-export function resolvePosterSource({ store, renderJobs, projectId, revision, sourcePath, renderJobId, cameraId, frame }) {
+export async function resolvePosterSource({ store, renderJobs, snapshots, projectId, revision, sourcePath, renderJobId, cameraId, frame, signal }) {
   const record = store.readRecord(projectId)
-  const projectDir = store.projectDirectory(projectId)
+  const root = store.projectDirectory(projectId)
+  if (record.projectId !== projectId) invalidSource('The project record does not match the requested project.')
+  if (sourcePath && (typeof sourcePath !== 'string' || isAbsolute(sourcePath)))
+    throw new BlenderError(BlenderErrorCode.PATH_OUTSIDE_WORKSPACE, 'sourcePath must be project-relative.')
+  const path = sourcePath?.replace(/\\/g, '/')
+  const match = path?.match(/^renders\/([a-zA-Z0-9][a-zA-Z0-9_-]{0,95})\/frames\/frame_(\d{4,6})\.png$/)
+  if (renderJobId && path && match?.[1] !== renderJobId) invalidSource('Conflicting poster source selectors.')
+  const jobId = renderJobId || match?.[1]
+  const job = jobId ? renderJobs.read(projectId, jobId) : null
+  // Both selectors default to the current revision. Historical use is explicit.
+  revision ??= record.currentRevision
+  if (parseRevisionId(revision) === null) throw new BlenderError(BlenderErrorCode.REVISION_NOT_FOUND, 'Select a saved revision.')
+  const digest = sceneSpecDigest(store.readRevisionSpec(projectId, revision))
+  const manifest = store.readRevisionManifest(projectId, revision)
+  if (manifest?.projectId !== projectId || manifest.revision !== revision || manifest.digest !== digest)
+    invalidSource('The revision manifest does not match the selected project and scene.')
+  const context = { snapshots, projectId, root, revision, digest, cameraId, frame, signal }
+  if (job) return verifiedFrame({ ...context, job, jobId, path, frame: frame ?? (match ? Number(match[2]) : undefined) })
 
-  if (renderJobId !== undefined && renderJobId !== null && renderJobId !== '') {
-    const resolved = resolveJobFrameSource({
-      store,
-      renderJobs,
-      projectId,
-      revision: revision ?? null,
-      jobId: renderJobId,
-      requestedFrame: frame,
-    })
-    const manifest = store.readRevisionManifest(projectId, resolved.revision)
-    return { ...resolved, sceneSpecDigest: manifest?.digest ?? null }
-  }
-
-  const targetRevision = revision ?? record.currentRevision
-  if (!targetRevision || parseRevisionId(targetRevision) === null) {
-    throw new BlenderError(BlenderErrorCode.REVISION_NOT_FOUND, `Project "${projectId}" has no saved revision.`)
-  }
-  store.readRevisionSpec(projectId, targetRevision)
-  const manifest = store.readRevisionManifest(projectId, targetRevision)
-  if (!manifest) {
-    throw new BlenderError(BlenderErrorCode.REVISION_NOT_FOUND, `Project "${projectId}" has no revision "${targetRevision}".`)
-  }
-  const sceneSpecDigest = manifest.digest ?? null
-
-  if (sourcePath !== undefined && sourcePath !== null && sourcePath !== '') {
-    if (isAbsolute(sourcePath)) {
-      throw new BlenderError(BlenderErrorCode.PATH_OUTSIDE_WORKSPACE, 'sourcePath must be project-relative.')
+  const previews = manifest.previews ?? []
+  const sheets = manifest.contactSheets ?? []
+  const prefix = 'revisions/' + revision + '/'
+  let artifact
+  if (path) {
+    if (!path.startsWith(prefix)) invalidSource('Select an image from the requested revision.')
+    let candidates = [...previews, ...sheets]
+    if (path.startsWith(prefix + 'diagnostics/')) {
+      const parts = path.split('/')
+      if (parts.length !== 5) invalidSource('Invalid diagnostic path.')
+      const result = (await snapshotJson(root, parts.slice(0, 4).join('/') + '/result.json', undefined, signal)).value
+      if (result.schemaVersion !== DIAGNOSTIC_VERSION || result.projectId !== projectId || result.sourceRevision !== revision ||
+          result.revision !== revision || result.sourceDigest !== digest) invalidSource('The diagnostic belongs to another scene.')
+      candidates = result.artifacts
     }
-    const normalizedPath = sourcePath.replace(/\\/g, '/')
-    if (normalizedPath.startsWith('revisions/')) {
-      const parts = normalizedPath.split('/')
-      if (parts[1] !== targetRevision) {
-        throw new BlenderError(BlenderErrorCode.POSTER_REQUEST_INVALID,
-          `sourcePath "${normalizedPath}" does not belong to revision ${targetRevision}.`)
-      }
-    } else if (!normalizedPath.startsWith('renders/')) {
-      throw new BlenderError(BlenderErrorCode.POSTER_REQUEST_INVALID,
-        'sourcePath must reference a saved preview, diagnostic, contact-sheet or render frame.')
+    const matches = candidates.filter(item => item.path === path)
+    if (matches.length !== 1) invalidSource('Choose an indexed PNG from this revision.')
+    artifact = matches[0]
+  } else {
+    // Preserve camera-preview preference. Once selected, a damaged source is an
+    // error, never permission to substitute another still, preview or sheet.
+    const preview = previews.findLast(item => item.kind === 'preview' && (!cameraId || item.cameraId === cameraId)
+      && (frame === undefined || item.frame === frame))
+    if (!cameraId || !preview) {
+      const latest = renderJobs.list(projectId).findLast(item => item.revisionId === revision && item.status === 'completed'
+        && (item.deliveryKind === 'still' || item.delivery?.kind === 'still') && (!cameraId || item.cameraId === cameraId)
+        && (frame === undefined || item.frameStart === frame))
+      if (latest) return verifiedFrame({ ...context, job: latest, jobId: latest.jobId })
     }
-    const file = readSafePng(projectDir, normalizedPath, 'poster sourcePath')
-    const kind = normalizedPath.includes('/previews/') ? 'preview'
-      : normalizedPath.includes('/diagnostics/') ? 'diagnostic'
-        : normalizedPath.includes('/contact-sheets/') ? 'contact-sheet'
-          : 'render-frame'
-    const matchedPreview = (manifest.previews ?? []).find(item => item?.path === normalizedPath)
-    return {
-      kind,
-      projectId,
-      revision: targetRevision,
-      path: normalizedPath,
-      bytes: file.bytes,
-      sha256: file.sha256,
-      cameraId: matchedPreview?.cameraId ?? cameraId ?? null,
-      frame: matchedPreview?.frame ?? (Number.isInteger(frame) ? frame : null),
-      renderJobId: null,
-      sceneSpecDigest,
-    }
+    artifact = preview ?? (!cameraId && frame === undefined ? sheets.at(-1) : null)
   }
-
-  const previews = (Array.isArray(manifest.previews) ? manifest.previews : [])
-    .map(item => revisionPreviewSource(item, targetRevision, sceneSpecDigest))
-    .filter(item => item?.kind === 'preview' && item.mime === 'image/png' && typeof item.path === 'string')
-
-  if (cameraId !== undefined && cameraId !== null && cameraId !== '') {
-    const match = previews.findLast(item => item.cameraId === cameraId && (frame === undefined || item.frame === frame))
-    if (match) {
-      const file = readSafePng(projectDir, match.path, 'saved camera preview')
-      return {
-        kind: 'preview',
-        projectId,
-        revision: targetRevision,
-        path: match.path,
-        bytes: file.bytes,
-        sha256: file.sha256,
-        cameraId: match.cameraId ?? cameraId,
-        frame: match.frame ?? null,
-        renderJobId: null,
-        sceneSpecDigest,
-      }
-    }
-    // Fall back to completed still delivery jobs for that revision & cameraId.
-    const jobs = renderJobs.list(projectId)
-      .filter(job => job.revisionId === targetRevision && job.status === 'completed' && job.delivery?.verified === true
-        && job.delivery?.kind === 'still' && job.cameraId === cameraId)
-    const latestJob = jobs.at(-1)
-    if (latestJob) {
-      const resolved = resolveJobFrameSource({
-        store,
-        renderJobs,
-        projectId,
-        revision: targetRevision,
-        jobId: latestJob.jobId,
-        requestedFrame: frame,
-      })
-      return { ...resolved, sceneSpecDigest }
-    }
-    throw new BlenderError(BlenderErrorCode.POSTER_SOURCE_MISSING,
-      `Revision ${targetRevision} has no saved PNG for camera "${cameraId}". Render a preview or still image for that camera first.`)
+  if (!artifact) missingSource('Render a preview or still image for the selected revision first.')
+  const item = revisionPreviewSource(artifact, revision, digest)
+  const folder = { preview: 'previews', diagnostic: 'diagnostics', 'contact-sheet': 'contact-sheets' }[item.kind]
+  if (!folder || !item.path?.startsWith(prefix + folder + '/') || !item.path.endsWith('.png') ||
+      item.sourceRevision !== revision || item.sourceDigest !== digest || (item.projectId !== undefined && item.projectId !== projectId) ||
+      (cameraId && item.cameraId !== cameraId) || (frame !== undefined && item.frame !== frame))
+    invalidSource('The image does not belong to the selected scene, camera or frame.')
+  if (!SHA256_RE.test(item.sha256 ?? '') || !Number.isSafeInteger(item.bytes) || item.bytes <= 0)
+    missingSource('The image has no saved byte identity. Render it again.')
+  try {
+    const file = await readSnapshotSource(root, item.path, { collect: true, expected: item, maxBytes: item.bytes, signal })
+    return { kind: item.kind, projectId, revision, path: item.path, bytes: file.contents, sha256: file.sha256,
+      cameraId: item.cameraId ?? null, frame: item.frame ?? null, renderJobId: null, sceneSpecDigest: digest }
+  } catch {
+    signal?.throwIfAborted()
+    missingSource('The saved image no longer matches its revision. Render it again.')
   }
-
-  // Auto-select: prefer completed still delivery render on this revision, then latest preview PNG.
-  const completedStills = renderJobs.list(projectId)
-    .filter(job => job.revisionId === targetRevision && job.status === 'completed' && job.delivery?.verified === true && job.delivery?.kind === 'still')
-  for (let i = completedStills.length - 1; i >= 0; i--) {
-    const job = completedStills[i]
-    try {
-      const resolved = resolveJobFrameSource({
-        store,
-        renderJobs,
-        projectId,
-        revision: targetRevision,
-        jobId: job.jobId,
-        requestedFrame: frame,
-      })
-      return { ...resolved, sceneSpecDigest }
-    } catch {
-      // Try next candidate
-    }
-  }
-
-  for (let i = previews.length - 1; i >= 0; i--) {
-    const item = previews[i]
-    if (frame !== undefined && item.frame !== frame) continue
-    try {
-      const file = readSafePng(projectDir, item.path, 'revision preview')
-      return {
-        kind: 'preview',
-        projectId,
-        revision: targetRevision,
-        path: item.path,
-        bytes: file.bytes,
-        sha256: file.sha256,
-        cameraId: item.cameraId ?? null,
-        frame: item.frame ?? null,
-        renderJobId: null,
-        sceneSpecDigest,
-      }
-    } catch {
-      // Try earlier preview
-    }
-  }
-
-  const sheets = Array.isArray(manifest.contactSheets) ? manifest.contactSheets : []
-  for (let i = sheets.length - 1; i >= 0; i--) {
-    const item = sheets[i]
-    if (typeof item?.path !== 'string') continue
-    try {
-      const file = readSafePng(projectDir, item.path, 'revision contact sheet')
-      return {
-        kind: 'contact-sheet',
-        projectId,
-        revision: targetRevision,
-        path: item.path,
-        bytes: file.bytes,
-        sha256: file.sha256,
-        cameraId: null,
-        frame: null,
-        renderJobId: null,
-        sceneSpecDigest,
-      }
-    } catch {
-      // Try earlier sheet
-    }
-  }
-
-  throw new BlenderError(BlenderErrorCode.POSTER_SOURCE_MISSING,
-    `Revision ${targetRevision} of "${projectId}" has no saved PNG preview or completed render frame. Render a preview first.`)
 }
 
-export async function composeAndPersistPoster({ store, renderJobs, storeIdentity, request, signal }) {
+export async function composeAndPersistPoster({ store, renderJobs, snapshots, storeIdentity, request, signal }) {
   const projectId = request?.projectId
   if (typeof projectId !== 'string' || projectId.length === 0) {
     throw new BlenderError(BlenderErrorCode.POSTER_REQUEST_INVALID, 'projectId is required.')
   }
 
-  const source = resolvePosterSource({
+  const source = await resolvePosterSource({
+    snapshots,
+    signal,
     store,
     renderJobs,
     projectId,
