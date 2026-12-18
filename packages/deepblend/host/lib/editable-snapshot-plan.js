@@ -23,8 +23,9 @@ function snapshotPreviewSelection(value, revision) {
 }
 export function snapshotRequest(input) {
   if (!input || typeof input !== 'object' || Array.isArray(input)
-    || Object.keys(input).some(key => !['projectId', 'requestId', 'revision', 'videoJobId', 'imageJobIds', 'preview', 'includePosters', 'expectedStoreIdentity'].includes(key))
+    || Object.keys(input).some(key => !['projectId', 'requestId', 'revision', 'videoJobId', 'imageJobIds', 'preview', 'includePosters', 'posterDigest', 'expectedStoreIdentity'].includes(key))
     || input.expectedStoreIdentity !== undefined && !SHA.test(input.expectedStoreIdentity)
+    || input.posterDigest !== undefined && (input.includePosters !== true || typeof input.posterDigest !== 'string' || !SHA.test(input.posterDigest))
     || input.includePosters !== undefined && typeof input.includePosters !== 'boolean'
     || !/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,95}$/.test(input.requestId ?? '')
     || !/^r[0-9]{4,}$/.test(input.revision ?? '') || Number(input.revision.slice(1)) < 1
@@ -37,7 +38,8 @@ export function snapshotRequest(input) {
   return { projectId: input.projectId, requestId: input.requestId, revision: input.revision, videoJobId: input.videoJobId ?? null,
     ...(images.length ? { imageJobIds: images } : {}),
     ...(input.preview === undefined ? {} : { preview: snapshotPreviewSelection(input.preview, input.revision) }),
-    ...(input.includePosters === true ? { includePosters: true } : {}) }
+    ...(input.includePosters === true ? { includePosters: true } : {}),
+    ...(input.posterDigest ? { posterDigest: input.posterDigest } : {}) }
 }
 export const snapshotExportId = requestId => `snapshot-${digest(Buffer.from(requestId)).slice(0, 40)}`
 export function parseSnapshotJson(source) {
@@ -53,6 +55,50 @@ function identity(expected, label) {
     fail('SNAPSHOT_UNVERIFIED_SOURCE', `${label} has no recorded byte size and SHA256.`)
   return expected
 }
+// Publication order and timestamps can change on an identical recompose.
+// Bind everything substantive, including ID, source, content and output SHA.
+export function posterSetDigest(posters) {
+  return sha256Canonical(posters.map(({ createdAt, ...spec }) => sha256Canonical(spec)).sort())
+}
+
+export async function readPosterSet(root, { projectId, revision, posterDigest }, signal) {
+  const prefix = `revisions/${revision}/posters`
+  let source
+  try { source = await snapshotJson(root, prefix + '/poster-manifest.json', META_LIMIT, signal) }
+  catch (error) {
+    if (error.code !== 'ENOENT') throw error
+    const manifest = await snapshotJson(root, `revisions/${revision}/revision-manifest.json`, META_LIMIT, signal)
+    if (manifest.value.posters?.length) fail('SNAPSHOT_SOURCE_CHANGED', 'The saved poster index is missing.')
+  }
+  const index = source?.value
+  if (source && (index?.schemaVersion !== 'deepblend.poster-manifest/v1' || index.projectId !== projectId ||
+      index.revision !== revision || !Array.isArray(index.posters))) {
+    fail('SNAPSHOT_METADATA_INVALID', 'Saved poster manifest does not match the selected revision.')
+  }
+  const posters = index?.posters ?? []
+  const seen = new Set()
+  for (const item of posters) {
+    if (item?.projectId !== projectId || item.revision !== revision ||
+        typeof item.posterId !== 'string' || !/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$/.test(item.posterId) ||
+        seen.has(item.posterId) || item.output?.path !== `${prefix}/${item.posterId}.png`) {
+      fail('SNAPSHOT_METADATA_INVALID', 'Invalid or duplicate poster in the selected revision.')
+    }
+    seen.add(item.posterId)
+    identity(item.output, 'Poster ' + item.posterId)
+  }
+  const digest = posterSetDigest(posters)
+  if (posterDigest && posterDigest !== digest) fail('SNAPSHOT_SOURCE_CHANGED', 'Posters changed. Refresh and prepare a new snapshot.')
+  return { source, posters, digest }
+}
+
+export async function readPosterSpec(root, entry, signal) {
+  const path = `revisions/${entry.revision}/posters/${entry.posterId}.json`
+  const spec = await snapshotJson(root, path, META_LIMIT, signal)
+  if (sha256Canonical(spec.value) !== sha256Canonical(entry))
+    fail('SNAPSHOT_METADATA_INVALID', `Saved poster spec ${entry.posterId} differs from the poster index.`)
+  return spec
+}
+
 function sourceDeclaration(source) {
   if (source?.kind === 'url') return { kind: 'url', url: redactUrl(source.url ?? ''), ...(source.resolvedUrl ? { resolvedUrl: redactUrl(source.resolvedUrl) } : {}) }
   return source?.kind ? { kind: source.kind, localPathsOmitted: true } : null
@@ -263,51 +309,18 @@ export async function buildEditableSnapshotPlan({ store, request, temporaryDirec
   }
   const includedPosters = []
   if (request.includePosters === true) {
-    const manifestRel = `${prefix}/posters/poster-manifest.json`
-    let posterManifestSource = null
-    try {
-      posterManifestSource = await json(manifestRel)
-    } catch (error) {
-      if (error.code !== 'SNAPSHOT_MISSING') throw error
-    }
-    if (posterManifestSource) {
-      const posterManifest = posterManifestSource.value
-      if (posterManifest?.schemaVersion !== 'deepblend.poster-manifest/v1'
-        || posterManifest?.projectId !== projectId
-        || posterManifest?.revision !== revision
-        || !Array.isArray(posterManifest.posters)) {
-        fail('SNAPSHOT_METADATA_INVALID', 'Saved poster manifest does not match the selected revision.')
-      }
-      await copyMetadata(posterManifestSource, manifestRel, 'poster-manifest')
-      for (const entry of posterManifest.posters) {
-        checkAbort()
-        if (!entry || entry.projectId !== projectId || entry.revision !== revision
-          || typeof entry.posterId !== 'string' || !/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$/.test(entry.posterId)
-          || entry.output?.path !== `${prefix}/posters/${entry.posterId}.png`) {
-          fail('SNAPSHOT_METADATA_INVALID', 'Saved poster entry does not belong to the selected revision.')
-        }
-        const specRel = `${prefix}/posters/${entry.posterId}.json`
-        const specEntrySource = await json(specRel)
-        if (specEntrySource.value?.posterId !== entry.posterId
-          || specEntrySource.value?.output?.sha256 !== entry.output?.sha256
-          || specEntrySource.value?.output?.bytes !== entry.output?.bytes) {
-          fail('SNAPSHOT_METADATA_INVALID', `Saved poster spec ${entry.posterId} does not match poster-manifest.json.`)
-        }
-        identity(entry.output, `Poster ${entry.posterId}`)
-        await addPinned(entry.output.path, entry.output, 'poster-image')
-        await copyMetadata(specEntrySource, specRel, 'poster-spec')
-        includedPosters.push({
-          posterId: entry.posterId,
-          path: entry.output.path,
-          specPath: specRel,
-          template: entry.template,
-          sizePreset: entry.sizePreset,
-          width: entry.output.width,
-          height: entry.output.height,
-          bytes: entry.output.bytes,
-          sha256: entry.output.sha256,
-        })
-      }
+    const { source, posters } = await readPosterSet(root, request, signal)
+    if (source) await copyMetadata(source, source.file.sourcePath, 'poster-manifest')
+    for (const entry of posters) {
+      checkAbort()
+      const spec = await readPosterSpec(root, entry, signal)
+      await addPinned(entry.output.path, entry.output, 'poster-image')
+      await copyMetadata(spec, spec.file.sourcePath, 'poster-spec')
+      includedPosters.push({
+        posterId: entry.posterId, path: entry.output.path, specPath: spec.file.sourcePath,
+        template: entry.template, sizePreset: entry.sizePreset, width: entry.output.width,
+        height: entry.output.height, bytes: entry.output.bytes, sha256: entry.output.sha256,
+      })
     }
   }
   const sharedObservationAssets = excluded.filter(asset => files.has(asset.path)).map(asset => ({

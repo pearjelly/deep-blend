@@ -974,7 +974,8 @@ window.__ModuleLoader__.load({
       "snapshot.uncertain": "暂时无法确认准备状态。请重新检查，或重试同一请求。",
       "snapshot.invalid": "副本信息与所选工程不一致，已停止提供下载。请重新检查。",
       "snapshot.saved": "正在处理已固定的 {revision}。",
-      "snapshot.newSelection": "已选择不同的版本或影片；点击“准备下载”创建新的副本。",
+      "snapshot.newSelection": "版本、媒体或海报已变化。点击“准备下载”创建新的副本。",
+      "snapshot.previousDownload": "下载上一次的 ZIP（旧内容）",
       "snapshot.storage": "浏览器未能记住这次请求。请保留此页面，关闭后可能无法自动恢复。",
       "snapshot.upgrade": "请更新并重启 Host，以使用可编辑副本。",
       "snapshot.local": "请在运行 Host 的电脑上打开工作台来保存副本。",
@@ -1997,7 +1998,8 @@ window.__ModuleLoader__.load({
       "snapshot.uncertain": "The preparation status could not be confirmed. Check again or retry the same request.",
       "snapshot.invalid": "The copy information does not match this project. Download is unavailable. Check again.",
       "snapshot.saved": "Working on the fixed version {revision}.",
-      "snapshot.newSelection": "You selected a different version or video. Choose Prepare download to create a new copy.",
+      "snapshot.newSelection": "The revision, media or posters changed. Choose Prepare download to create a new copy.",
+      "snapshot.previousDownload": "Download previous ZIP (older contents)",
       "snapshot.storage": "The browser could not remember this request. Keep this page open; recovery after closing it may be unavailable.",
       "snapshot.upgrade": "Update and restart the Host to save editable copies.",
       "snapshot.local": "Open the workbench on the computer running the Host to save a copy.",
@@ -4306,9 +4308,15 @@ window.__ModuleLoader__.load({
         },
       }
     }
-    const snapshotSameSelection = entry => entry?.handle && entry.revision === entry.handle.revision && entry.videoJobId === entry.handle.videoJobId
+    // A compose receipt is prepended before the next state poll. It already
+    // carries the new revision-wide digest, including same-ID spec edits.
+    const snapshotPosterDigest = (state, revision) => (state.posters || []).find(p => p.revision === revision)?.posterDigest
+    const snapshotPosterKey = (state, revision) => snapshotPosterDigest(state, revision) ||
+      JSON.stringify((state.posters || []).filter(p => p.revision === revision).map(p => [p.posterId, p.sha256]).sort())
+    const snapshotSameSelection = (entry, state) => entry?.handle && entry.revision === entry.handle.revision && entry.videoJobId === entry.handle.videoJobId
       && JSON.stringify(entry.imageJobIds || []) === JSON.stringify(entry.handle.imageJobIds || [])
       && Boolean(entry.includePosters) === Boolean(entry.handle.includePosters)
+      && (!entry.includePosters || entry.handle.posterKey === snapshotPosterKey(state, entry.revision))
       && sameSnapshotPreview(entry.preview, entry.handle.preview)
     const snapshotBytes = value => value >= 1048576 ? `${(value / 1048576).toFixed(1)} MiB` : value >= 1024 ? `${(value / 1024).toFixed(1)} KiB` : `${value} B`
     const snapshotExportId = async requestId => `snapshot-${(await imageByteHash(Uint8Array.from(requestId, char => char.charCodeAt(0)), undefined, true)).slice(0, 40)}`
@@ -4319,6 +4327,8 @@ window.__ModuleLoader__.load({
         && /^r[0-9]+$/.test(handle.revision || '') && (handle.videoJobId === null || typeof handle.videoJobId === 'string' && handle.videoJobId.length > 0 && handle.videoJobId.length <= 200)
         && (handle.preview === undefined || validSnapshotPreview(handle.preview, handle.revision))
         && (handle.includePosters === undefined || typeof handle.includePosters === 'boolean')
+        && (handle.posterKey === undefined || handle.includePosters && typeof handle.posterKey === 'string')
+        && (handle.posterDigest === undefined || /^[a-f0-9]{64}$/.test(handle.posterDigest) && handle.posterKey === handle.posterDigest)
         && (handle.imageJobIds === undefined || Array.isArray(handle.imageJobIds) && handle.imageJobIds.length > 0 && handle.imageJobIds.length <= 16
           && handle.imageJobIds.every(id => typeof id === 'string' && /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,95}$/.test(id))
           && JSON.stringify([...new Set(handle.imageJobIds)].sort()) === JSON.stringify(handle.imageJobIds))
@@ -4329,6 +4339,7 @@ window.__ModuleLoader__.load({
         || value.preview !== undefined && !validSnapshotPreview(value.preview, handle.revision)
         || !sameSnapshotPreview(value.preview, handle.preview)
         || Boolean(value.includePosters) !== Boolean(handle.includePosters)
+        || value.posterDigest !== handle.posterDigest
         || JSON.stringify(value.imageJobIds || []) !== JSON.stringify(handle.imageJobIds || [])) return false
       if (value.state === 'ready') {
         const expected = projectRoute(handle.projectId, `/editable-snapshots/${handle.exportId}/download?storeIdentity=${handle.storeIdentity}`)
@@ -4930,7 +4941,8 @@ window.__ModuleLoader__.load({
         const body = kind === 'prepare' ? { requestId: handle.requestId, revision: handle.revision, ...(handle.videoJobId ? { videoJobId: handle.videoJobId } : {}),
           ...(handle.imageJobIds?.length ? { imageJobIds: handle.imageJobIds } : {}),
           ...(handle.preview ? { preview: handle.preview } : {}),
-          ...(handle.includePosters ? { includePosters: true } : {}), expectedStoreIdentity: handle.storeIdentity }
+          ...(handle.includePosters ? { includePosters: true } : {}),
+          ...(handle.posterDigest ? { posterDigest: handle.posterDigest } : {}), expectedStoreIdentity: handle.storeIdentity }
           : kind === 'cancel' ? { expectedStoreIdentity: handle.storeIdentity } : null
         const response = await fetchImpl(projectRoute(handle.projectId, `/editable-snapshots${suffix}`), {
           method: body ? 'POST' : 'GET', cache: 'no-store', headers: { accept: 'application/json', ...(body ? { 'content-type': 'application/json' } : {}) },
@@ -4947,7 +4959,7 @@ window.__ModuleLoader__.load({
         if (entry.busy?.[kind] || kind === 'prepare' && Object.values(entry.busy || {}).some(Boolean)) return
         if (kind !== 'prepare' && !entry.handle) return
         if (kind === 'cancel' && entry.result?.state !== 'preparing') return
-        if (kind === 'prepare' && snapshotSameSelection(entry) && ['preparing', 'ready'].includes(entry.result?.state) && !entry.issue) return
+        if (kind === 'prepare' && snapshotSameSelection(entry, data) && ['preparing', 'ready'].includes(entry.result?.state) && !entry.issue) return
         if (kind === 'prepare' && !entry.handle && !(data.selected?.revisions || []).some(item => item.revision === entry.revision)) return
         const generation = snapshotGeneration
         const attempt = (entry.attempt || 0) + (kind === 'prepare' ? 1 : 0)
@@ -4958,15 +4970,17 @@ window.__ModuleLoader__.load({
         let deadline = null, abortListener = null
         try {
           let handle = entry.handle
-          if (kind === 'prepare' && !snapshotSameSelection(entry)) {
+          if (kind === 'prepare' && !snapshotSameSelection(entry, data)) {
             if (!(data.selected?.revisions || []).some(item => item.revision === entry.revision)
               || entry.videoJobId && !snapshotVideos(data, entry.revision).some(job => job.jobId === entry.videoJobId)
               || entry.preview && !snapshotPreviewArtifact(data, entry.revision, entry.preview)
               || entry.imageJobIds?.length && (!data.snapshotImagesSupported || entry.imageJobIds.some(id => !snapshotImages(data, entry.revision).some(job => job.jobId === id)))) throw Object.assign(new Error('Saved source unavailable'), { code: 'UI_SNAPSHOT_MISMATCH' })
             const requestId = newCreationKey().replace(/^create-/, 'copy-')
+            const posterIdentity = entry.includePosters ? { includePosters: true,
+              posterKey: snapshotPosterKey(data, entry.revision), posterDigest: snapshotPosterDigest(data, entry.revision) } : {}
             handle = { requestId, exportId: await snapshotExportId(requestId), projectId: data.activeProjectId,
               revision: entry.revision, videoJobId: entry.videoJobId, ...(entry.imageJobIds?.length ? { imageJobIds: [...entry.imageJobIds] } : {}),
-              ...(entry.preview ? { preview: entry.preview } : {}), ...(entry.includePosters ? { includePosters: true } : {}), storeIdentity: data.storeIdentity }
+              ...(entry.preview ? { preview: entry.preview } : {}), ...posterIdentity, storeIdentity: data.storeIdentity }
             if (!stillCurrent()) return
             changeSnapshot(key, { handle, result: null })
             rememberSnapshot(key, handle)
@@ -6672,7 +6686,7 @@ window.__ModuleLoader__.load({
           }
           if (outcome.ok && outcome.payload?.poster) {
             const created = outcome.payload.poster
-            const existing = (data.posters || []).filter(item => item.posterId !== created.posterId)
+            const existing = (data.posters || []).filter(item => item.revision !== created.revision || item.posterId !== created.posterId)
             set({
               posters: [created, ...existing],
               posterWork: {
@@ -8848,7 +8862,7 @@ window.__ModuleLoader__.load({
     function EditableSnapshotView({ state, actions }) {
       const entry = snapshotEntry(state), result = entry?.result, busy = entry?.busy || {}
       const enabled = snapshotSupported(state), working = Object.values(busy).some(Boolean), preparing = result?.state === 'preparing'
-      const same = snapshotSameSelection(entry), videos = snapshotVideos(state, entry?.revision), images = snapshotImages(state, entry?.revision)
+      const same = snapshotSameSelection(entry, state), videos = snapshotVideos(state, entry?.revision), images = snapshotImages(state, entry?.revision)
       const missingImages = (entry?.imageJobIds || []).filter(id => !images.some(job => job.jobId === id))
       const previews = snapshotPreviewArtifacts(state, entry?.revision)
       const missingPreview = entry?.preview && !previews.some(artifact => sameSnapshotPreview(artifact, entry.preview))
@@ -8909,6 +8923,8 @@ window.__ModuleLoader__.load({
         entry?.handle && !same ? el('p', { className: 'db-muted' }, t('snapshot.newSelection')) : null,
         entry?.storageUnavailable && entry.handle ? el('p', { className: 'db-muted' }, t('snapshot.storage')) : null,
         el('div', { className: 'db-inline', style: { marginTop: '12px' } },
+          enabled && !same && entry?.handle?.includePosters && result?.state === 'ready' && !entry.issue
+            ? el('a', { className: 'db-btn', href: result.downloadUrl, download: true, 'data-action': 'snapshot-previous-download' }, t('snapshot.previousDownload')) : null,
           enabled && same && result?.state === 'ready' && !entry.issue ? el('a', { className: 'db-btn', 'data-tone': 'primary', href: result.downloadUrl, download: true, 'data-action': 'snapshot-download' }, t('snapshot.download')) : null,
           preparing ? Button({ action: 'snapshot-cancel', disabled: !enabled || busy.cancel || busy.prepare, onClick: actions.cancelEditableSnapshot, children: t('snapshot.cancel') }) : null,
           entry?.issue || entry?.handle && !result ? Button({ action: 'snapshot-check', disabled: !enabled || working, onClick: actions.checkEditableSnapshot, children: t('snapshot.check') }) : null,

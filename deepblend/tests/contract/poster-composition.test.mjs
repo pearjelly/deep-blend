@@ -105,6 +105,99 @@ test('poster contract escapes XML entities, wraps CJK/Latin text, and validates 
   assert.equal(valid.value.theme.accentColor, '#EAB308')
 })
 
+test('agent poster snapshots follow the whole set, reject planning races and preserve old receipts', async t => {
+  const workspaceRoot = mkdtempSync(join(tmpdir(), 'poster-change-'))
+  t.after(() => rmSync(workspaceRoot, { recursive: true, force: true }))
+  const studio = new BlenderStudio(ownerHttpContext(), StudioConfig({
+    workspaceRoot, projectsRoot: join(workspaceRoot, 'projects'), reconcileOnStart: false,
+  }))
+  const service = studio.editableSnapshots
+  t.after(() => service.dispose())
+  const sceneSpec = JSON.parse(readFileSync(new URL('../../fixtures/product-turntable/scene-spec.json', import.meta.url)))
+  const { projectId, revision: { revision } } = await studio.transactions.createProject({ title: 'Archive', sceneSpec, saveCheckpoint: false })
+  const base = { projectId, revision }
+  const root = studio.store.projectDirectory(projectId)
+  const manifest = studio.store.readRevisionManifest(projectId, revision)
+  const path = 'revisions/r0001/previews/saved.png'
+  const png = await makeTestPng(320, 240, 'green')
+  mkdirSync(dirname(join(root, path)), { recursive: true })
+  writeFileSync(join(root, path), png)
+  const checkpoint = Buffer.from('fixed native content')
+  writeFileSync(join(root, 'revisions/r0001/scene.blend'), checkpoint)
+  manifest.checkpointBinding = { specHash: manifest.specHashAfter, sourceDigest: manifest.digest,
+    sha256: sha256(checkpoint), bytes: checkpoint.length }
+  manifest.previews = [{ kind: 'preview', cameraId: 'camera-main', frame: 1, path, mime: 'image/png',
+    width: 320, height: 240, bytes: png.length, sha256: sha256(png) }]
+  writeFileSync(join(root, 'revisions/r0001/revision-manifest.json'), JSON.stringify(manifest))
+  const compose = (posterId, headline) => studio.composePoster({ ...base, posterId, headline })
+  const exportCurrent = async () => settleSnapshot(studio, await service.createForAgent({ ...base, includePosters: true }))
+  const read = async receipt => {
+    const opened = await service.open({ ...receipt, expectedStoreIdentity: service.storeIdentity })
+    const chunks = []
+    try { for await (const chunk of opened.stream) chunks.push(chunk) } finally { await opened.close() }
+    return sha256(Buffer.concat(chunks))
+  }
+  const contents = async receipt => {
+    assert.equal(receipt.state, 'ready', JSON.stringify(receipt.error))
+    const entries = await readZipEntries(join(root, 'exports', receipt.exportId, 'snapshot.zip'))
+    return JSON.parse(entries.get('snapshot-manifest.json')).includedPosters.map(item => {
+      assert.equal(sha256(entries.get(item.path)), item.sha256)
+      return JSON.parse(entries.get(item.specPath)).content.headline
+    }).sort()
+  }
+  await compose('a', 'First')
+  const [original, duplicate] = await Promise.all([exportCurrent(), exportCurrent()])
+  assert.equal(duplicate.exportId, original.exportId)
+  assert.equal(duplicate.archive.sha256, original.archive.sha256)
+  const oldHash = await read(original)
+  await compose('b', 'Second')
+  const added = await exportCurrent()
+  assert.notEqual(added.exportId, original.exportId)
+  assert.deepEqual(await contents(added), ['First', 'Second'])
+  await compose('a', 'First')
+  assert.equal((await exportCurrent()).exportId, added.exportId, 'same content, different timestamp and order')
+  const { poster } = await compose('a', 'Changed')
+  const changed = await exportCurrent()
+  assert.notEqual(changed.exportId, added.exportId)
+  assert.equal(changed.posterDigest, poster.posterDigest)
+  assert.equal((await studio.listPosters(base)).posters[0].posterDigest, changed.posterDigest)
+  assert.deepEqual(await contents(changed), ['Changed', 'Second'])
+  assert.equal(await read(original), oldHash)
+  assert.deepEqual(await contents(original), ['First'])
+  // Old clients issued requests with no collection digest.
+  const legacy = await settleSnapshot(studio, await service.create({ ...base, requestId: 'legacy', includePosters: true }))
+  const legacyHash = await read(legacy)
+  const specPath = join(root, 'revisions/r0001/posters/a.json')
+  const spec = readFileSync(specPath)
+  writeFileSync(specPath, JSON.stringify({ ...JSON.parse(spec), content: { headline: 'Forged' } }))
+  await assert.rejects(exportCurrent(), { code: 'SNAPSHOT_METADATA_INVALID' })
+  const visible = (await studio.listPosters(base)).posters
+  assert.deepEqual(visible.map(item => item.posterId), ['b'])
+  assert.notEqual(visible[0].posterDigest, changed.posterDigest)
+  writeFileSync(specPath, spec)
+  // Publish a new poster after the file list is assembled, before it freezes.
+  const plan = service.planner
+  service.planner = async input => {
+    const result = await plan(input)
+    await compose('d', 'During planning')
+    return result
+  }
+  await compose('c', 'Before planning')
+  const raced = await exportCurrent()
+  assert.equal(raced.error?.code, 'SNAPSHOT_SOURCE_CHANGED')
+  assert.equal(raced.planFrozen, false)
+  service.planner = plan
+  const next = await exportCurrent()
+  assert.deepEqual(await contents(next), ['Before planning', 'Changed', 'During planning', 'Second'])
+  assert.notEqual(next.exportId, raced.exportId)
+  assert.equal(await read(legacy), legacyHash)
+  const stale = await settleSnapshot(studio, await service.create({
+    ...base, requestId: 'stale-view', includePosters: true, posterDigest: changed.posterDigest,
+  }))
+  assert.equal(stale.error?.code, 'SNAPSHOT_SOURCE_CHANGED')
+  assert.equal(await read(original), oldHash)
+})
+
 test('poster paths, jobs and automatic candidates must match the saved revision and original PNG bytes', async t => {
   const workspaceRoot = mkdtempSync(join(tmpdir(), 'poster-origin-'))
   t.after(() => rmSync(workspaceRoot, { recursive: true, force: true }))

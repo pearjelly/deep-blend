@@ -13,10 +13,11 @@ import {
   POSTER_SPEC_VERSION,
   buildPosterDownloadUrl,
   sceneSpecDigest,
+  sha256Canonical,
   validatePosterSpec,
 } from '@deepblend/dsh-blender-contracts'
 import { DIAGNOSTIC_VERSION } from './diagnostic-preview.js'
-import { snapshotJson } from './editable-snapshot-plan.js'
+import { posterSetDigest, snapshotJson } from './editable-snapshot-plan.js'
 import { openSnapshotFile, readSnapshotSource } from './editable-snapshot-archive.js'
 import { parseRevisionId, revisionPreviewSource } from './project-store.js'
 import {
@@ -24,6 +25,7 @@ import {
   fileSize,
   isFile,
   readJson,
+  readJsonSafe,
   requireSafeSegment,
   resolveInside,
   writeFileAtomic,
@@ -231,7 +233,7 @@ export async function composeAndPersistPoster({ store, renderJobs, snapshots, st
 
   const downloadUrl = buildPosterDownloadUrl(projectId, posterId, revision, composed.sha256, storeIdentity)
 
-  await store.withRevisionArtifacts(projectId, revision, () => {
+  const posterDigest = await store.withRevisionArtifacts(projectId, revision, () => {
     signal?.throwIfAborted()
     const absPng = resolveInside(projectDir, pngPath, 'poster png')
     const absSpec = resolveInside(projectDir, specPath, 'poster spec')
@@ -273,6 +275,7 @@ export async function composeAndPersistPoster({ store, renderJobs, snapshots, st
       sourcePath: source.path,
       createdAt,
     })
+    return posterSetDigest(nextPosters)
   }, { signal })
 
   return {
@@ -280,6 +283,7 @@ export async function composeAndPersistPoster({ store, renderJobs, snapshots, st
     revision,
     poster: {
       ...posterSpec,
+      posterDigest,
       path: pngPath,
       artifactPath: pngPath,
       sha256: composed.sha256,
@@ -300,11 +304,16 @@ export function listProjectPosters({ store, storeIdentity, projectId, revision }
     if (parseRevisionId(rev) === null) continue
     const manifestPath = resolveInside(projectDir, `revisions/${rev}/posters/poster-manifest.json`, 'poster manifest')
     const manifest = readJson(manifestPath)
-    if (!manifest || manifest.schemaVersion !== POSTER_MANIFEST_VERSION || !Array.isArray(manifest.posters)) continue
+    if (manifest?.schemaVersion !== POSTER_MANIFEST_VERSION || manifest.projectId !== projectId ||
+        manifest.revision !== rev || !Array.isArray(manifest.posters)) continue
+    const verified = []
     for (const item of [...manifest.posters].reverse()) {
-      if (!item || typeof item.posterId !== 'string' || typeof item.output?.path !== 'string') continue
+      if (item?.projectId !== projectId || item.revision !== rev || !POSTER_ID_RE.test(item.posterId ?? '') ||
+          item.output?.path !== `revisions/${rev}/posters/${item.posterId}.png`) continue
       let resolvedPng
       try {
+        const spec = readJsonSafe(resolveInside(projectDir, `revisions/${rev}/posters/${item.posterId}.json`, 'poster spec'))
+        if (!spec || sha256Canonical(spec) !== sha256Canonical(item)) continue
         resolvedPng = resolveInside(projectDir, item.output.path, 'poster png')
       } catch {
         continue
@@ -313,8 +322,15 @@ export function listProjectPosters({ store, storeIdentity, projectId, revision }
       const actualBytes = fileSize(resolvedPng)
       const actualSha = fileSha256(resolvedPng)
       if (actualBytes !== item.output.bytes || actualSha !== item.output.sha256) continue
+      verified.push(item)
+    }
+    // A damaged entry must also invalidate the last ready download in the UI.
+    // Preparing a partial set will be refused against the full saved index.
+    const posterDigest = posterSetDigest(verified)
+    for (const item of verified) {
       posters.push({
         ...item,
+        posterDigest,
         path: item.output.path,
         artifactPath: item.output.path,
         sha256: item.output.sha256,

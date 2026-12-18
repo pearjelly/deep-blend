@@ -1,13 +1,13 @@
 {
   "passed": true,
   "interaction": "cdp-browser-ui",
-  "uiSha256": "7189d51fae5b23bc7a96c1241c42ffdeaab22430489964d44f7b9a116d37280a",
-  "bundleUiSha256": "550a3be938b600313f74586401b0fcccfd8d8737b57790fa3ce75fd44c2091bc",
-  "browserLoadedBatchSha256": "44644266fae070b25447ece97a285e4d291c8c3a44023d7a46a70106aef7b066",
-  "servedBatchSha256": "44644266fae070b25447ece97a285e4d291c8c3a44023d7a46a70106aef7b066",
+  "uiSha256": "3cd7174543022bf81a02e2c27d0481ff1c8839817d0e30f6625cff8e2c0445df",
+  "bundleUiSha256": "85db78d130d2c3327773981899c1d0c0be0148844b25e478bba697ef494d8418",
+  "browserLoadedBatchSha256": "7ae47d0c52f863d6d5e223bf63282efae3f9f917412b2997f9a04bf4d13bb99b",
+  "servedBatchSha256": "7ae47d0c52f863d6d5e223bf63282efae3f9f917412b2997f9a04bf4d13bb99b",
   "browserLoadedBatchIdentical": true,
   "allHostBytesUnchanged": true,
-  "protectedHostFiles": 25,
+  "protectedHostFiles": 17,
   "nativeRegressionRerun": false,
   "dom": {
     "applied": true,
@@ -15,9 +15,9 @@
     "width": 390,
     "height": 844,
     "scrollWidth": 390,
-    "source": "photography-other:r0003",
+    "source": "photography-source:r0001",
     "sourceCamera": "hero",
-    "draftBase": "r0002",
+    "draftBase": "r0001",
     "lens": "55",
     "controls": [
       {
@@ -55,9 +55,9 @@
       "width": 1440,
       "height": 1013,
       "scrollWidth": 1440,
-      "source": "photography-other:r0003",
+      "source": "photography-source:r0001",
       "sourceCamera": "hero",
-      "draftBase": "r0002",
+      "draftBase": "r0001",
       "lens": "55",
       "controls": [
         {
@@ -94,9 +94,9 @@
       "width": 390,
       "height": 844,
       "scrollWidth": 390,
-      "source": "photography-other:r0003",
+      "source": "photography-source:r0001",
       "sourceCamera": "hero",
-      "draftBase": "r0002",
+      "draftBase": "r0001",
       "lens": "55",
       "controls": [
         {
