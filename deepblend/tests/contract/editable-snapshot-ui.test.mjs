@@ -33,12 +33,15 @@ function fixture(options = {}) {
   const state = () => ({ ok: true, route: 'state', hostApiVersion: 6, projectsRoot: root, storeIdentity,
     editableSnapshotProtocol: options.protocol === undefined ? 1 : options.protocol,
     editableSnapshotAvailability: options.availability ?? { available: true },
+    posterComposeSupported: Boolean(options.posters),
     snapshotImagesSupported: Boolean(options.images),
     snapshotPreviewsSupported: options.snapshotPreviewsSupported ?? Boolean(options.previewRows),
     projects: [{ projectId: 'demo' }, { projectId: 'other' }], selected: { project: { projectId: project, title: 'Test' }, currentRevision: revision,
+      posters: json(options.posters || []),
       revisions: [{ revision: 'r0001', isCurrent: revision === 'r0001' }, { revision: 'r0002', isCurrent: revision === 'r0002' }], jobs, unfinishedJobs: [] } })
   const snapshot = (body, resultState = 'preparing') => {
     const handle = { requestId: body.requestId, exportId: exportId(body.requestId), projectId: project, revision: body.revision, videoJobId: body.videoJobId || null,
+      ...(body.includePosters ? { includePosters: true, posterDigest: body.posterDigest } : {}),
       ...(body.imageJobIds?.length ? { imageJobIds: body.imageJobIds } : {}), ...(body.preview ? { preview: body.preview } : {}), storeIdentity: body.expectedStoreIdentity }
     const value = { ...handle, state: resultState, phase: 'copying', writtenBytes: 30, totalBytes: 100 }
     if (resultState === 'ready') Object.assign(value, { downloadUrl: `/deepblend/projects/${encodeURIComponent(project)}/editable-snapshots/${handle.exportId}/download?storeIdentity=${handle.storeIdentity}`, archive: { bytes: 100, sha256: 'd'.repeat(64) } })
@@ -105,6 +108,63 @@ test('the visible preview opens an editable copy for its historical revision and
   picker.props.onChange({ target: { value: '' } })
   assert.equal(selectedEntry(restored).preview, null)
   assert.equal(action(restored, 'snapshot-download'), undefined)
+})
+
+test('poster snapshots retire stale links after addition, replacement and late completion', async t => {
+  const posters = [{ posterId: 'a', revision: 'r0002', posterDigest: identityA }]
+  let pending
+  const f = fixture({ posters, handler: async ({ body, snapshot }) => {
+    const value = snapshot(body, 'ready')
+    if (pending) await pending.promise
+    return response({ ok: true, snapshot: value })
+  } })
+  const store = await f.start()
+  t.after(() => store.stop())
+  const refresh = async digest => {
+    posters[0] = { ...posters[0], posterDigest: digest }
+    store.actions.reload()
+    await until(() => store.getState().posters[0].posterDigest === digest)
+  }
+  store.actions.setSnapshotPosters(true)
+  await store.actions.prepareEditableSnapshot()
+  const old = action(store, 'snapshot-download').props.href
+  await store.actions.prepareEditableSnapshot()
+  assert.equal(snapshotCalls(f).length, 1)
+  posters.push({ posterId: 'b', revision: 'r0002', posterDigest: identityB })
+  await refresh(identityB)
+  assert.equal(action(store, 'snapshot-download'), undefined)
+  assert.equal(action(store, 'snapshot-previous-download').props.href, old)
+  pending = deferred()
+  const preparing = store.actions.prepareEditableSnapshot()
+  await until(() => snapshotCalls(f).length === 2)
+  const next = 'c'.repeat(64)
+  await refresh(next)
+  pending.resolve()
+  await preparing
+  assert.equal(action(store, 'snapshot-download'), undefined)
+  assert.ok(action(store, 'snapshot-prepare'))
+  await store.actions.prepareEditableSnapshot()
+  assert.notEqual(action(store, 'snapshot-download').props.href, old)
+  assert.equal(snapshotCalls(f).length, 3)
+  assert.equal(entry(store).handle.posterDigest, next)
+  // Version 1 persisted poster handles before the Host returned collection
+  // digests. Recover their original URL without claiming it is up to date.
+  store.stop()
+  const key = 'deepblend.editable-snapshots/v1'
+  const records = JSON.parse(f.storage.getItem(key))
+  const handle = records.at(-1).handle
+  delete handle.posterDigest
+  delete handle.posterKey
+  f.storage.setItem(key, JSON.stringify(records))
+  const legacy = f.snapshot({ ...handle, expectedStoreIdentity: handle.storeIdentity }, 'ready')
+  const resumed = fixture({ posters, storage: f.storage,
+    handler: ({ method }) => method === 'GET' ? response({ ok: true, snapshot: legacy }) : null })
+  const restored = await resumed.start()
+  t.after(() => restored.stop())
+  await until(() => entry(restored)?.result?.state === 'ready')
+  assert.equal(action(restored, 'snapshot-download'), undefined)
+  assert.equal(action(restored, 'snapshot-previous-download').props.href, legacy.downloadUrl)
+  assert.ok(action(restored, 'snapshot-prepare'))
 })
 
 test('a stale preview selection cannot prepare a different saved PNG', async t => {

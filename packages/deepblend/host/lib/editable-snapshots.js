@@ -5,7 +5,7 @@ import { constants } from 'node:fs'
 import { join } from 'node:path'
 import { BlenderError } from '@deepblend/dsh-blender-contracts'
 import { createEditableSnapshotArchive, openSnapshotFile, readSnapshotSource, snapshotRelativePath } from './editable-snapshot-archive.js'
-import { buildEditableSnapshotPlan, snapshotRequest, snapshotExportId, snapshotJson } from './editable-snapshot-plan.js'
+import { buildEditableSnapshotPlan, snapshotRequest, snapshotExportId, snapshotJson, readPosterSet, readPosterSpec } from './editable-snapshot-plan.js'
 import { revisionPreviewSource } from './project-store.js'
 import { assertProjectWriter, projectWriterState, withProjectWriter } from './project-writer.js'
 
@@ -93,6 +93,7 @@ const statusBase = plan => ({ exportId: plan.exportId, projectId: plan.request.p
   ...(plan.request.imageJobIds?.length ? { imageJobIds: plan.request.imageJobIds } : {}),
   ...(plan.request.preview ? { preview: plan.request.preview } : {}),
   ...(plan.request.includePosters ? { includePosters: true } : {}),
+  ...(plan.request.posterDigest ? { posterDigest: plan.request.posterDigest } : {}),
   totalBytes: plan.files.reduce((sum, file) => sum + file.bytes, 0) })
 
 export class EditableSnapshots {
@@ -191,14 +192,21 @@ export class EditableSnapshots {
       if (!asset) fail('SNAPSHOT_PREVIEW_CONFLICT', 'There is no matching saved PNG for the selected revision.')
       preview = { path: asset.path, sha256: asset.sha256 }
     }
-    const identity = includePosters ? JSON.stringify([selectedRevision, preview, true]) : JSON.stringify([selectedRevision, preview])
+    let posterDigest
+    if (includePosters) {
+      this.store.revisionDirectory(projectId, selectedRevision)
+      try {
+        posterDigest = (await readPosterSet(this.root(projectId), { projectId, revision: selectedRevision })).digest
+      } catch (error) { throw errorFor(error) }
+    }
+    const identity = includePosters ? JSON.stringify([selectedRevision, preview, true, posterDigest]) : JSON.stringify([selectedRevision, preview])
     const requestId = `agent-${createHash('sha256').update(identity).digest('hex')}`
     return this.create({
       projectId,
       requestId,
       revision: selectedRevision,
       ...(preview ? { preview } : {}),
-      ...(includePosters ? { includePosters: true } : {}),
+      ...(includePosters ? { includePosters: true, posterDigest } : {}),
     })
   }
   async create(input) {
@@ -217,7 +225,21 @@ export class EditableSnapshots {
     if (this.disposed) fail('SNAPSHOT_CANCELLED', 'The snapshot Host stopped before preparation could start.')
     if (JSON.stringify(plan.request) !== JSON.stringify(request)) fail('SNAPSHOT_REQUEST_CONFLICT', 'This request id already names a different revision or media selection.')
     const ready = await this.ready(root, plan)
-    if (ready) return ready
+    if (ready) {
+      // New export intents must still describe the current files. Explicit
+      // receipt reads (get/open) deliberately never touch mutable project data.
+      if (request.posterDigest) {
+        try {
+          const { posters } = await readPosterSet(root, request)
+          for (const item of posters) {
+            await readPosterSpec(root, item)
+            await readSnapshotSource(root, item.output.path, { expected: item.output })
+          }
+          await readPosterSet(root, request)
+        } catch (error) { throw errorFor(error) }
+      }
+      return ready
+    }
     if (!active.has(key)) this.launch(root, plan)
     return { ...active.get(key).status }
   }
@@ -270,6 +292,9 @@ export class EditableSnapshots {
           planningIdentity = await lstat(join(root, planningDirectory), { bigint: true })
           const prepared = await this.planner({ store: this.store, request: plan.request, exportId: plan.exportId,
             temporaryDirectory: planningDirectory, signal: controller.signal })
+          // The planner may have awaited large assets while posters changed.
+          // Refuse a stale set before freezing the immutable request.
+          if (plan.request.posterDigest) await readPosterSet(root, plan.request, controller.signal)
           prepared.createdAt = plan.createdAt; prepared.storeIdentity = this.storeIdentity
           if (controller.signal.aborted) throw new BlenderError('SNAPSHOT_CANCELLED', 'Snapshot planning was cancelled.')
           assertProjectWriter(leaseDirectory)

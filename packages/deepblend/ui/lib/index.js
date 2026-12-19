@@ -686,6 +686,7 @@ export function createHandlers(ctx) {
         ...(body.imageJobIds === undefined ? {} : { imageJobIds: body.imageJobIds }),
         ...(body.preview === undefined ? {} : { preview: body.preview }),
         ...(body.includePosters === undefined ? {} : { includePosters: body.includePosters }),
+        ...(body.posterDigest === undefined ? {} : { posterDigest: body.posterDigest }),
         ...(body.expectedStoreIdentity === undefined ? {} : { expectedStoreIdentity: body.expectedStoreIdentity }),
       }) }
     },

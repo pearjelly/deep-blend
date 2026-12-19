@@ -4635,6 +4635,7 @@ export default class BlenderStudio extends Service {
     return composeAndPersistPoster({
       store: this.store,
       renderJobs: this.renderJobs,
+      snapshots: this.editableSnapshots,
       storeIdentity: this.editableSnapshots.storeIdentity,
       request,
       signal: options?.signal,
