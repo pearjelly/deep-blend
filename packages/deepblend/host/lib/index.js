@@ -731,6 +731,7 @@ export default class BlenderStudio extends Service {
   get stillImageDeliverySupported() { return true }
   get snapshotImagesSupported() { return true }
   get snapshotPreviewsSupported() { return true }
+  get snapshotPosterSelectionSupported() { return true }
 
   async _createProject(request, creationRequest) {
     const source = request.recipe ? this.recipes.instantiate(request.recipe) : null

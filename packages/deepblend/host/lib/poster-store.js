@@ -17,7 +17,7 @@ import {
   validatePosterSpec,
 } from '@deepblend/dsh-blender-contracts'
 import { DIAGNOSTIC_VERSION } from './diagnostic-preview.js'
-import { posterSetDigest, snapshotJson } from './editable-snapshot-plan.js'
+import { posterSetDigest, posterSpecDigest, snapshotJson } from './editable-snapshot-plan.js'
 import { openSnapshotFile, readSnapshotSource } from './editable-snapshot-archive.js'
 import { parseRevisionId, revisionPreviewSource } from './project-store.js'
 import {
@@ -278,12 +278,15 @@ export async function composeAndPersistPoster({ store, renderJobs, snapshots, st
     return posterSetDigest(nextPosters)
   }, { signal })
 
+  const specDigest = posterSpecDigest(posterSpec)
+
   return {
     projectId,
     revision,
     poster: {
       ...posterSpec,
       posterDigest,
+      specDigest,
       path: pngPath,
       artifactPath: pngPath,
       sha256: composed.sha256,
@@ -331,6 +334,7 @@ export function listProjectPosters({ store, storeIdentity, projectId, revision }
       posters.push({
         ...item,
         posterDigest,
+        specDigest: posterSpecDigest(item),
         path: item.output.path,
         artifactPath: item.output.path,
         sha256: item.output.sha256,

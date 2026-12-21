@@ -132,3 +132,23 @@ test('a publisher action failure releases its lease and is never retried', async
   await h.studio.store.recordRevisionArtifact('race', 'r0001', 'reviews', { path: 'after-failure.json' })
   assert.equal(h.studio.store.readRevisionManifest('race', 'r0001').reviews[0].path, 'after-failure.json')
 })
+
+test('poster selection freeze critical section serializes against revision artifact writers without blocking outside', async t => {
+  const h = await harness(t), events = []
+  let releaseFreeze, freezeEntered
+  const entered = new Promise(resolve => { freezeEntered = resolve })
+  const freeze = h.studio.store.withRevisionArtifacts('race', 'r0001', async () => {
+    events.push('freeze-enter'); freezeEntered()
+    await new Promise(resolve => { releaseFreeze = resolve })
+    events.push('freeze-commit')
+  })
+  await entered
+  const posterWrite = h.studio.store.recordRevisionArtifact('race', 'r0001', 'posters', { posterId: 'v2', path: 'revisions/r0001/posters/v2.png' })
+    .then(() => events.push('poster-write'))
+  await delay(40)
+  assert.deepEqual(events, ['freeze-enter'], 'artifact writer waits until the short freeze critical section commits')
+  releaseFreeze()
+  await Promise.all([freeze, posterWrite])
+  assert.deepEqual(events, ['freeze-enter', 'freeze-commit', 'poster-write'])
+  assert.equal(readdirSync(join(h.root, '.revision-writers')).length, 0)
+})
