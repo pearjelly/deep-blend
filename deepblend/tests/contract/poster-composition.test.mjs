@@ -13,7 +13,10 @@ import {
   POSTER_TEMPLATES,
   escapeXml,
   normalizePosterSizePreset,
+  sceneSpecDigest,
   sha256,
+  sha256Canonical,
+  specHash,
   validatePosterComposeRequest,
   wrapPosterText,
 } from '@deepblend/dsh-blender-contracts'
@@ -645,4 +648,502 @@ test('Workbench UI renders Poster Studio, Lighttable shortcut, and snapshot incl
   await store.actions.prepareEditableSnapshot()
   assert.equal(snapshotCalls.length, 1)
   assert.equal(snapshotCalls[0].includePosters, true)
+})
+
+function writeVerifiedStillJob(projectDir, {
+  projectId, revision, specDigest, nativeSha256, jobId, cameraId = 'camera-main', frame = 1, png,
+}) {
+  const width = png.readUInt32BE(16)
+  const height = png.readUInt32BE(20)
+  const pngSha = sha256(png)
+  const framePath = `renders/${jobId}/frames/frame_${String(frame).padStart(4, '0')}.png`
+  const sourceId = `11111111-1111-4111-8111-${String(jobId.replace(/\D/g, '') || '1').padStart(12, '0').slice(-12)}`
+  const image = { frame, bytes: png.length, sha256: pngSha, width, height }
+  const renderConfig = { engine: 'CYCLES', resolution: [width, height], samples: 16 }
+  const sourceRecord = {
+    id: sourceId,
+    revisionId: revision,
+    cameraId,
+    checkpointSha256: nativeSha256,
+    renderConfig,
+  }
+  const binding = { frame, sourceId, sha256: pngSha, stat: { bytes: png.length, mtimeMs: 1, ctimeMs: 1 } }
+  const write = (rel, value) => {
+    mkdirSync(dirname(join(projectDir, rel)), { recursive: true })
+    writeFileSync(join(projectDir, rel), Buffer.isBuffer(value) ? value : `${JSON.stringify(value, null, 2)}\n`)
+  }
+  write(framePath, png)
+  write(`renders/${jobId}/job.json`, {
+    projectId,
+    jobId,
+    revisionId: revision,
+    sceneSpecDigest: specDigest,
+    cameraId,
+    status: 'completed',
+    filePrefix: 'frame_',
+    filePadding: 4,
+    frameStart: frame,
+    frameEnd: frame,
+    renderConfig,
+    deliveryKind: 'still',
+    delivery: { kind: 'still', status: 'published', verified: true, image },
+  })
+  write(`renders/${jobId}/manifest.json`, {
+    schemaVersion: 'deepblend.still-delivery/v1',
+    projectId,
+    jobId,
+    revisionId: revision,
+    source: { sceneSpecDigest: specDigest },
+    image,
+    render: {
+      cameraId,
+      provenance: {
+        coverage: 'complete',
+        configuration: 'uniform',
+        frames: [{ frame, sourceId, sha256: pngSha }],
+        sources: [sourceRecord],
+      },
+    },
+  })
+  write(`renders/${jobId}/frame-sources.json`, {
+    schemaVersion: 'deepblend.frame-sources/v1',
+    projectId,
+    jobId,
+    revisionId: revision,
+    sources: { [sourceId]: sourceRecord },
+    frames: { [String(frame)]: binding },
+  })
+  return { jobId, frame, cameraId, framePath, image, sourceRecord, binding }
+}
+
+async function createSelectedPosterHarness(t) {
+  const workspaceRoot = mkdtempSync(join(tmpdir(), 'poster-selection-'))
+  t.after(() => rmSync(workspaceRoot, { recursive: true, force: true }))
+  const createStudio = () => new BlenderStudio(ownerHttpContext(), StudioConfig({
+    workspaceRoot, projectsRoot: join(workspaceRoot, 'projects'), reconcileOnStart: false,
+  }))
+  const studio = createStudio()
+  t.after(() => studio.editableSnapshots.dispose())
+  const sceneSpec = JSON.parse(readFileSync(new URL('../../fixtures/product-turntable/scene-spec.json', import.meta.url), 'utf8'))
+  const created = await studio.transactions.createProject({ title: 'Selection Demo', sceneSpec, saveCheckpoint: false })
+  const projectId = created.projectId
+  const dir = studio.store.projectDirectory(projectId)
+  const checkpointBytes = Buffer.alloc(1024, 9)
+  const writeRev = (revision, mutateManifest) => {
+    const revDir = join(dir, `revisions/${revision}`)
+    mkdirSync(revDir, { recursive: true })
+    if (revision !== 'r0001') {
+      const r1Spec = JSON.parse(readFileSync(join(dir, 'revisions/r0001/scene-spec.json'), 'utf8'))
+      r1Spec.project.title = `Selection Demo ${revision}`
+      writeFileSync(join(revDir, 'scene-spec.json'), `${JSON.stringify(r1Spec, null, 2)}\n`)
+      const r1Manifest = JSON.parse(readFileSync(join(dir, 'revisions/r0001/revision-manifest.json'), 'utf8'))
+      const nextManifest = {
+        ...r1Manifest,
+        revision,
+        baseRevision: 'r0001',
+        digest: sceneSpecDigest(r1Spec),
+        specHashAfter: specHash(r1Spec),
+        previews: [],
+        contactSheets: [],
+        posters: [],
+      }
+      writeFileSync(join(revDir, 'revision-manifest.json'), `${JSON.stringify(nextManifest, null, 2)}\n`)
+      writeFileSync(join(revDir, 'validation.json'), `${JSON.stringify({ semantic: { ok: true }, technical: { ok: true } }, null, 2)}\n`)
+      const record = studio.store.readRecord(projectId)
+      studio.store.writeRecord(projectId, { ...record, currentRevision: revision, revisionCount: 2 })
+    }
+    const checkpoint = Buffer.from(checkpointBytes)
+    if (revision !== 'r0001') checkpoint[0] = 42
+    writeFileSync(join(revDir, 'scene.blend'), checkpoint)
+    const spec = studio.store.readRevisionSpec(projectId, revision)
+    const manifest = studio.store.readRevisionManifest(projectId, revision)
+    const specBytes = readFileSync(join(revDir, 'scene-spec.json'))
+    const updatedDigest = createHash('sha256').update(JSON.stringify(spec)).digest('hex')
+    manifest.checkpoint = `revisions/${revision}/scene.blend`
+    manifest.checkpointBinding = {
+      sourceDigest: manifest.digest,
+      specHash: manifest.specHashAfter,
+      bytes: checkpoint.length,
+      sha256: sha256(checkpoint),
+    }
+    if (mutateManifest) mutateManifest(manifest)
+    writeFileSync(join(revDir, 'revision-manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`)
+    return { manifest, specDigest: manifest.digest, nativeSha256: sha256(checkpoint), specBytes, updatedDigest }
+  }
+  const r1 = writeRev('r0001')
+  const r1Png = await makeTestPng(640, 480, { r: 32, g: 48, b: 84, alpha: 1 })
+  const r1Job = writeVerifiedStillJob(dir, {
+    projectId, revision: 'r0001', specDigest: r1.specDigest, nativeSha256: r1.nativeSha256,
+    jobId: 'render-0001', cameraId: 'camera-main', frame: 1, png: r1Png,
+  })
+  const r2 = writeRev('r0002')
+  const r2Png = await makeTestPng(640, 480, { r: 72, g: 42, b: 28, alpha: 1 })
+  const r2Job = writeVerifiedStillJob(dir, {
+    projectId, revision: 'r0002', specDigest: r2.specDigest, nativeSha256: r2.nativeSha256,
+    jobId: 'render-0002', cameraId: 'camera-main', frame: 1, png: r2Png,
+  })
+  const readZip = async receipt => {
+    const opened = await studio.openEditableSnapshot({
+      projectId, exportId: receipt.exportId, expectedStoreIdentity: studio.editableSnapshots.storeIdentity,
+    })
+    const chunks = []
+    try { for await (const chunk of opened.stream) chunks.push(chunk) } finally { await opened.close() }
+    return Buffer.concat(chunks)
+  }
+  const ref = poster => ({ posterId: poster.posterId, specDigest: poster.specDigest, sha256: poster.sha256 })
+  return { workspaceRoot, createStudio, studio, projectId, dir, r1, r1Job, r2, r2Job, r1Png, r2Png, readZip, ref }
+}
+
+test('selected-poster Host packaging delivers exact A/B subsets with derived manifests and preserves legacy modes', async t => {
+  const h = await createSelectedPosterHarness(t)
+  assert.equal(h.studio.snapshotPosterSelectionSupported, true)
+  assert.equal(h.studio.editableSnapshotProtocol, 1)
+
+  const composeR2 = (posterId, sizePreset, headline) => h.studio.composePoster({
+    projectId: h.projectId, revision: 'r0002', renderJobId: 'render-0002', frame: 1,
+    posterId, template: 'product-hero', sizePreset, headline,
+  })
+  const v1 = (await composeR2('v1', 'poster-3x4', '暖光')).poster
+  const w = (await composeR2('w', 'poster-16x9', '暖光')).poster
+
+  // specDigest binds on-disk PosterSpec minus createdAt and ignores receipt fields / unrelated posters.
+  const wDiskSpec = JSON.parse(readFileSync(join(h.dir, 'revisions/r0002/posters/w.json'), 'utf8'))
+  assert.equal('specDigest' in wDiskSpec, false)
+  const { createdAt: _ignored, ...wSubstantive } = wDiskSpec
+  const expectedCanonical = sha256Canonical(wSubstantive)
+  assert.equal(w.specDigest, expectedCanonical)
+  const listedBefore = (await h.studio.listPosters({ projectId: h.projectId, revision: 'r0002' })).posters
+  const wBefore = listedBefore.find(item => item.posterId === 'w')
+  assert.equal(wBefore.specDigest, w.specDigest)
+  assert.equal(wBefore.sha256, w.sha256)
+
+  // Re-composing identical content changes createdAt only, preserving specDigest and sha256.
+  await new Promise(resolve => setTimeout(resolve, 15))
+  const wAgain = (await composeR2('w', 'poster-16x9', '暖光')).poster
+  assert.equal(wAgain.specDigest, w.specDigest)
+  assert.equal(wAgain.sha256, w.sha256)
+
+  // Export A (V1 + W).
+  const reqA = {
+    projectId: h.projectId, revision: 'r0002', requestId: 'copy-lamp-a',
+    expectedStoreIdentity: h.studio.editableSnapshots.storeIdentity,
+    posterSelection: [h.ref(v1), h.ref(w)],
+  }
+  const readyA = await settleSnapshot(h.studio, await h.studio.exportEditableSnapshot(reqA))
+  assert.equal(readyA.state, 'ready', JSON.stringify(readyA))
+  assert.deepEqual(readyA.posterSelection, [h.ref(v1), h.ref(w)])
+  assert.match(readyA.posterSelectionDigest, /^[a-f0-9]{64}$/)
+  assert.deepEqual(readyA.includedPosters, [
+    { posterId: 'v1', headline: '暖光', sizePreset: 'poster-3x4', width: 1800, height: 2400,
+      sha256: v1.sha256, specDigest: v1.specDigest, renderJobId: 'render-0002', frame: 1 },
+    { posterId: 'w', headline: '暖光', sizePreset: 'poster-16x9', width: 2560, height: 1440,
+      sha256: w.sha256, specDigest: w.specDigest, renderJobId: 'render-0002', frame: 1 },
+  ])
+  const zipABytes = await h.readZip(readyA)
+  assert.equal(sha256(zipABytes), readyA.archive.sha256)
+
+  // Save V2 while keeping V1 and W in the gallery (3 total).
+  const v2 = (await composeR2('v2', 'poster-3x4', '夜读')).poster
+  const listedAfter = (await h.studio.listPosters({ projectId: h.projectId, revision: 'r0002' })).posters
+  assert.deepEqual(listedAfter.map(item => item.posterId).sort(), ['v1', 'v2', 'w'])
+  const wAfter = listedAfter.find(item => item.posterId === 'w')
+  assert.equal(wAfter.specDigest, w.specDigest, 'adding V2 must not change W specDigest')
+  assert.equal(wAfter.sha256, w.sha256, 'adding V2 must not change W PNG digest')
+
+  const originalPosterManifest = readFileSync(join(h.dir, 'revisions/r0002/posters/poster-manifest.json'))
+  const originalRevisionManifest = readFileSync(join(h.dir, 'revisions/r0002/revision-manifest.json'))
+
+  // Export B (V2 + W) with reversed input order; retry in canonical order yields identical receipt and ZIP.
+  const reqB = {
+    projectId: h.projectId, revision: 'r0002', requestId: 'copy-lamp-b',
+    expectedStoreIdentity: h.studio.editableSnapshots.storeIdentity,
+    posterSelection: [h.ref(w), h.ref(v2)],
+  }
+  const readyB = await settleSnapshot(h.studio, await h.studio.exportEditableSnapshot(reqB))
+  assert.equal(readyB.state, 'ready', JSON.stringify(readyB))
+  assert.deepEqual(readyB.posterSelection, [h.ref(v2), h.ref(w)])
+  const retryB = await h.studio.exportEditableSnapshot({ ...reqB, posterSelection: [h.ref(v2), h.ref(w)] })
+  assert.equal(retryB.exportId, readyB.exportId)
+  assert.equal(retryB.archive.sha256, readyB.archive.sha256)
+
+  const zipBBytes = await h.readZip(readyB)
+  assert.equal(sha256(zipBBytes), readyB.archive.sha256)
+  assert.deepEqual(readFileSync(join(h.dir, 'revisions/r0002/posters/poster-manifest.json')), originalPosterManifest)
+  assert.deepEqual(readFileSync(join(h.dir, 'revisions/r0002/revision-manifest.json')), originalRevisionManifest)
+
+  // Verify A and B ZIP contents independently.
+  const entriesA = await readZipEntries(join(h.dir, 'exports', readyA.exportId, 'snapshot.zip'))
+  const entriesB = await readZipEntries(join(h.dir, 'exports', readyB.exportId, 'snapshot.zip'))
+  const posterFilesB = [...entriesB.keys()].filter(name => name.startsWith('revisions/r0002/posters/')).sort()
+  assert.deepEqual(posterFilesB, [
+    'revisions/r0002/posters/poster-manifest.json',
+    'revisions/r0002/posters/v2.json',
+    'revisions/r0002/posters/v2.png',
+    'revisions/r0002/posters/w.json',
+    'revisions/r0002/posters/w.png',
+  ])
+  assert.deepEqual(entriesB.get('revisions/r0002/posters/w.png'), entriesA.get('revisions/r0002/posters/w.png'))
+  assert.deepEqual(entriesB.get('revisions/r0002/posters/w.json'), entriesA.get('revisions/r0002/posters/w.json'))
+  assert.notEqual(sha256(entriesB.get('revisions/r0002/posters/v2.png')), sha256(entriesA.get('revisions/r0002/posters/v1.png')))
+  assert.deepEqual(entriesB.get('revisions/r0002/scene.blend'), readFileSync(join(h.dir, 'revisions/r0002/scene.blend')))
+  assert.deepEqual(entriesB.get('revisions/r0002/scene-spec.json'), readFileSync(join(h.dir, 'revisions/r0002/scene-spec.json')))
+
+  const fileManifestB = JSON.parse(entriesB.get('file-manifest.json').toString('utf8'))
+  for (const item of fileManifestB.files) {
+    assert.equal(entriesB.get(item.path).length, item.bytes)
+    assert.equal(sha256(entriesB.get(item.path)), item.sha256)
+  }
+  const snapManifestB = JSON.parse(entriesB.get('snapshot-manifest.json').toString('utf8'))
+  assert.equal(snapManifestB.includePosters, undefined)
+  assert.equal(snapManifestB.posterSelectionMode, 'deepblend.snapshot-poster-selection/v1')
+  assert.equal(snapManifestB.posterSelectionDigest, readyB.posterSelectionDigest)
+  assert.equal(snapManifestB.guarantees.originalSourceBytesPreserved, false)
+  assert.equal(snapManifestB.guarantees.selectedSourceBytesPreserved, true)
+  assert.deepEqual(snapManifestB.includedPosters.map(item => item.posterId), ['v2', 'w'])
+  assert.equal(snapManifestB.sources.find(item => item.path === 'revisions/r0002/posters/poster-manifest.json').derived, true)
+  assert.equal(snapManifestB.sources.find(item => item.path === 'revisions/r0002/posters/poster-manifest.json').originalSha256, sha256(originalPosterManifest))
+  assert.equal(snapManifestB.sources.find(item => item.path === 'revisions/r0002/revision-manifest.json').derived, true)
+  assert.equal(snapManifestB.sources.find(item => item.path === 'revisions/r0002/revision-manifest.json').originalSha256, sha256(originalRevisionManifest))
+
+  const derivedPosterManifestB = JSON.parse(entriesB.get('revisions/r0002/posters/poster-manifest.json').toString('utf8'))
+  assert.deepEqual(derivedPosterManifestB.posters.map(item => item.posterId), ['v2', 'w'])
+  assert.equal(derivedPosterManifestB.derivedFrom.originalSha256, sha256(originalPosterManifest))
+  const derivedRevManifestB = JSON.parse(entriesB.get('revisions/r0002/revision-manifest.json').toString('utf8'))
+  assert.deepEqual(derivedRevManifestB.posters.map(item => item.posterId), ['v2', 'w'])
+  assert.equal(derivedRevManifestB.derivedFrom.originalSha256, sha256(originalRevisionManifest))
+  for (const name of ['revisions/r0002/posters/poster-manifest.json', 'revisions/r0002/revision-manifest.json', 'snapshot-manifest.json', 'file-manifest.json', 'README.md']) {
+    const text = entriesB.get(name).toString('utf8')
+    assert.equal(text.includes('"v1"'), false, `${name} must not leak unselected v1`)
+    assert.equal(text.includes('posters/v1.'), false, `${name} must not reference unselected v1 path`)
+    assert.equal(text.includes('v1 (暖光)'), false, `${name} must not list unselected v1 in README`)
+  }
+
+  // Agent branch produces distinct deterministic identity independent of input order and unrelated posters.
+  const agentB1 = await settleSnapshot(h.studio, await h.studio.exportAgentEditableSnapshot({
+    projectId: h.projectId, revision: 'r0002', posterSelection: [h.ref(w), h.ref(v2)],
+  }))
+  const agentB2 = await h.studio.exportAgentEditableSnapshot({
+    projectId: h.projectId, revision: 'r0002', posterSelection: [h.ref(v2), h.ref(w)],
+  })
+  assert.equal(agentB1.state, 'ready')
+  assert.equal(agentB2.exportId, agentB1.exportId)
+  assert.equal(agentB2.archive.sha256, agentB1.archive.sha256)
+
+  // Legacy agent branches preserve exact historical requestId formulas.
+  const agentNoPoster = await settleSnapshot(h.studio, await h.studio.exportAgentEditableSnapshot({
+    projectId: h.projectId, revision: 'r0002',
+  }))
+  const expectedNoPosterId = `agent-${sha256(JSON.stringify(['r0002', undefined]))}`
+  assert.equal(agentNoPoster.requestId, expectedNoPosterId)
+  const noPosterEntries = await readZipEntries(join(h.dir, 'exports', agentNoPoster.exportId, 'snapshot.zip'))
+  assert.equal([...noPosterEntries.keys()].some(name => name.includes('/posters/')), false)
+  assert.equal(JSON.parse(noPosterEntries.get('snapshot-manifest.json')).guarantees.originalSourceBytesPreserved, true)
+
+  const agentAll = await settleSnapshot(h.studio, await h.studio.exportAgentEditableSnapshot({
+    projectId: h.projectId, revision: 'r0002', includePosters: true,
+  }))
+  assert.equal(agentAll.state, 'ready')
+  const allEntries = await readZipEntries(join(h.dir, 'exports', agentAll.exportId, 'snapshot.zip'))
+  assert.deepEqual(JSON.parse(allEntries.get('snapshot-manifest.json')).includedPosters.map(item => item.posterId).sort(), ['v1', 'v2', 'w'])
+  assert.equal(JSON.parse(allEntries.get('snapshot-manifest.json')).guarantees.originalSourceBytesPreserved, true)
+  assert.deepEqual(allEntries.get('revisions/r0002/posters/poster-manifest.json'), originalPosterManifest)
+  assert.deepEqual(allEntries.get('revisions/r0002/revision-manifest.json'), originalRevisionManifest)
+
+  // Overwriting V1 and restarting Host still serves original A byte-for-byte via get/open.
+  await composeR2('v1', 'poster-3x4', '覆写标题')
+  const restarted = h.createStudio()
+  t.after(() => restarted.editableSnapshots.dispose())
+  const fetchedA = await restarted.getEditableSnapshot({ projectId: h.projectId, exportId: readyA.exportId })
+  assert.equal(fetchedA.state, 'ready')
+  assert.deepEqual(fetchedA.includedPosters, readyA.includedPosters)
+  const openedA = await restarted.openEditableSnapshot({
+    projectId: h.projectId, exportId: readyA.exportId, expectedStoreIdentity: restarted.editableSnapshots.storeIdentity,
+  })
+  const chunksA = []
+  try { for await (const chunk of openedA.stream) chunksA.push(chunk) } finally { await openedA.close() }
+  assert.equal(sha256(Buffer.concat(chunksA)), sha256(zipABytes))
+})
+
+test('selected-poster upgrade fixture blocks wrong-path and changed-* sources while keeping trusted posters and old ZIPs', async t => {
+  const h = await createSelectedPosterHarness(t)
+  const composeR2 = (posterId, sizePreset, headline) => h.studio.composePoster({
+    projectId: h.projectId, revision: 'r0002', renderJobId: 'render-0002', frame: 1,
+    posterId, template: 'product-hero', sizePreset, headline,
+  })
+  const trustedV = (await composeR2('trusted-v', 'poster-3x4', '可信竖稿')).poster
+  const trustedW = (await composeR2('trusted-w', 'poster-16x9', '可信横稿')).poster
+
+  // Baseline legacy ZIP before bad historical entries exist.
+  const oldA = await settleSnapshot(h.studio, await h.studio.exportEditableSnapshot({
+    projectId: h.projectId, revision: 'r0002', requestId: 'legacy-a', includePosters: true,
+  }))
+  assert.equal(oldA.state, 'ready')
+  const oldABytes = await h.readZip(oldA)
+
+  // Add separate still jobs to mutate individually without harming trusted-v / trusted-w.
+  const frameAlt = await makeTestPng(640, 480, { r: 100, g: 120, b: 140, alpha: 1 })
+  const jobChangedFrame = writeVerifiedStillJob(h.dir, {
+    projectId: h.projectId, revision: 'r0002', specDigest: h.r2.specDigest, nativeSha256: h.r2.nativeSha256,
+    jobId: 'render-0003', cameraId: 'camera-main', frame: 1, png: h.r2Png,
+  })
+  const jobChangedMeta = writeVerifiedStillJob(h.dir, {
+    projectId: h.projectId, revision: 'r0002', specDigest: h.r2.specDigest, nativeSha256: h.r2.nativeSha256,
+    jobId: 'render-0004', cameraId: 'camera-main', frame: 1, png: h.r2Png,
+  })
+  const composeFrom = (posterId, renderJobId) => h.studio.composePoster({
+    projectId: h.projectId, revision: 'r0002', renderJobId, frame: 1,
+    posterId, template: 'product-hero', sizePreset: 'poster-3x4', headline: posterId,
+  })
+
+  const wrongPath = (await composeR2('wrong-path', 'poster-3x4', 'wrong-path')).poster
+  const changedFrame = (await composeFrom('changed-frame', jobChangedFrame.jobId)).poster
+  const changedPng = (await composeR2('changed-poster-png', 'poster-3x4', 'changed-png')).poster
+  const changedSpec = (await composeR2('changed-poster-spec', 'poster-3x4', 'changed-spec')).poster
+  const changedJob = (await composeFrom('changed-job', jobChangedMeta.jobId)).poster
+
+  // Inject wrong-path (claims r0001 path inside poster-manifest & spec) and 4 changed-* faults.
+  const pmPath = join(h.dir, 'revisions/r0002/posters/poster-manifest.json')
+  const pm = JSON.parse(readFileSync(pmPath, 'utf8'))
+  const wpEntry = pm.posters.find(item => item.posterId === 'wrong-path')
+  wpEntry.source.path = h.r1Job.framePath
+  const { createdAt: _wpTs, ...wpRest } = wpEntry
+  const wpDigest = sha256Canonical(wpRest)
+  writeFileSync(join(h.dir, 'revisions/r0002/posters/wrong-path.json'), `${JSON.stringify(wpEntry, null, 2)}\n`)
+  writeFileSync(pmPath, `${JSON.stringify(pm, null, 2)}\n`)
+
+  writeFileSync(join(h.dir, jobChangedFrame.framePath), frameAlt)
+  writeFileSync(join(h.dir, 'revisions/r0002/posters/changed-poster-png.png'), Buffer.from('corrupted-poster-bytes'))
+  const csSpecPath = join(h.dir, 'revisions/r0002/posters/changed-poster-spec.json')
+  const csSpec = JSON.parse(readFileSync(csSpecPath, 'utf8'))
+  csSpec.content.headline = 'tampered-after-index'
+  writeFileSync(csSpecPath, `${JSON.stringify(csSpec, null, 2)}\n`)
+  const cjManifestPath = join(h.dir, `renders/${jobChangedMeta.jobId}/manifest.json`)
+  const cjManifest = JSON.parse(readFileSync(cjManifestPath, 'utf8'))
+  cjManifest.source.sceneSpecDigest = '0'.repeat(64)
+  writeFileSync(cjManifestPath, `${JSON.stringify(cjManifest, null, 2)}\n`)
+
+  // Additional provenance faults: preview, same PNG SHA across mismatched job/path, missing renderJobId.
+  const previewPath = 'revisions/r0002/previews/saved.png'
+  mkdirSync(dirname(join(h.dir, previewPath)), { recursive: true })
+  writeFileSync(join(h.dir, previewPath), h.r2Png)
+  const r2ManifestPath = join(h.dir, 'revisions/r0002/revision-manifest.json')
+  const r2Manifest = JSON.parse(readFileSync(r2ManifestPath, 'utf8'))
+  r2Manifest.previews = [{
+    kind: 'preview', path: previewPath, mime: 'image/png', width: 640, height: 480,
+    bytes: h.r2Png.length, sha256: sha256(h.r2Png), cameraId: 'camera-main', frame: 1,
+    sourceRevision: 'r0002', sourceDigest: h.r2.specDigest,
+  }]
+  writeFileSync(r2ManifestPath, `${JSON.stringify(r2Manifest, null, 2)}\n`)
+  const fromPreview = (await h.studio.composePoster({
+    projectId: h.projectId, revision: 'r0002', sourcePath: previewPath,
+    posterId: 'from-preview', template: 'product-hero', sizePreset: 'poster-3x4', headline: 'preview',
+  })).poster
+
+  const pm2 = JSON.parse(readFileSync(pmPath, 'utf8'))
+  const mismatchedJob = (await composeFrom('mismatched-job', 'render-0002')).poster
+  const mjPmEntry = JSON.parse(readFileSync(pmPath, 'utf8')).posters.find(item => item.posterId === 'mismatched-job')
+  // render-0004 has the exact same PNG SHA as render-0002.
+  mjPmEntry.source.path = `renders/${jobChangedMeta.jobId}/frames/frame_0001.png`
+  const { createdAt: _mjTs, ...mjRest } = mjPmEntry
+  const mjDigest = sha256Canonical(mjRest)
+  const pm3 = JSON.parse(readFileSync(pmPath, 'utf8'))
+  pm3.posters[pm3.posters.findIndex(item => item.posterId === 'mismatched-job')] = mjPmEntry
+  writeFileSync(join(h.dir, 'revisions/r0002/posters/mismatched-job.json'), `${JSON.stringify(mjPmEntry, null, 2)}\n`)
+  writeFileSync(pmPath, `${JSON.stringify(pm3, null, 2)}\n`)
+
+  // Old project stays readable, old A ZIP downloads unchanged, and trusted old posters remain selectable.
+  assert.ok((await h.studio.listPosters({ projectId: h.projectId, revision: 'r0002' })).posters.length >= 2)
+  assert.deepEqual(await h.readZip(oldA), oldABytes)
+  const trustedReady = await settleSnapshot(h.studio, await h.studio.exportEditableSnapshot({
+    projectId: h.projectId, revision: 'r0002', requestId: 'trusted-only',
+    posterSelection: [h.ref(trustedV), h.ref(trustedW)],
+  }))
+  assert.equal(trustedReady.state, 'ready', JSON.stringify(trustedReady))
+  assert.deepEqual(trustedReady.includedPosters.map(item => item.posterId), ['trusted-v', 'trusted-w'])
+
+  const expectRejected = async (requestId, posterRef, expectedCode) => {
+    const status = await settleSnapshot(h.studio, await h.studio.exportEditableSnapshot({
+      projectId: h.projectId, revision: 'r0002', requestId, posterSelection: [posterRef],
+    }))
+    assert.equal(status.state, 'failed', `${requestId}: ${JSON.stringify(status)}`)
+    assert.equal(status.planFrozen, false, `${requestId} must not freeze`)
+    assert.equal(status.error?.code, expectedCode, `${requestId}: ${JSON.stringify(status)}`)
+  }
+  await expectRejected('bad-wrong-path', { ...h.ref(wrongPath), specDigest: wpDigest }, 'SNAPSHOT_UNVERIFIED_SOURCE')
+  await expectRejected('bad-changed-frame', h.ref(changedFrame), 'SNAPSHOT_SOURCE_CHANGED')
+  await expectRejected('bad-changed-png', h.ref(changedPng), 'SNAPSHOT_SOURCE_CHANGED')
+  await expectRejected('bad-changed-spec', h.ref(changedSpec), 'SNAPSHOT_METADATA_INVALID')
+  await expectRejected('bad-changed-job', h.ref(changedJob), 'SNAPSHOT_UNVERIFIED_SOURCE')
+  await expectRejected('bad-preview', h.ref(fromPreview), 'SNAPSHOT_UNVERIFIED_SOURCE')
+  await expectRejected('bad-mismatched-job', { ...h.ref(mismatchedJob), specDigest: mjDigest }, 'SNAPSHOT_UNVERIFIED_SOURCE')
+
+  // Additional provenance gates: video job, unverified still, missing renderJobId, camera mismatch, checkpoint mismatch.
+  const writeTamperedPoster = (posterId, mutateSpec, mutateJob, mutateFrameSources) => {
+    const baseSpec = JSON.parse(readFileSync(join(h.dir, 'revisions/r0002/posters/trusted-v.json'), 'utf8'))
+    const pngBytes = readFileSync(join(h.dir, 'revisions/r0002/posters/trusted-v.png'))
+    const jobId = `render-t-${posterId}`
+    writeVerifiedStillJob(h.dir, {
+      projectId: h.projectId, revision: 'r0002', specDigest: h.r2.specDigest, nativeSha256: h.r2.nativeSha256,
+      jobId, cameraId: 'camera-main', frame: 1, png: h.r2Png,
+    })
+    if (mutateJob) {
+      const jp = join(h.dir, `renders/${jobId}/job.json`)
+      const jd = JSON.parse(readFileSync(jp, 'utf8'))
+      mutateJob(jd)
+      writeFileSync(jp, `${JSON.stringify(jd, null, 2)}\n`)
+    }
+    if (mutateFrameSources) {
+      const fsp = join(h.dir, `renders/${jobId}/frame-sources.json`)
+      const fsd = JSON.parse(readFileSync(fsp, 'utf8'))
+      mutateFrameSources(fsd)
+      writeFileSync(fsp, `${JSON.stringify(fsd, null, 2)}\n`)
+    }
+    const spec = {
+      ...baseSpec,
+      posterId,
+      source: { ...baseSpec.source, renderJobId: jobId, path: `renders/${jobId}/frames/frame_0001.png` },
+      output: {
+        ...baseSpec.output,
+        path: `revisions/r0002/posters/${posterId}.png`,
+        specPath: `revisions/r0002/posters/${posterId}.json`,
+      },
+    }
+    if (mutateSpec) mutateSpec(spec)
+    writeFileSync(join(h.dir, spec.output.path), pngBytes)
+    writeFileSync(join(h.dir, spec.output.specPath), `${JSON.stringify(spec, null, 2)}\n`)
+    const curPm = JSON.parse(readFileSync(pmPath, 'utf8'))
+    curPm.posters = [...curPm.posters.filter(item => item.posterId !== posterId), spec]
+    writeFileSync(pmPath, `${JSON.stringify(curPm, null, 2)}\n`)
+    const { createdAt: _ts, ...rest } = spec
+    return { posterId, specDigest: sha256Canonical(rest), sha256: spec.output.sha256 }
+  }
+  const refVideo = writeTamperedPoster('t-video', null, job => { job.deliveryKind = 'video' })
+  const refUnverified = writeTamperedPoster('t-unver', null, job => { job.delivery.verified = false })
+  const refMissingJob = writeTamperedPoster('t-nojob', spec => { spec.source.renderJobId = null })
+  const refCamera = writeTamperedPoster('t-cam', spec => { spec.source.cameraId = 'other-cam' })
+  const refCheckpoint = writeTamperedPoster('t-ckpt', null, null, fs => {
+    const first = Object.keys(fs.sources)[0]
+    fs.sources[first].checkpointSha256 = 'f'.repeat(64)
+  })
+  await expectRejected('bad-video', refVideo, 'SNAPSHOT_UNVERIFIED_SOURCE')
+  await expectRejected('bad-unverified', refUnverified, 'SNAPSHOT_UNVERIFIED_SOURCE')
+  await expectRejected('bad-missing-job', refMissingJob, 'SNAPSHOT_UNVERIFIED_SOURCE')
+  await expectRejected('bad-camera', refCamera, 'SNAPSHOT_UNVERIFIED_SOURCE')
+  await expectRejected('bad-checkpoint', refCheckpoint, 'SNAPSHOT_UNVERIFIED_SOURCE')
+
+  // Duplicate poster in poster-manifest.json invalidates the whole index even if unselected.
+  const validPmBytes = readFileSync(pmPath)
+  const dupPm = JSON.parse(validPmBytes.toString('utf8'))
+  dupPm.posters.push(dupPm.posters.find(item => item.posterId === 'trusted-v'))
+  writeFileSync(pmPath, `${JSON.stringify(dupPm, null, 2)}\n`)
+  await expectRejected('bad-dup-index', h.ref(trustedW), 'SNAPSHOT_METADATA_INVALID')
+  writeFileSync(pmPath, validPmBytes)
+
+  // Conflicting revision-manifest entry for a selected poster is refused.
+  const validRmBytes = readFileSync(r2ManifestPath)
+  const badRm = JSON.parse(validRmBytes.toString('utf8'))
+  badRm.posters.find(item => item.posterId === 'trusted-v').sha256 = '0'.repeat(64)
+  writeFileSync(r2ManifestPath, `${JSON.stringify(badRm, null, 2)}\n`)
+  await expectRejected('bad-rev-manifest', h.ref(trustedV), 'SNAPSHOT_METADATA_INVALID')
+  writeFileSync(r2ManifestPath, validRmBytes)
 })

@@ -614,3 +614,282 @@ test('dependency parsing rejects pathname replacement after payload hash and hon
   assert.equal(verify(asset, join(f.root, objPrefix, 'model.mtl'), Buffer.from('newmtl paint\n')), 'ASSET_HASH_MISMATCH')
   assert.equal(verify(asset, join(f.root, objPrefix, 'model.mtl'), Buffer.alloc(0), 'implicit'), 'ASSET_MISSING')
 })
+
+async function createSelectedPosterFixture(f, revision = 'r0001', jobId = 'render-0001', posterIds = ['v1', 'w']) {
+  const { sha256Canonical } = await import('@deepblend/dsh-blender-contracts')
+  const specBytes = await readFile(join(f.root, `revisions/${revision}/scene-spec.json`))
+  const specDigest = sceneSpecDigest(JSON.parse(specBytes))
+  const nativeBytes = await readFile(join(f.root, `revisions/${revision}/scene.blend`))
+  const nativeSha256 = hash(nativeBytes)
+  const frameBytes = Buffer.from('verified-still-frame-bytes')
+  const sourceId = '22222222-2222-4222-8222-222222222222'
+  const image = { frame: 1, bytes: frameBytes.length, sha256: hash(frameBytes), width: 640, height: 480 }
+  const sourceRecord = { id: sourceId, revisionId: revision, cameraId: 'camera-main', checkpointSha256: nativeSha256,
+    renderConfig: { engine: 'CYCLES', resolution: [640, 480], samples: 16 } }
+  await put(f.root, `renders/${jobId}/frames/frame_0001.png`, frameBytes)
+  await put(f.root, `renders/${jobId}/job.json`, {
+    projectId: 'demo', jobId, revisionId: revision, sceneSpecDigest: specDigest, cameraId: 'camera-main',
+    status: 'completed', filePrefix: 'frame_', filePadding: 4, frameStart: 1, frameEnd: 1,
+    renderConfig: { engine: 'CYCLES', resolution: [640, 480], samples: 16 },
+    deliveryKind: 'still', delivery: { kind: 'still', status: 'published', verified: true, image },
+  })
+  await put(f.root, `renders/${jobId}/manifest.json`, {
+    schemaVersion: 'deepblend.still-delivery/v1', projectId: 'demo', jobId, revisionId: revision,
+    source: { sceneSpecDigest: specDigest }, image,
+    render: { cameraId: 'camera-main', provenance: { coverage: 'complete', configuration: 'uniform',
+      frames: [{ frame: 1, sourceId, sha256: image.sha256 }], sources: [sourceRecord] } },
+  })
+  await put(f.root, `renders/${jobId}/frame-sources.json`, {
+    schemaVersion: 'deepblend.frame-sources/v1', projectId: 'demo', jobId, revisionId: revision,
+    sources: { [sourceId]: sourceRecord }, frames: { 1: { frame: 1, sourceId, sha256: image.sha256, stat: { bytes: frameBytes.length, mtimeMs: 1, ctimeMs: 1 } } },
+  })
+  const prefix = `revisions/${revision}/posters`
+  const manifestPath = `${prefix}/poster-manifest.json`
+  const existing = await readFile(join(f.root, manifestPath), 'utf8').then(JSON.parse).catch(() => null)
+  const posters = existing?.posters ? [...existing.posters] : []
+  const refs = {}
+  const revManifestPath = `revisions/${revision}/revision-manifest.json`
+  const revManifest = JSON.parse(await readFile(join(f.root, revManifestPath), 'utf8'))
+  const revPosters = Array.isArray(revManifest.posters) ? [...revManifest.posters] : []
+  const addPoster = async (posterId, headline = posterId, { sizePreset = 'poster-3x4', width = 1800, height = 2400 } = {}) => {
+    const png = Buffer.from(`png-for-${posterId}-${headline}`)
+    const pngPath = `${prefix}/${posterId}.png`, specPath = `${prefix}/${posterId}.json`
+    const posterSpec = {
+      schemaVersion: 'deepblend.poster/v1', posterId, projectId: 'demo', revision,
+      template: 'product-hero', sizePreset, width, height,
+      source: { kind: 'render-frame', projectId: 'demo', revision, path: `renders/${jobId}/frames/frame_0001.png`,
+        sha256: image.sha256, width: 640, height: 480, cameraId: 'camera-main', frame: 1, renderJobId: jobId, sceneSpecDigest: specDigest },
+      content: { headline, subheadline: null, eyebrow: null, badges: [], specs: [], footer: null },
+      theme: { mode: 'dark', resolvedMode: 'dark', accentColor: '#EAB308', textColor: '#FFFFFF', backgroundColor: '#111111', scrimOpacity: 0.6 },
+      layout: { align: 'left', imageFit: 'cover', safeMargin: 0.065, showSafeGuides: false },
+      output: { path: pngPath, manifestPath, specPath, mime: 'image/png', sha256: hash(png), bytes: png.length, width, height, renderer: 'sharp-svg-v1' },
+      createdAt: new Date().toISOString(),
+    }
+    await put(f.root, pngPath, png)
+    await put(f.root, specPath, posterSpec)
+    const nextList = [...posters.filter(item => item.posterId !== posterId), posterSpec]
+    posters.splice(0, posters.length, ...nextList)
+    await put(f.root, manifestPath, { schemaVersion: 'deepblend.poster-manifest/v1', projectId: 'demo', revision, updatedAt: posterSpec.createdAt, posters })
+    const revEntry = { kind: 'poster', posterId, path: pngPath, specPath, mime: 'image/png', width, height, bytes: png.length, sha256: hash(png),
+      template: 'product-hero', sizePreset, sourceRevision: revision, sourceDigest: specDigest, sourcePath: posterSpec.source.path, createdAt: posterSpec.createdAt }
+    const nextRev = [...revPosters.filter(item => item.posterId !== posterId), revEntry]
+    revPosters.splice(0, revPosters.length, ...nextRev)
+    await put(f.root, revManifestPath, { ...revManifest, posters: revPosters })
+    const { createdAt: _ts, ...substantive } = posterSpec
+    const ref = { posterId, specDigest: sha256Canonical(substantive), sha256: hash(png) }
+    refs[posterId] = ref
+    return { ref, png, posterSpec }
+  }
+  for (const id of posterIds) await addPoster(id, id)
+  return { refs, addPoster, frameBytes, image, sourceRecord, manifestPath, revManifestPath, jobId }
+}
+
+test('posterSelection strictly validates request shapes, bounds (1/16/17), exclusivity and legacy compatibility', async t => {
+  const f = await fixture(t)
+  const ids = Array.from({ length: 17 }, (_, i) => `p${String(i + 1).padStart(2, '0')}`)
+  const p = await createSelectedPosterFixture(f, 'r0001', 'render-0001', ids)
+  const one = [p.refs.p01]
+  const sixteen = ids.slice(0, 16).map(id => p.refs[id])
+  const seventeen = ids.map(id => p.refs[id])
+  const invalidCases = [
+    { posterSelection: [] },
+    { posterSelection: null },
+    { posterSelection: undefined },
+    { posterSelection: seventeen },
+    { posterSelection: [p.refs.p01, p.refs.p01] },
+    { posterSelection: one, includePosters: false },
+    { posterSelection: one, includePosters: true },
+    { posterSelection: one, includePosters: undefined },
+    { posterSelection: one, posterDigest: 'a'.repeat(64) },
+    { posterSelection: one, posterDigest: undefined },
+    { posterSelection: [{ ...p.refs.p01, path: 'revisions/r0001/posters/p01.png' }] },
+    { posterSelection: [{ posterId: 'p01', sha256: p.refs.p01.sha256 }] },
+    { posterSelection: [{ posterId: 'p01', specDigest: p.refs.p01.specDigest.toUpperCase(), sha256: p.refs.p01.sha256 }] },
+    { posterSelection: [{ ...p.refs.p01, posterId: '../escape' }] },
+    { posterSelection: [{ ...p.refs.p01, posterId: '.hidden' }] },
+    { posterSelection: [{ ...p.refs.p01, posterId: 'CON' }] },
+    { posterSelection: [{ ...p.refs.p01, posterId: 'aux.' }] },
+  ]
+  for (let i = 0; i < invalidCases.length; i++) {
+    await assert.rejects(f.service.create({ projectId: 'demo', requestId: `bad-${i}`, revision: 'r0001', ...invalidCases[i] }), code('SNAPSHOT_REQUEST_INVALID'), JSON.stringify(invalidCases[i]))
+  }
+  await assert.rejects(f.service.createForAgent({ projectId: 'demo', posterSelection: one }), code('SNAPSHOT_REQUEST_INVALID'))
+  await assert.rejects(f.service.createForAgent({ projectId: 'demo', revision: 'r0001', posterSelection: one, includePosters: false }), code('SNAPSHOT_REQUEST_INVALID'))
+  assert.equal((await readdir(f.root)).includes('export-requests'), false, 'rejected requests must not create plans')
+
+  // Boundary: 1 and 16 distinct posters succeed.
+  const ready1 = await settle(f.service, await f.service.create({ projectId: 'demo', requestId: 'one-ok', revision: 'r0001', posterSelection: one }))
+  assert.equal(ready1.state, 'ready', JSON.stringify(ready1))
+  assert.equal(ready1.includedPosters.length, 1)
+  const ready16 = await settle(f.service, await f.service.create({ projectId: 'demo', requestId: 'sixteen-ok', revision: 'r0001', posterSelection: sixteen }))
+  assert.equal(ready16.state, 'ready', JSON.stringify(ready16))
+  assert.equal(ready16.includedPosters.length, 16)
+
+  // Tampered status/plan metadata is refused while legacy plans without selection fields remain valid.
+  await put(f.root, `export-requests/${ready1.exportId}/status.json`, { ...ready1, posterSelectionDigest: '0'.repeat(64) })
+  await f.service.create({ projectId: 'demo', requestId: 'legacy-no-sel', revision: 'r0001' }).then(r => settle(f.service, r))
+  const planPath = join(f.root, `export-requests/${ready1.exportId}/plan.json`)
+  const plan = JSON.parse(await readFile(planPath))
+  await put(f.root, `export-requests/${ready1.exportId}/plan.json`, { ...plan, summary: { ...plan.summary, includedPosters: [] } })
+  await assert.rejects(f.service.get({ projectId: 'demo', exportId: ready1.exportId }), code('SNAPSHOT_METADATA_INVALID'))
+})
+
+test('posterSelection handles planning races, freeze critical section, post-freeze mutation, cache freshness and cross-process contention', async t => {
+  const f = await fixture(t)
+  const p = await createSelectedPosterFixture(f, 'r0001', 'render-0001', ['v1', 'w'])
+
+  // 1) Unselected addition during planning does not block posterSelection and is excluded.
+  const origPlanner = f.service.planner
+  let injected = false
+  f.service.planner = async options => {
+    const prepared = await origPlanner(options)
+    if (!injected) { injected = true; await p.addPoster('extra', 'Extra') }
+    return prepared
+  }
+  const req = { projectId: 'demo', requestId: 'race-unselected', revision: 'r0001', posterSelection: [p.refs.w, p.refs.v1] }
+  const [dup1, dup2] = await Promise.all([f.service.create(req), f.service.create({ ...req, posterSelection: [p.refs.v1, p.refs.w] })])
+  assert.equal(dup1.exportId, dup2.exportId)
+  const ready = await settle(f.service, dup1)
+  assert.equal(ready.state, 'ready', JSON.stringify(ready))
+  assert.deepEqual(ready.includedPosters.map(item => item.posterId), ['v1', 'w'])
+  await assert.rejects(f.service.create({ ...req, posterSelection: [p.refs.v1] }), code('SNAPSHOT_REQUEST_CONFLICT'))
+  await assert.rejects(f.service.create({ ...req, requestId: 'wrong-store', expectedStoreIdentity: '0'.repeat(64) }), code('SNAPSHOT_STORE_CHANGED'))
+
+  // 2) Overwriting a selected poster after planning and before freeze fails with planFrozen:false and cleans temp files.
+  f.service.planner = async options => {
+    const prepared = await origPlanner(options)
+    await p.addPoster('v1', 'Overwritten')
+    return prepared
+  }
+  const staleFreeze = await settle(f.service, await f.service.create({
+    projectId: 'demo', requestId: 'freeze-overwrite', revision: 'r0001', posterSelection: [p.refs.v1, p.refs.w],
+  }))
+  assert.equal(staleFreeze.state, 'failed')
+  assert.equal(staleFreeze.planFrozen, false)
+  assert.equal(staleFreeze.error?.code, 'SNAPSHOT_SOURCE_CHANGED')
+  assert.deepEqual((await readdir(join(f.root, 'export-requests', staleFreeze.exportId))).sort(), ['request.json', 'status.json'])
+
+  // 3) Archiving does NOT hold the revision artifact lock; concurrent poster publication finishes immediately.
+  f.service.planner = origPlanner
+  let archiveEntered, releaseArchive
+  const entered = new Promise(resolve => { archiveEntered = resolve })
+  const gatedService = new EditableSnapshots(f.store, {
+    archive: async options => {
+      archiveEntered()
+      await new Promise(resolve => { releaseArchive = resolve })
+      return createEditableSnapshotArchive(options)
+    },
+  })
+  t.after(() => gatedService.dispose())
+  const latestV1 = (await p.addPoster('v1', 'Latest V1')).ref
+  const archiving = await gatedService.create({
+    projectId: 'demo', requestId: 'no-gallery-lock', revision: 'r0001', posterSelection: [latestV1, p.refs.w],
+  })
+  await entered
+  let lockAcquired = false
+  await f.store.withRevisionArtifacts('demo', 'r0001', () => { lockAcquired = true }, { timeoutMs: 250 })
+  assert.equal(lockAcquired, true, 'archiving must not hold withRevisionArtifacts')
+  releaseArchive()
+  const archived = await settle(gatedService, archiving)
+  assert.equal(archived.state, 'ready', JSON.stringify(archived))
+
+  // 4) Post-freeze selected PNG mutation fails cleanly, never replans, and leaves old ready ZIPs intact.
+  let freezeHook
+  const freezeService = new EditableSnapshots(f.store, {
+    archive: async options => {
+      if (freezeHook) { const fn = freezeHook; freezeHook = null; await fn() }
+      return createEditableSnapshotArchive(options)
+    },
+  })
+  t.after(() => freezeService.dispose())
+  const v2 = await p.addPoster('v2', 'V2')
+  const v2PngPath = join(f.root, 'revisions/r0001/posters/v2.png')
+  freezeHook = async () => { await writeFile(v2PngPath, Buffer.from('mutated-after-freeze')) }
+  const postFreeze = await settle(freezeService, await freezeService.create({
+    projectId: 'demo', requestId: 'post-freeze-mut', revision: 'r0001', posterSelection: [v2.ref],
+  }))
+  assert.equal(postFreeze.state, 'failed')
+  assert.equal(postFreeze.planFrozen, true)
+  assert.equal(postFreeze.error?.code, 'SNAPSHOT_SOURCE_CHANGED')
+  assert.equal(postFreeze.downloadUrl, undefined)
+  assert.equal(postFreeze.partialPayloadRemoved, true)
+
+  // 5) Ready cache freshness rejects corrupted selected files in fresh processes while get/open still serve original ZIP.
+  const v3 = await p.addPoster('v3', 'V3')
+  const readyV3 = await settle(f.service, await f.service.create({
+    projectId: 'demo', requestId: 'cache-v3', revision: 'r0001', posterSelection: [v3.ref],
+  }))
+  assert.equal(readyV3.state, 'ready')
+  const originalZip = await readFile(join(f.root, 'exports', readyV3.exportId, 'snapshot.zip'))
+  await writeFile(join(f.root, 'revisions/r0001/posters/v3.png'), Buffer.from('corrupt'))
+  const fresh = new EditableSnapshots(f.store)
+  t.after(() => fresh.dispose())
+  await assert.rejects(fresh.create({ projectId: 'demo', requestId: 'cache-v3', revision: 'r0001', posterSelection: [v3.ref] }), code('SNAPSHOT_SOURCE_CHANGED'))
+  assert.equal((await fresh.get({ projectId: 'demo', exportId: readyV3.exportId })).state, 'ready')
+  const dl = await fresh.open({ projectId: 'demo', exportId: readyV3.exportId, expectedStoreIdentity: fresh.storeIdentity })
+  const dlChunks = []; for await (const c of dl.stream) dlChunks.push(c); await dl.close()
+  assert.deepEqual(Buffer.concat(dlChunks), originalZip)
+
+  // Race-hit-ready branch in launch() also enforces selected-poster freshness without hiding the error.
+  let raceInjected = false
+  const raceService = new EditableSnapshots(f.store)
+  t.after(() => raceService.dispose())
+  const origReady = raceService.ready.bind(raceService)
+  raceService.ready = async (...args) => {
+    if (!raceInjected) { raceInjected = true; return null }
+    return origReady(...args)
+  }
+  const racedStatus = await settle(raceService, await raceService.create({
+    projectId: 'demo', requestId: 'cache-v3', revision: 'r0001', posterSelection: [v3.ref],
+  }))
+  // get() sees ready.json first (original package stays retrievable), while launch's status.json records the freshness rejection.
+  assert.equal(racedStatus.state, 'ready')
+  let racedDiskStatus
+  for (let i = 0; i < 400; i++) {
+    racedDiskStatus = JSON.parse(await readFile(join(f.root, 'export-requests', racedStatus.exportId, 'status.json'), 'utf8'))
+    if (racedDiskStatus.state === 'failed') break
+    await new Promise(resolve => setTimeout(resolve, 5))
+  }
+  assert.equal(racedDiskStatus.state, 'failed')
+  assert.equal(racedDiskStatus.error?.code, 'SNAPSHOT_SOURCE_CHANGED')
+  await assert.rejects(fresh.create({ projectId: 'demo', requestId: 'cache-v3', revision: 'r0001', posterSelection: [v3.ref] }), code('SNAPSHOT_SOURCE_CHANGED'))
+
+  // 6) Cross-process writer lease blocks duplicate selected-poster launch with SNAPSHOT_BUSY and recovers cleanly.
+  const v4 = await p.addPoster('v4', 'V4')
+  const storeUrl = new URL('../../../packages/deepblend/host/lib/project-store.js', import.meta.url).href
+  const serviceUrl = new URL('../../../packages/deepblend/host/lib/editable-snapshots.js', import.meta.url).href
+  const script = `import { ProjectStore } from ${JSON.stringify(storeUrl)}; import { EditableSnapshots } from ${JSON.stringify(serviceUrl)};
+    const store = new ProjectStore(JSON.parse(process.env.SNAPSHOT_STORE));
+    const service = new EditableSnapshots(store, {archive: async () => { await new Promise(() => {}) }});
+    const result = await service.create({projectId:'demo', requestId:'cross-sel', revision:'r0001', posterSelection: JSON.parse(process.env.SEL)});
+    process.send(result); setInterval(() => {}, 1000);`
+  const child = spawn(process.execPath, ['--input-type=module', '-e', script], { stdio: ['ignore', 'pipe', 'pipe', 'ipc'], env: {
+    ...process.env, SNAPSHOT_STORE: JSON.stringify({ projectsRoot: f.store.projectsRoot, workspaceRoot: f.store.workspaceRoot }),
+    SEL: JSON.stringify([v4.ref]),
+  } })
+  t.after(() => child.kill('SIGKILL'))
+  const [childResult] = await once(child, 'message')
+  await assert.rejects(f.service.create({ projectId: 'demo', requestId: 'cross-sel', revision: 'r0001', posterSelection: [v4.ref] }), code('SNAPSHOT_BUSY'))
+  assert.equal((await f.service.get({ projectId: 'demo', exportId: childResult.exportId })).state, 'preparing')
+  child.kill('SIGKILL'); await once(child, 'exit')
+  const recovered = await settle(f.service, await f.service.create({ projectId: 'demo', requestId: 'cross-sel', revision: 'r0001', posterSelection: [v4.ref] }))
+  assert.equal(recovered.state, 'ready', JSON.stringify(recovered))
+  assert.equal((await f.service.cancel({ projectId: 'demo', exportId: recovered.exportId })).state, 'ready')
+
+  // 7) Combining posterSelection with saved preview validates both independently.
+  const png = await readFile(new URL('../fixtures/glazed-cup-v1/preview.png', import.meta.url))
+  const preview = { path: 'revisions/r0001/previews/cam.png', sha256: hash(png) }
+  await put(f.root, preview.path, png)
+  const rmPath = 'revisions/r0001/revision-manifest.json'
+  const rm = JSON.parse(await readFile(join(f.root, rmPath), 'utf8'))
+  rm.previews = [{ ...preview, kind: 'preview', mime: 'image/png', bytes: png.length, frame: 1, cameraId: f.spec.cameras[0].id,
+    width: png.readUInt32BE(16), height: png.readUInt32BE(20), sourceRevision: 'r0001', sourceDigest: sceneSpecDigest(f.spec) }]
+  await put(f.root, rmPath, rm)
+  const withPreview = await settle(f.service, await f.service.create({
+    projectId: 'demo', requestId: 'sel-with-preview', revision: 'r0001', preview, posterSelection: [v4.ref],
+  }))
+  assert.equal(withPreview.state, 'ready', JSON.stringify(withPreview))
+  const zip = await unpack(join(f.root, 'exports', withPreview.exportId, 'snapshot.zip'))
+  assert.deepEqual(zip.get(preview.path), png)
+  assert.deepEqual(zip.get('revisions/r0001/posters/v4.png'), v4.png)
+})

@@ -256,3 +256,33 @@ test('a killed writer leaves only incomplete staging; a fresh attempt can publis
     assert.ok(existsSync(join(root, 'exports', leftovers[0])), 'original interrupted evidence is retained')
   }
 })
+
+test('derived filtered poster manifests preserve source types and independent digests', async t => {
+  const root = await fixture(t)
+  const derivedPosterManifest = JSON.stringify({
+    schemaVersion: 'deepblend.poster-manifest/v1',
+    posters: [{ posterId: 'v2' }],
+    derivedFrom: { kind: 'poster-selection', originalSha256: digest('orig-pm') },
+  }, null, 2) + '\n'
+  const derivedRevManifest = JSON.stringify({
+    revision: 'r0002',
+    posters: [{ posterId: 'v2' }],
+    derivedFrom: { kind: 'poster-selection', originalSha256: digest('orig-rm') },
+  }, null, 2) + '\n'
+  const files = [
+    await source(root, 'export-requests/sel/.planning/0.json', derivedRevManifest, 'revisions/r0002/revision-manifest.json', 'derived-revision-manifest'),
+    await source(root, 'export-requests/sel/.planning/1.json', derivedPosterManifest, 'revisions/r0002/posters/poster-manifest.json', 'derived-poster-manifest'),
+    await source(root, 'revisions/r0002/posters/v2.png', 'selected-v2-bytes', 'revisions/r0002/posters/v2.png', 'poster-image'),
+  ]
+  const ready = await createEditableSnapshotArchive({ projectRoot: root, exportId: 'derived-sel', files })
+  const extracted = await unpackSmall(join(root, ready.archive.path))
+  const fileManifest = JSON.parse(extracted.files.get(SNAPSHOT_FILE_MANIFEST).toString('utf8'))
+  assert.deepEqual(fileManifest.files.map(item => [item.path, item.source.type]), [
+    ['revisions/r0002/revision-manifest.json', 'derived-revision-manifest'],
+    ['revisions/r0002/posters/poster-manifest.json', 'derived-poster-manifest'],
+    ['revisions/r0002/posters/v2.png', 'poster-image'],
+  ])
+  for (const item of fileManifest.files) {
+    assert.equal(digest(extracted.files.get(item.path)), item.sha256)
+  }
+})

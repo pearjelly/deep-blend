@@ -3,9 +3,21 @@ import { createHash, randomUUID } from 'node:crypto'
 import { lstat, mkdir, open, readdir, rename, rmdir, unlink } from 'node:fs/promises'
 import { constants } from 'node:fs'
 import { join } from 'node:path'
-import { BlenderError } from '@deepblend/dsh-blender-contracts'
+import { BlenderError, sceneSpecDigest } from '@deepblend/dsh-blender-contracts'
 import { createEditableSnapshotArchive, openSnapshotFile, readSnapshotSource, snapshotRelativePath } from './editable-snapshot-archive.js'
-import { buildEditableSnapshotPlan, snapshotRequest, snapshotExportId, snapshotJson, readPosterSet, readPosterSpec } from './editable-snapshot-plan.js'
+import {
+  SNAPSHOT_POSTER_SELECTION_VERSION,
+  buildEditableSnapshotPlan,
+  openVerifiedFrame,
+  posterSelectionDigest,
+  readPosterSet,
+  readPosterSpec,
+  readSelectedPosters,
+  snapshotExportId,
+  snapshotJson,
+  snapshotRequest,
+  validatePosterSelection,
+} from './editable-snapshot-plan.js'
 import { revisionPreviewSource } from './project-store.js'
 import { assertProjectWriter, projectWriterState, withProjectWriter } from './project-writer.js'
 
@@ -86,12 +98,98 @@ async function cleanFailedPayload(root, exportId, cause) {
   }).catch(() => {})
   return true
 }
+const identityKeys = ['dev', 'ino', 'size', 'mtimeNs', 'ctimeNs']
+const SHA_RE = /^[a-f0-9]{64}$/
+const selectedPosterReceiptItem = item => ({
+  posterId: item.posterId,
+  headline: item.headline,
+  sizePreset: item.sizePreset,
+  width: item.width,
+  height: item.height,
+  sha256: item.sha256,
+  specDigest: item.specDigest,
+  renderJobId: item.renderJobId,
+  frame: item.frame,
+})
+function assertPlanPosterSelection(plan) {
+  const selection = plan.request.posterSelection
+  if (!selection) {
+    if (plan.posterSelectionDigest !== undefined
+      || plan.summary?.posterSelection !== undefined
+      || plan.summary?.posterSelectionDigest !== undefined
+      || plan.summary?.posterSelectionMode !== undefined)
+      fail('SNAPSHOT_METADATA_INVALID', 'The saved snapshot plan contains unexpected poster selection metadata.')
+    return
+  }
+  const expectedDigest = posterSelectionDigest(plan.request)
+  if (plan.posterSelectionDigest !== undefined && plan.posterSelectionDigest !== expectedDigest)
+    fail('SNAPSHOT_METADATA_INVALID', 'The saved snapshot plan posterSelectionDigest does not match its request.')
+  if (plan.schemaVersion !== 'deepblend.snapshot-plan/v1') return
+  const summary = plan.summary
+  const included = summary?.includedPosters
+  if (summary?.posterSelectionMode !== SNAPSHOT_POSTER_SELECTION_VERSION
+    || summary?.posterSelectionDigest !== expectedDigest
+    || JSON.stringify(summary?.posterSelection) !== JSON.stringify(selection)
+    || !Array.isArray(included) || included.length !== selection.length)
+    fail('SNAPSHOT_METADATA_INVALID', 'The frozen snapshot plan does not match the selected poster request.')
+  const prefix = `revisions/${plan.request.revision}/posters`
+  const byPath = new Map(plan.files.map(file => [file.path, file]))
+  const posterManifestPath = `${prefix}/poster-manifest.json`
+  const allowedPaths = new Set([posterManifestPath])
+  if (byPath.get(posterManifestPath)?.sourceType !== 'derived-poster-manifest')
+    fail('SNAPSHOT_METADATA_INVALID', 'The frozen selected-poster plan is missing its derived poster manifest.')
+  for (let index = 0; index < selection.length; index++) {
+    const wanted = selection[index]
+    const item = included[index]
+    const pngPath = `${prefix}/${wanted.posterId}.png`
+    const specPath = `${prefix}/${wanted.posterId}.json`
+    const pngFile = byPath.get(pngPath)
+    const specFile = byPath.get(specPath)
+    if (!item || item.posterId !== wanted.posterId || item.specDigest !== wanted.specDigest || item.sha256 !== wanted.sha256
+      || item.path !== pngPath || item.specPath !== specPath
+      || typeof item.headline !== 'string' || !item.headline.length
+      || typeof item.sizePreset !== 'string' || !item.sizePreset.length
+      || !Number.isSafeInteger(item.width) || item.width <= 0
+      || !Number.isSafeInteger(item.height) || item.height <= 0
+      || typeof item.renderJobId !== 'string' || !item.renderJobId.length
+      || !Number.isSafeInteger(item.frame) || item.frame < 1
+      || pngFile?.sourceType !== 'poster-image' || pngFile?.sha256 !== wanted.sha256
+      || specFile?.sourceType !== 'poster-spec')
+      fail('SNAPSHOT_METADATA_INVALID', 'The frozen selected-poster inventory does not match the request plan.')
+    allowedPaths.add(pngPath)
+    allowedPaths.add(specPath)
+  }
+  for (const memberPath of byPath.keys()) {
+    if (memberPath.startsWith(`${prefix}/`) && !allowedPaths.has(memberPath))
+      fail('SNAPSHOT_METADATA_INVALID', 'The frozen selected-poster plan contains unexpected poster files.')
+  }
+}
+async function assertPinnedFilesUnchanged(root, files, signal) {
+  for (const file of files) {
+    if (signal?.aborted) fail('SNAPSHOT_CANCELLED', 'Snapshot planning was cancelled.')
+    const parts = snapshotRelativePath(file.sourcePath).split('/')
+    let current = root
+    for (let index = 0; index < parts.length; index++) {
+      current = join(current, parts[index])
+      const stats = await lstat(current, { bigint: true })
+      const isDir = index < parts.length - 1
+      if (stats.isSymbolicLink() || (isDir ? !stats.isDirectory() : !stats.isFile()))
+        fail('SNAPSHOT_PATH_INVALID', `Snapshot path ${file.sourcePath} must not contain links or special files.`)
+      if (!isDir && !identityKeys.every(key => String(stats[key]) === file.identity?.[key]))
+        fail('SNAPSHOT_SOURCE_CHANGED', `Selected source ${file.sourcePath} changed before freezing the snapshot plan.`)
+    }
+  }
+}
 const statusBase = plan => ({ exportId: plan.exportId, projectId: plan.request.projectId, revision: plan.request.revision,
   storeIdentity: plan.storeIdentity,
   planFrozen: plan.schemaVersion === 'deepblend.snapshot-plan/v1',
   videoJobId: plan.request.videoJobId, requestId: plan.request.requestId, createdAt: plan.createdAt,
   ...(plan.request.imageJobIds?.length ? { imageJobIds: plan.request.imageJobIds } : {}),
   ...(plan.request.preview ? { preview: plan.request.preview } : {}),
+  ...(plan.request.posterSelection ? {
+    posterSelection: plan.request.posterSelection,
+    posterSelectionDigest: posterSelectionDigest(plan.request),
+  } : {}),
   ...(plan.request.includePosters ? { includePosters: true } : {}),
   ...(plan.request.posterDigest ? { posterDigest: plan.request.posterDigest } : {}),
   totalBytes: plan.files.reduce((sum, file) => sum + file.bytes, 0) })
@@ -123,8 +221,37 @@ export class EditableSnapshots {
       || plan.schemaVersion === 'deepblend.snapshot-plan/v1' && !plan.files.length)
       fail('SNAPSHOT_METADATA_INVALID', 'The saved snapshot plan is invalid.')
     snapshotRequest(plan.request)
+    assertPlanPosterSelection(plan)
     plan.storeIdentity = this.storeIdentity
     return { root, plan }
+  }
+  async verifySelectedPosterFreshness(root, plan, signal, { checkPinnedImages = false } = {}) {
+    try {
+      const revision = plan.request.revision
+      const spec = (await snapshotJson(root, `revisions/${revision}/scene-spec.json`, 8 * 1024 ** 2, signal)).value
+      const revisionManifest = (await snapshotJson(root, `revisions/${revision}/revision-manifest.json`, 8 * 1024 ** 2, signal)).value
+      const specDigest = sceneSpecDigest(spec)
+      const nativeSha256 = plan.summary?.native?.sha256
+      if (plan.summary?.sceneSpecDigest !== specDigest || !SHA_RE.test(nativeSha256 ?? ''))
+        fail('SNAPSHOT_REVISION_MISMATCH', 'The saved revision no longer matches the selected snapshot scene.')
+      await readSelectedPosters(root, plan.request, {
+        specDigest, nativeSha256, revisionManifest, snapshots: this, signal,
+      })
+      if (checkPinnedImages) {
+        const imageFiles = plan.files.filter(file => file.sourceType === 'poster-image')
+        await assertPinnedFilesUnchanged(root, imageFiles, signal)
+      }
+    } catch (error) { throw errorFor(error) }
+  }
+  async verifyPosterSetFreshness(root, request, signal) {
+    try {
+      const { posters } = await readPosterSet(root, request, signal)
+      for (const item of posters) {
+        await readPosterSpec(root, item, signal)
+        await readSnapshotSource(root, item.output.path, { expected: item.output, signal })
+      }
+      await readPosterSet(root, request, signal)
+    } catch (error) { throw errorFor(error) }
   }
   async ready(root, plan) {
     if (plan.schemaVersion !== 'deepblend.snapshot-plan/v1') return null
@@ -142,6 +269,7 @@ export class EditableSnapshots {
     if (JSON.stringify(files.files) !== JSON.stringify(expected) || files.totalBytes !== statusBase(plan).totalBytes)
       fail('SNAPSHOT_METADATA_INVALID', 'The published snapshot does not match the saved request plan.')
     return { ...statusBase(plan), state: 'ready', phase: 'ready', writtenBytes: files.totalBytes, verifiedBytes: files.totalBytes,
+      ...(plan.request.posterSelection ? { includedPosters: plan.summary.includedPosters.map(selectedPosterReceiptItem) } : {}),
       archive: { bytes: receipt.archive.bytes, sha256: receipt.archive.sha256 },
       downloadUrl: `/deepblend/projects/${encodeURIComponent(plan.request.projectId)}/editable-snapshots/${plan.exportId}/download?storeIdentity=${this.storeIdentity}` }
   }
@@ -165,6 +293,14 @@ export class EditableSnapshots {
       fail('SNAPSHOT_METADATA_INVALID', 'The saved preview selection does not match its fixed plan.')
     if (receipt && Boolean(receipt.includePosters) !== Boolean(plan.request.includePosters))
       fail('SNAPSHOT_METADATA_INVALID', 'The saved poster selection does not match its fixed plan.')
+    const expectedSelection = plan.request.posterSelection
+    const expectedSelectionDigest = expectedSelection ? posterSelectionDigest(plan.request) : undefined
+    if (receipt && (receipt.posterSelection !== undefined || expectedSelection !== undefined)
+      && JSON.stringify(receipt.posterSelection) !== JSON.stringify(expectedSelection))
+      fail('SNAPSHOT_METADATA_INVALID', 'The saved posterSelection does not match its fixed plan.')
+    if (receipt && (receipt.posterSelectionDigest !== undefined || expectedSelectionDigest !== undefined)
+      && receipt.posterSelectionDigest !== expectedSelectionDigest)
+      fail('SNAPSHOT_METADATA_INVALID', 'The saved posterSelectionDigest does not match its fixed plan.')
     const progress = receipt ? { phase: receipt.phase, writtenBytes: receipt.writtenBytes, verifiedBytes: receipt.verifiedBytes,
       ...(receipt.failureDirectory ? { failureDirectory: receipt.failureDirectory, partialPayloadRemoved: receipt.partialPayloadRemoved === true } : {}) } : {}
     const ownership = projectWriterState(join(root, requestPath(exportId)), this.store.workspaceRoot)
@@ -175,7 +311,47 @@ export class EditableSnapshots {
     return { ...statusBase(plan), state: 'failed', phase: 'interrupted', error: {
       code: 'SNAPSHOT_INTERRUPTED', message: 'Preparation stopped before publication. Repeat the original request to resume the fixed plan.' } }
   }
-  async createForAgent({ projectId, revision, includePreview = false, cameraId, includePosters = false }) {
+  async createForAgent(options) {
+    const input = options ?? {}
+    const { projectId, revision, includePreview = false, cameraId, includePosters, posterSelection } = input
+    const hasPosterSelection = Object.hasOwn(input, 'posterSelection')
+    const hasIncludePosters = Object.hasOwn(input, 'includePosters')
+    const hasPosterDigest = Object.hasOwn(input, 'posterDigest')
+    if (hasPosterSelection) {
+      if (hasIncludePosters || hasPosterDigest)
+        fail('SNAPSHOT_REQUEST_INVALID', 'posterSelection cannot be combined with includePosters or posterDigest.')
+      if (typeof revision !== 'string' || !/^r[0-9]{4,}$/.test(revision) || Number(revision.slice(1)) < 1)
+        fail('SNAPSHOT_REQUEST_INVALID', 'Select an explicit saved revision for posterSelection.')
+      if (typeof projectId !== 'string' || projectId.length === 0)
+        fail('SNAPSHOT_REQUEST_INVALID', 'projectId is required.')
+      const normalizedSelection = validatePosterSelection(posterSelection, revision)
+      let preview
+      if (includePreview || cameraId !== undefined) {
+        const manifest = this.store.readRevisionManifest(projectId, revision)
+        const saved = Array.isArray(manifest?.previews) ? manifest.previews : []
+        const asset = saved.findLast(item => {
+          if (item?.kind !== 'preview' || item.mime !== 'image/png'
+            || typeof item.path !== 'string' || !item.path.startsWith(`revisions/${revision}/previews/`)
+            || !SHA_RE.test(item.sha256 ?? '')
+            || (cameraId !== undefined && item.cameraId !== cameraId)) return false
+          const source = revisionPreviewSource(item, revision, manifest.digest)
+          return source.sourceRevision === revision && source.sourceDigest === manifest.digest
+        })
+        if (!asset) fail('SNAPSHOT_PREVIEW_CONFLICT', 'There is no matching saved PNG for the selected revision.')
+        preview = { path: asset.path, sha256: asset.sha256 }
+      }
+      const selectionDigest = posterSelectionDigest({ projectId, revision, posterSelection: normalizedSelection })
+      const identity = JSON.stringify([SNAPSHOT_POSTER_SELECTION_VERSION, revision, selectionDigest, preview ?? null])
+      const requestId = `agent-${createHash('sha256').update(identity).digest('hex')}`
+      return this.create({
+        projectId,
+        requestId,
+        revision,
+        ...(preview ? { preview } : {}),
+        posterSelection: normalizedSelection,
+      })
+    }
+    const useAllPosters = includePosters === true
     const selectedRevision = revision ?? this.store.currentRevision(projectId)
     let preview
     if (includePreview || cameraId !== undefined) {
@@ -184,7 +360,7 @@ export class EditableSnapshots {
       const asset = saved.findLast(item => {
         if (item?.kind !== 'preview' || item.mime !== 'image/png'
           || typeof item.path !== 'string' || !item.path.startsWith(`revisions/${selectedRevision}/previews/`)
-          || !/^[a-f0-9]{64}$/.test(item.sha256 ?? '')
+          || !SHA_RE.test(item.sha256 ?? '')
           || (cameraId !== undefined && item.cameraId !== cameraId)) return false
         const source = revisionPreviewSource(item, selectedRevision, manifest.digest)
         return source.sourceRevision === selectedRevision && source.sourceDigest === manifest.digest
@@ -193,20 +369,20 @@ export class EditableSnapshots {
       preview = { path: asset.path, sha256: asset.sha256 }
     }
     let posterDigest
-    if (includePosters) {
+    if (useAllPosters) {
       this.store.revisionDirectory(projectId, selectedRevision)
       try {
         posterDigest = (await readPosterSet(this.root(projectId), { projectId, revision: selectedRevision })).digest
       } catch (error) { throw errorFor(error) }
     }
-    const identity = includePosters ? JSON.stringify([selectedRevision, preview, true, posterDigest]) : JSON.stringify([selectedRevision, preview])
+    const identity = useAllPosters ? JSON.stringify([selectedRevision, preview, true, posterDigest]) : JSON.stringify([selectedRevision, preview])
     const requestId = `agent-${createHash('sha256').update(identity).digest('hex')}`
     return this.create({
       projectId,
       requestId,
       revision: selectedRevision,
       ...(preview ? { preview } : {}),
-      ...(includePosters ? { includePosters: true, posterDigest } : {}),
+      ...(useAllPosters ? { includePosters: true, posterDigest } : {}),
     })
   }
   async create(input) {
@@ -228,16 +404,8 @@ export class EditableSnapshots {
     if (ready) {
       // New export intents must still describe the current files. Explicit
       // receipt reads (get/open) deliberately never touch mutable project data.
-      if (request.posterDigest) {
-        try {
-          const { posters } = await readPosterSet(root, request)
-          for (const item of posters) {
-            await readPosterSpec(root, item)
-            await readSnapshotSource(root, item.output.path, { expected: item.output })
-          }
-          await readPosterSet(root, request)
-        } catch (error) { throw errorFor(error) }
-      }
+      if (request.posterSelection) await this.verifySelectedPosterFreshness(root, plan)
+      else if (request.posterDigest) await this.verifyPosterSetFreshness(root, request)
       return ready
     }
     if (!active.has(key)) this.launch(root, plan)
@@ -275,7 +443,7 @@ export class EditableSnapshots {
     try { running.promise = withProjectWriter(leaseDirectory, this.store.workspaceRoot, () => {
       active.set(key, running)
       return (async () => {
-      let checkpoint = Promise.resolve(), lastCheckpoint = 0, planningDirectory = null, planningIdentity = null, frozen = plan.schemaVersion === 'deepblend.snapshot-plan/v1'
+      let checkpoint = Promise.resolve(), lastCheckpoint = 0, planningDirectory = null, planningIdentity = null, frozen = plan.schemaVersion === 'deepblend.snapshot-plan/v1', readyFreshnessFailed = false
       try {
         // The lease-free read in create() may have raced a previous owner.
         // Re-read after acquisition: a frozen plan can never be replanned.
@@ -283,7 +451,16 @@ export class EditableSnapshots {
         if (JSON.stringify(latest.request) !== JSON.stringify(plan.request)) fail('SNAPSHOT_REQUEST_CONFLICT', 'The saved snapshot request changed before its writer was acquired.')
         plan = latest; frozen = plan.schemaVersion === 'deepblend.snapshot-plan/v1'
         const alreadyReady = await this.ready(root, plan)
-        if (alreadyReady) { running.status = alreadyReady; return }
+        if (alreadyReady) {
+          if (plan.request.posterSelection) {
+            try { await this.verifySelectedPosterFreshness(root, plan, controller.signal) }
+            catch (error) { readyFreshnessFailed = true; throw error }
+          } else if (plan.request.posterDigest) {
+            try { await this.verifyPosterSetFreshness(root, plan.request, controller.signal) }
+            catch (error) { readyFreshnessFailed = true; throw error }
+          }
+          running.status = alreadyReady; return
+        }
         running.status = { ...statusBase(plan), state: 'preparing', phase: frozen ? 'preparing' : 'planning', writtenBytes: 0, verifiedBytes: 0 }
         await writeStatus({ ...running.status, updatedAt: Date.now() })
         if (!frozen) {
@@ -291,15 +468,35 @@ export class EditableSnapshots {
           await directory(root, planningDirectory, true)
           planningIdentity = await lstat(join(root, planningDirectory), { bigint: true })
           const prepared = await this.planner({ store: this.store, request: plan.request, exportId: plan.exportId,
-            temporaryDirectory: planningDirectory, signal: controller.signal })
-          // The planner may have awaited large assets while posters changed.
-          // Refuse a stale set before freezing the immutable request.
-          if (plan.request.posterDigest) await readPosterSet(root, plan.request, controller.signal)
+            temporaryDirectory: planningDirectory, signal: controller.signal, snapshots: this })
           prepared.createdAt = plan.createdAt; prepared.storeIdentity = this.storeIdentity
-          if (controller.signal.aborted) throw new BlenderError('SNAPSHOT_CANCELLED', 'Snapshot planning was cancelled.')
-          assertProjectWriter(leaseDirectory)
-          await writeJson(root, `${requestPath(plan.exportId)}/plan.json`, prepared, () => assertProjectWriter(leaseDirectory))
-          plan = prepared; frozen = true
+          if (plan.request.posterSelection) {
+            // Re-verify selected records and commit the frozen plan inside a
+            // short revision artifact critical section so archiving never blocks the gallery.
+            try {
+              await this.store.withRevisionArtifacts(plan.request.projectId, plan.request.revision, async () => {
+                await this.verifySelectedPosterFreshness(root, prepared, controller.signal, { checkPinnedImages: true })
+                if (controller.signal.aborted) throw new BlenderError('SNAPSHOT_CANCELLED', 'Snapshot planning was cancelled.')
+                assertProjectWriter(leaseDirectory)
+                await writeJson(root, `${requestPath(plan.exportId)}/plan.json`, prepared, () => assertProjectWriter(leaseDirectory))
+                plan = prepared; frozen = true
+              }, { signal: controller.signal })
+            } catch (cause) {
+              if (cause.code === 'BLENDER_ABORTED' && controller.signal.aborted)
+                fail('SNAPSHOT_CANCELLED', 'Snapshot planning was cancelled.')
+              if (cause.code === 'REVISION_CONFLICT')
+                fail('SNAPSHOT_BUSY', 'Revision artifacts are busy; retry this snapshot request after publication finishes.')
+              throw cause
+            }
+          } else {
+            // The planner may have awaited large assets while posters changed.
+            // Refuse a stale set before freezing the immutable request.
+            if (plan.request.posterDigest) await readPosterSet(root, plan.request, controller.signal)
+            if (controller.signal.aborted) throw new BlenderError('SNAPSHOT_CANCELLED', 'Snapshot planning was cancelled.')
+            assertProjectWriter(leaseDirectory)
+            await writeJson(root, `${requestPath(plan.exportId)}/plan.json`, prepared, () => assertProjectWriter(leaseDirectory))
+            plan = prepared; frozen = true
+          }
           running.status = { ...statusBase(plan), state: 'preparing', phase: 'preparing', writtenBytes: 0, verifiedBytes: 0 }
         }
         await this.archive({ projectRoot: root, exportId: plan.exportId, files: plan.files, signal: controller.signal,
@@ -319,8 +516,22 @@ export class EditableSnapshots {
         // and root identities; never scan or remove crash/unknown attempts.
         const partialPayloadRemoved = await cleanFailedPayload(root, plan.exportId, cause).catch(() => false)
         // Another process may have won the non-overwriting publication race.
-        const ready = await this.ready(root, plan).catch(() => null)
-        if (ready) running.status = ready
+        const ready = readyFreshnessFailed ? null : await this.ready(root, plan).catch(() => null)
+        if (ready && plan.request.posterSelection) {
+          try { await this.verifySelectedPosterFreshness(root, plan, controller.signal); running.status = ready }
+          catch (freshnessError) {
+            const error = errorFor(freshnessError)
+            running.status = { ...running.status, state: error.code === 'SNAPSHOT_CANCELLED' ? 'cancelled' : 'failed',
+              error: { code: error.code, message: error.message } }
+          }
+        } else if (ready && plan.request.posterDigest) {
+          try { await this.verifyPosterSetFreshness(root, plan.request, controller.signal); running.status = ready }
+          catch (freshnessError) {
+            const error = errorFor(freshnessError)
+            running.status = { ...running.status, state: error.code === 'SNAPSHOT_CANCELLED' ? 'cancelled' : 'failed',
+              error: { code: error.code, message: error.message } }
+          }
+        } else if (ready) running.status = ready
         else {
           const error = errorFor(cause)
           running.status = { ...running.status, state: error.code === 'SNAPSHOT_CANCELLED' ? 'cancelled' : 'failed',
@@ -416,38 +627,12 @@ export class EditableSnapshots {
   }
   /** Download only the exact frame recorded at publication, never a mutable output alias. */
   async openFrame({ projectId, jobId, frame, revision, sha256, expectedStoreIdentity, signal }) {
-    if (!/^[a-f0-9]{64}$/.test(expectedStoreIdentity ?? '') || !/^[a-f0-9]{64}$/.test(sha256 ?? '')
-      || !/^r[0-9]{4,}$/.test(revision ?? '') || !/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,95}$/.test(jobId ?? '')
-      || !/^[1-9][0-9]{0,5}$/.test(String(frame ?? '')))
+    if (!SHA_RE.test(expectedStoreIdentity ?? ''))
       fail('SNAPSHOT_REQUEST_INVALID', 'A frame download requires the displayed store, revision, job, frame and SHA256.')
     this.assertStore(expectedStoreIdentity)
-    const number = Number(frame), root = this.root(projectId)
-    try {
-      const job = (await snapshotJson(root, `renders/${jobId}/job.json`, 8 * 1024 ** 2, signal)).value
-      const manifest = (await snapshotJson(root, `renders/${jobId}/manifest.json`, 8 * 1024 ** 2, signal)).value
-      const sources = (await snapshotJson(root, `renders/${jobId}/frame-sources.json`, 16 * 1024 ** 2, signal)).value
-      const frames = manifest.render?.provenance?.frames
-      const matches = Array.isArray(frames) ? frames.filter(item => item?.frame === number) : []
-      const binding = sources.frames?.[String(number)]
-      if (job.projectId !== projectId || job.jobId !== jobId || job.revisionId !== revision || job.status !== 'completed'
-        || job.filePrefix !== 'frame_' || job.filePadding !== 4 || !Number.isSafeInteger(job.frameStart) || !Number.isSafeInteger(job.frameEnd)
-        || number < job.frameStart || number > job.frameEnd || job.delivery?.verified !== true
-        || manifest.projectId !== projectId || manifest.jobId !== jobId || manifest.revisionId !== revision
-        || !/^[a-f0-9]{64}$/.test(job.sceneSpecDigest ?? '') || manifest.source?.sceneSpecDigest !== job.sceneSpecDigest
-        || sources.schemaVersion !== 'deepblend.frame-sources/v1' || sources.projectId !== projectId || sources.jobId !== jobId || sources.revisionId !== revision
-        || matches.length !== 1 || matches[0].sha256 !== sha256 || matches[0].sourceId !== binding?.sourceId
-        || binding?.sha256 !== sha256 || sources.sources?.[binding.sourceId]?.id !== binding.sourceId
-        || sources.sources?.[binding.sourceId]?.revisionId !== revision || !Number.isSafeInteger(binding.stat?.bytes) || binding.stat.bytes < 1
-        || (job.deliveryKind === 'still' && (job.frameStart !== job.frameEnd || job.delivery?.kind !== 'still'
-          || manifest.schemaVersion !== 'deepblend.still-delivery/v1' || manifest.image?.frame !== number
-          || manifest.image?.sha256 !== sha256 || manifest.image?.bytes !== binding.stat.bytes
-          || manifest.image?.width !== job.renderConfig?.resolution?.[0] || manifest.image?.height !== job.renderConfig?.resolution?.[1]
-          || job.delivery.image?.frame !== number || job.delivery.image?.sha256 !== sha256 || job.delivery.image?.bytes !== binding.stat.bytes
-          || job.delivery.image?.width !== manifest.image?.width || job.delivery.image?.height !== manifest.image?.height)))
-        fail('SNAPSHOT_FRAME_CONFLICT', 'The frame no longer matches the selected project, revision and render. Refresh the workbench.')
-      const file = await openSnapshotFile(root, `renders/${jobId}/frames/frame_${String(number).padStart(4, '0')}.png`, { bytes: binding.stat.bytes, sha256 }, { signal })
-      return { ...file, filename: `deepblend-${revision}-${jobId}-frame-${number}-${sha256.slice(0, 12)}.png`, contentType: 'image/png' }
-    } catch (error) { throw errorFor(error) }
+    const root = this.root(projectId)
+    try { return await openVerifiedFrame(root, { projectId, jobId, frame, revision, sha256, signal }) }
+    catch (error) { throw errorFor(error) }
   }
   async dispose() {
     this.disposed = true; this.controller.abort()
