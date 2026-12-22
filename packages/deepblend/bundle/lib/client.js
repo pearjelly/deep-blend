@@ -1183,6 +1183,21 @@ window.__ModuleLoader__.load({
       'poster.themeDark': '深色暗调 Dark',
       'poster.themeLight': '浅色明亮 Light',
       'poster.accentColor': '强调色 (Hex)',
+      'poster.accentPlaceholder': '默认 #D4A853',
+      'poster.imageFit': '底图适配',
+      'poster.fitCover': '裁切填满 Cover',
+      'poster.fitContain': '完整显示 Contain',
+      'poster.safeMargin': '安全边距比例',
+      'poster.scrimOpacity': '遮罩浓度（留空自动）',
+      'poster.scrimPlaceholder': '自动 (0–1)',
+      'poster.scrimExplicitHint': '留空时按标题区域局部亮度自动增强遮罩；填写 0–1 数值则严格保留显式值。',
+      'poster.showSafeGuides': '显示安全框辅助线',
+      'poster.cropWarningSingle': '裁切预警：当前 {srcW}×{srcH} 以 cover 适配 {ratio} 会丢弃约 {pct}% {axis}（建议改为 contain 或渲染匹配画幅的源帧）。',
+      'poster.cropWarningBatch': '批量裁切预警（cover）：{items}。',
+      'poster.cropAxisHorizontal': '宽度',
+      'poster.cropAxisVertical': '高度',
+      'poster.useContain': '改用完整显示 (contain)',
+      'poster.warningsLine': '提醒：{items}',
       'poster.headline': '主标题',
       'poster.headlinePlaceholder': '输入主标题（支持中英文）',
       'poster.subheadline': '副标题',
@@ -2278,6 +2293,21 @@ window.__ModuleLoader__.load({
       'poster.themeDark': 'Dark',
       'poster.themeLight': 'Light',
       'poster.accentColor': 'Accent color (Hex)',
+      'poster.accentPlaceholder': 'Default #D4A853',
+      'poster.imageFit': 'Image fit',
+      'poster.fitCover': 'Fill & crop (cover)',
+      'poster.fitContain': 'Fit whole frame (contain)',
+      'poster.safeMargin': 'Safe margin ratio',
+      'poster.scrimOpacity': 'Scrim opacity (blank = auto)',
+      'poster.scrimPlaceholder': 'Auto (0–1)',
+      'poster.scrimExplicitHint': 'Blank adapts scrim strength to local title brightness; enter 0–1 to enforce an explicit opacity.',
+      'poster.showSafeGuides': 'Show safe-margin guides',
+      'poster.cropWarningSingle': 'Crop warning: cover fit crops ~{pct}% of the source {axis} ({srcW}×{srcH} → {ratio}). Consider contain or a matched-aspect source frame.',
+      'poster.cropWarningBatch': 'Batch crop warning (cover): {items}.',
+      'poster.cropAxisHorizontal': 'width',
+      'poster.cropAxisVertical': 'height',
+      'poster.useContain': 'Switch to contain',
+      'poster.warningsLine': 'Warnings: {items}',
       'poster.headline': 'Headline',
       'poster.headlinePlaceholder': 'Enter headline (English or CJK)',
       'poster.subheadline': 'Subheadline',
@@ -4493,6 +4523,61 @@ window.__ModuleLoader__.load({
       'poster-9x16': '9:16',
       'poster-16x9': '16:9',
       'poster-1x1': '1:1',
+    }
+    const POSTER_SIZE_DIMENSIONS = {
+      'poster-3x4': [1800, 2400],
+      'poster-9x16': [1440, 2560],
+      'poster-16x9': [2560, 1440],
+      'poster-1x1': [2048, 2048],
+    }
+    const POSTER_DEFAULT_SCRIM = {
+      'editorial-minimal': 0.52,
+      'product-hero': 0.62,
+      'architectural-split': 0.16,
+      'social-vertical': 0.56,
+    }
+    function posterImageBoxSize(sizePreset, template) {
+      const dims = POSTER_SIZE_DIMENSIONS[sizePreset]
+      if (!dims) return null
+      const [width, height] = dims
+      if (template !== 'architectural-split') return [width, height]
+      const minDim = Math.min(width, height)
+      if (width > height) {
+        const splitX = Math.round(width * 0.62)
+        const framePad = Math.round(minDim * 0.036)
+        return [splitX - framePad * 2, height - framePad * 2]
+      }
+      const splitY = Math.round(height * 0.70)
+      const framePad = Math.round(minDim * 0.034)
+      return [width - framePad * 2, splitY - framePad * 2]
+    }
+    function computePosterCropWarning(source, sizePreset, imageFit, template) {
+      if (imageFit !== 'cover') return null
+      const srcW = Number(source?.width)
+      const srcH = Number(source?.height)
+      const box = posterImageBoxSize(sizePreset, template)
+      if (!Number.isFinite(srcW) || srcW <= 0 || !Number.isFinite(srcH) || srcH <= 0 || !box) return null
+      const [dstW, dstH] = box
+      const srcAspect = srcW / srcH
+      const dstAspect = dstW / dstH
+      if (Math.abs(srcAspect - dstAspect) < 1e-6) return null
+      const axis = srcAspect > dstAspect ? 'horizontal' : 'vertical'
+      const croppedFraction = axis === 'horizontal' ? Math.max(0, 1 - dstAspect / srcAspect) : Math.max(0, 1 - srcAspect / dstAspect)
+      if (croppedFraction <= 0.25) return null
+      return {
+        sizePreset,
+        ratio: POSTER_RATIO_LABELS[sizePreset] || sizePreset,
+        srcW,
+        srcH,
+        dstW,
+        dstH,
+        axis,
+        croppedPercent: Math.round(croppedFraction * 1000) / 10,
+      }
+    }
+    function formatPosterWarnings(warnings) {
+      if (!Array.isArray(warnings) || warnings.length === 0) return ''
+      return warnings.map(item => typeof item === 'string' ? item : `[${item.code || 'WARNING'}] ${item.message || ''}`).filter(Boolean).join(' · ')
     }
     function validPosterId(value) {
       return typeof value === 'string' && SNAPSHOT_POSTER_ID_RE.test(value)
@@ -7182,7 +7267,7 @@ window.__ModuleLoader__.load({
           const projectId = data.activeProjectId
           const pKey = posterContextKey(data)
           if (!projectId || !pKey || data.posterWork[pKey]?.busy) return
-          if (!['revision', 'sourcePath', 'sourceKey', 'posterId', 'sizePreset', 'template', 'themeMode', 'accentColor', 'headline', 'subheadline', 'eyebrow', 'badgesText', 'footer'].includes(field)) return
+          if (!['revision', 'sourcePath', 'sourceKey', 'posterId', 'sizePreset', 'template', 'themeMode', 'accentColor', 'scrimOpacity', 'imageFit', 'safeMargin', 'showSafeGuides', 'headline', 'subheadline', 'eyebrow', 'badgesText', 'footer'].includes(field)) return
           const current = posterDraftFor(data)
           const next = {
             ...current,
@@ -7228,6 +7313,12 @@ window.__ModuleLoader__.load({
           const matched = poster.source?.kind === 'render-frame' && poster.source.renderJobId && Number.isSafeInteger(poster.source.frame)
             ? sources.find(item => item.kind === 'still' && item.renderJobId === poster.source.renderJobId && item.frame === poster.source.frame)
             : (poster.source?.path ? sources.find(item => item.path === poster.source.path) : null)
+          const tpl = poster.template || current.template || 'editorial-minimal'
+          const defaultScrim = POSTER_DEFAULT_SCRIM[tpl]
+          const savedScrim = poster.theme?.scrimOpacity
+          const explicitScrim = typeof savedScrim === 'number' && Number.isFinite(savedScrim) && Math.abs(savedScrim - (defaultScrim ?? savedScrim)) > 1e-6
+            ? String(savedScrim)
+            : ''
           const next = {
             ...current,
             revision: rev,
@@ -7235,9 +7326,13 @@ window.__ModuleLoader__.load({
             sourcePath: matched ? '' : (poster.source?.kind === 'preview' ? (poster.source.path || '') : ''),
             posterId: '',
             sizePreset: poster.sizePreset || current.sizePreset || 'poster-3x4',
-            template: poster.template || current.template || 'editorial-minimal',
+            template: tpl,
             themeMode: ['auto', 'dark', 'light'].includes(poster.theme?.mode) ? poster.theme.mode : 'auto',
-            accentColor: poster.theme?.accentColor || current.accentColor || '#EAB308',
+            accentColor: poster.theme?.accentColor || '',
+            scrimOpacity: explicitScrim,
+            imageFit: ['cover', 'contain'].includes(poster.layout?.imageFit) ? poster.layout.imageFit : 'cover',
+            safeMargin: typeof poster.layout?.safeMargin === 'number' && Number.isFinite(poster.layout.safeMargin) ? String(poster.layout.safeMargin) : '0.065',
+            showSafeGuides: poster.layout?.showSafeGuides === true,
             headline: poster.content?.headline || '',
             subheadline: poster.content?.subheadline || '',
             eyebrow: poster.content?.eyebrow || '',
@@ -7282,7 +7377,14 @@ window.__ModuleLoader__.load({
           if (attemptGen !== posterGeneration || posterContextKey(data) !== pKey) return
           if (outcome.ok && outcome.payload?.poster) {
             const created = outcome.payload.poster
+            const warningsText = formatPosterWarnings(outcome.payload.warnings)
             const existing = (data.posters || []).filter(item => item.revision !== created.revision || item.posterId !== created.posterId)
+            const baseMsg = t('poster.created', {
+              preset: created.sizePreset,
+              width: created.width,
+              height: created.height,
+              path: created.path,
+            })
             set({
               posters: [created, ...existing],
               posterWork: {
@@ -7292,12 +7394,7 @@ window.__ModuleLoader__.load({
                   busy: false,
                   notice: {
                     ok: true,
-                    message: t('poster.created', {
-                      preset: created.sizePreset,
-                      width: created.width,
-                      height: created.height,
-                      path: created.path,
-                    }),
+                    message: warningsText ? `${baseMsg} ${t('poster.warningsLine', { items: warningsText })}` : baseMsg,
                   },
                 },
               },
@@ -7378,6 +7475,7 @@ window.__ModuleLoader__.load({
                 posterId: created.posterId,
                 width: created.width,
                 height: created.height,
+                warnings: Array.isArray(outcome.payload.warnings) ? outcome.payload.warnings : [],
                 error: null,
               }
             } else {
@@ -7417,6 +7515,7 @@ window.__ModuleLoader__.load({
               posterId: created.posterId,
               width: created.width,
               height: created.height,
+              warnings: Array.isArray(outcome.payload.warnings) ? outcome.payload.warnings : [],
               error: null,
             }
             set({
@@ -9242,9 +9341,19 @@ window.__ModuleLoader__.load({
         .filter(Boolean)
         .slice(0, 4)
       const accent = String(draft.accentColor || '').trim()
+      const rawScrim = String(draft.scrimOpacity ?? '').trim()
+      const parsedScrim = rawScrim === '' ? null : Number(rawScrim)
       const theme = {
         mode: ['auto', 'dark', 'light'].includes(draft.themeMode) ? draft.themeMode : 'auto',
         ...(/^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(accent) ? { accentColor: accent } : {}),
+        ...(parsedScrim !== null && Number.isFinite(parsedScrim) && parsedScrim >= 0 && parsedScrim <= 1 ? { scrimOpacity: parsedScrim } : {}),
+      }
+      const rawMargin = String(draft.safeMargin ?? '').trim()
+      const parsedMargin = rawMargin === '' ? null : Number(rawMargin)
+      const layout = {
+        imageFit: ['cover', 'contain'].includes(draft.imageFit) ? draft.imageFit : 'cover',
+        ...(parsedMargin !== null && Number.isFinite(parsedMargin) && parsedMargin >= 0.02 && parsedMargin <= 0.2 ? { safeMargin: parsedMargin } : {}),
+        showSafeGuides: draft.showSafeGuides === true,
       }
       const posterId = includePosterId ? String(draft.posterId || '').trim() : ''
       return {
@@ -9261,6 +9370,7 @@ window.__ModuleLoader__.load({
           ...(badges.length ? { badges } : {}),
           ...(String(draft.footer || '').trim() ? { footer: String(draft.footer).trim() } : {}),
           theme,
+          layout,
         },
       }
     }
@@ -9281,10 +9391,14 @@ window.__ModuleLoader__.load({
           sizePreset: 'poster-3x4',
           template: 'editorial-minimal',
           themeMode: 'auto',
-          accentColor: '#EAB308',
+          accentColor: '',
+          scrimOpacity: '',
+          imageFit: 'cover',
+          safeMargin: '0.065',
+          showSafeGuides: false,
           headline: defaultHeadline,
           subheadline: '',
-          eyebrow: 'DEEPBLEND STUDIO',
+          eyebrow: '',
           badgesText: '',
           footer: '',
         }
@@ -9294,6 +9408,10 @@ window.__ModuleLoader__.load({
         sourcePath: '',
         posterId: '',
         batchPresets: ['poster-3x4', 'poster-16x9'],
+        scrimOpacity: '',
+        imageFit: 'cover',
+        safeMargin: '0.065',
+        showSafeGuides: false,
         ...saved,
         revision: saved.revision || defaultRevision,
       }
@@ -9408,6 +9526,11 @@ window.__ModuleLoader__.load({
       const batchPresets = Array.isArray(draft.batchPresets) ? draft.batchPresets.filter(id => Boolean(POSTER_RATIO_LABELS[id])) : []
       const batchItems = Array.isArray(work.batchItems) ? work.batchItems : []
       const allRatioPresets = ['poster-3x4', 'poster-16x9', 'poster-9x16', 'poster-1x1']
+      const imageFitValue = ['cover', 'contain'].includes(draft.imageFit) ? draft.imageFit : 'cover'
+      const singleCropWarning = computePosterCropWarning(selectedSource, draft.sizePreset || 'poster-3x4', imageFitValue, draft.template || 'editorial-minimal')
+      const batchCropWarnings = batchPresets
+        .map(preset => computePosterCropWarning(selectedSource, preset, imageFitValue, draft.template || 'editorial-minimal'))
+        .filter(Boolean)
 
       return el('section', { className: 'db-card', 'data-poster-studio': projectId },
         el('h4', null, t('poster.title')),
@@ -9482,12 +9605,49 @@ window.__ModuleLoader__.load({
             el('option', { value: 'light' }, t('poster.themeLight')))),
           el('label', { className: 'db-field', style: { flex: '0 1 130px' } }, t('poster.accentColor'),
             el('input', { className: 'db-input db-mono', 'data-field': 'poster-accent-color', value: draft.accentColor, maxLength: 7,
-              disabled: !supported || busy, onChange: event => actions.setPosterField('accentColor', event.target.value) })),
+              placeholder: t('poster.accentPlaceholder'), disabled: !supported || busy,
+              onChange: event => actions.setPosterField('accentColor', event.target.value) })),
           el('label', { className: 'db-field', style: { flex: '1 1 220px' } }, t('poster.posterId'),
             el('input', { className: 'db-input db-mono', 'data-field': 'poster-id', value: draft.posterId || '', maxLength: 64,
               placeholder: t('poster.posterIdPlaceholder'), disabled: !supported || busy,
               onChange: event => actions.setPosterField('posterId', event.target.value) })),
         ),
+        el('div', { className: 'db-inline', style: { flexWrap: 'wrap', alignItems: 'end', marginTop: '8px' } },
+          el('label', { className: 'db-field', style: { flex: '1 1 200px' } }, t('poster.imageFit'),
+            el('select', { className: 'db-input', 'data-field': 'poster-image-fit', value: imageFitValue, disabled: !supported || busy,
+              onChange: event => actions.setPosterField('imageFit', event.target.value) },
+            el('option', { value: 'cover' }, t('poster.fitCover')),
+            el('option', { value: 'contain' }, t('poster.fitContain')))),
+          el('label', { className: 'db-field', style: { flex: '0 1 140px' } }, t('poster.safeMargin'),
+            el('input', { className: 'db-input db-mono', type: 'number', min: '0.02', max: '0.2', step: '0.005',
+              'data-field': 'poster-safe-margin', value: draft.safeMargin ?? '0.065', disabled: !supported || busy,
+              onChange: event => actions.setPosterField('safeMargin', event.target.value) })),
+          el('label', { className: 'db-field', style: { flex: '1 1 170px' } }, t('poster.scrimOpacity'),
+            el('input', { className: 'db-input db-mono', type: 'number', min: '0', max: '1', step: '0.02',
+              'data-field': 'poster-scrim-opacity', value: draft.scrimOpacity ?? '', placeholder: t('poster.scrimPlaceholder'),
+              disabled: !supported || busy, onChange: event => actions.setPosterField('scrimOpacity', event.target.value) })),
+          el('label', { className: 'db-inline', style: { flex: '1 1 180px', paddingBottom: '6px' } },
+            el('input', { type: 'checkbox', 'data-field': 'poster-show-safe-guides', checked: draft.showSafeGuides === true,
+              disabled: !supported || busy, onChange: event => actions.setPosterField('showSafeGuides', event.target.checked) }),
+            el('span', null, t('poster.showSafeGuides'))),
+        ),
+        el('p', { className: 'db-muted', style: { marginTop: '4px', marginBottom: 0, fontSize: '12px' } }, t('poster.scrimExplicitHint')),
+        singleCropWarning || batchCropWarnings.length > 0 ? el('div', {
+          className: 'db-poster-source-note', 'data-poster-crop-warning': 'high', role: 'status',
+          style: { borderLeft: '3px solid var(--db-warn, #d97706)' },
+        },
+        singleCropWarning ? el('p', { className: 'db-error', style: { margin: '0 0 4px' } }, t('poster.cropWarningSingle', {
+          srcW: singleCropWarning.srcW,
+          srcH: singleCropWarning.srcH,
+          ratio: singleCropWarning.ratio,
+          pct: singleCropWarning.croppedPercent,
+          axis: singleCropWarning.axis === 'horizontal' ? t('poster.cropAxisHorizontal') : t('poster.cropAxisVertical'),
+        })) : null,
+        batchCropWarnings.length > 0 ? el('p', { className: 'db-error', style: { margin: '0 0 6px' } }, t('poster.cropWarningBatch', {
+          items: batchCropWarnings.map(w => `${w.ratio} (-${w.croppedPercent}% ${w.axis === 'horizontal' ? t('poster.cropAxisHorizontal') : t('poster.cropAxisVertical')})`).join(', '),
+        })) : null,
+        Button({ action: 'poster-use-contain', disabled: !supported || busy,
+          onClick: () => actions.setPosterField('imageFit', 'contain'), children: t('poster.useContain') })) : null,
         overwriting ? el('p', { className: 'db-error', 'data-poster-overwrite-warning': typedPosterId, style: { marginTop: '6px' } },
           t('poster.overwriteWarning', { posterId: typedPosterId })) : null,
         el('div', { className: 'db-inline', style: { marginTop: '10px', flexWrap: 'wrap' } },
@@ -9512,7 +9672,11 @@ window.__ModuleLoader__.load({
           el('span', null, el('strong', null, posterRatioShortLabel(item.sizePreset)), ' · ',
             item.status === 'succeeded' ? Badge({ tone: 'ok', children: t('poster.batchSucceeded', { posterId: item.posterId, width: item.width, height: item.height }) })
               : item.status === 'failed' ? Badge({ tone: 'bad', children: t('poster.batchFailed', { error: item.error }) })
-                : item.status === 'composing' ? t('poster.batchComposing') : t('poster.batchPending')),
+                : item.status === 'composing' ? t('poster.batchComposing') : t('poster.batchPending'),
+            item.status === 'succeeded' && Array.isArray(item.warnings) && item.warnings.length > 0
+              ? el('span', { className: 'db-muted', 'data-poster-batch-warnings': item.sizePreset, style: { display: 'block', fontSize: '11px', marginTop: '2px' } },
+                t('poster.warningsLine', { items: formatPosterWarnings(item.warnings) }))
+              : null),
           item.status === 'failed' ? Button({ action: `retry-poster-batch:${item.sizePreset}`, disabled: !supported || busy,
             onClick: () => actions.retryPosterBatchItem(item.sizePreset), children: t('poster.batchRetry') }) : null))) : null),
         work.notice ? Notice(work.notice, { marginTop: '8px' }) : null,

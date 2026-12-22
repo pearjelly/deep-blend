@@ -825,7 +825,7 @@ function posterCompose(ctx) {
           text: renderSuccess(
             `Composed ${poster?.sizePreset ?? 'poster'} (${poster?.width ?? '?'}×${poster?.height ?? '?'}) for ${data.projectId} @ ${data.revision}.`,
             data,
-            { notes: composeNotes, warnings: canonicalWarnings },
+            { notes: composeNotes, warnings: [...(data.warnings ?? []), ...canonicalWarnings] },
           ),
           data,
         }

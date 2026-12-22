@@ -1,0 +1,40 @@
+{
+  "schemaVersion": "deepblend.poster-framing-example/v1",
+  "note": "Non-destructive framing profile applied on a project copy without modifying pinned built-in recipes or original hero cameras.",
+  "profiles": {
+    "metal-lamp": {
+      "recipeId": "deepblend.metal-lamp",
+      "recipeVersion": "2.3.0",
+      "targetAspectRatio": "16:9",
+      "wideProfiles": {
+        "preview": [640, 360],
+        "final": [1280, 720]
+      },
+      "stillPreset": "still-2560x1440",
+      "cameraFit": {
+        "sourceCameraId": "hero",
+        "fittedCameraId": "poster-fit-all",
+        "frame": 1,
+        "margin": 0.14,
+        "excludeEntityIds": ["studio-floor"]
+      },
+      "posterDefaults": {
+        "template": "product-hero",
+        "landscape": { "sizePreset": "poster-16x9", "imageFit": "cover" },
+        "portrait": { "sizePreset": "poster-3x4", "imageFit": "contain" }
+      }
+    },
+    "modular-speaker": {
+      "recipeId": "deepblend.modular-speaker",
+      "recipeVersion": "2.2.0",
+      "targetAspectRatio": "16:9",
+      "stillPreset": "still-2560x1440",
+      "renderCameraId": "hero",
+      "posterDefaults": {
+        "template": "product-hero",
+        "landscape": { "sizePreset": "poster-16x9", "imageFit": "cover" },
+        "portrait": { "sizePreset": "poster-3x4", "imageFit": "contain" }
+      }
+    }
+  }
+}
