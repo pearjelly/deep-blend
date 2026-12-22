@@ -1090,12 +1090,83 @@ window.__ModuleLoader__.load({
       'settings.value.smokePass': '通过（{engine}，{bytes} 字节）',
       'settings.value.smokeFail': '失败',
       'settings.value.smokeFailReason': '失败：{error}',
-      'snapshot.includePosters': '附带本版本已合成的海报 PNG（若有）',
+      'snapshot.posterModeLabel': '海报附带方式',
+      'snapshot.posterModeNone': '不附海报',
+      'snapshot.posterModeAll': '本版全部',
+      'snapshot.posterModeSelected': '只附所选',
+      'snapshot.posterAllWarning': '含全部旧稿，历史底图未逐张重验。如需剔除旧稿，请先留存旧包，再改用“只附所选”明确勾选正确稿件，或按原 ID 覆写并核对全部稿件。',
+      'snapshot.selectionUpgrade': '当前 Host 不支持选稿打包，请升级并重启 Host。不会退回全量打包。',
+      'snapshot.selectionHint': '仅勾选本版本来自已核验静帧任务的海报（1–16 张，默认不勾选）。新增未选稿不会影响本次导出。',
+      'snapshot.selectionEmpty': '请至少勾选 1 张有效海报后再准备下载。',
+      'snapshot.selectionNoPosters': '当前版本暂无已保存的海报。请先在“任务”页的海报工坊使用已核验静帧生成。',
+      'snapshot.selectionConfirmTitle': '已确认选稿（{count} / 16 张 · {revision}）',
+      'snapshot.selectionItemSource': '来源：{jobId} · 第 {frame} 帧 · {camera} · {width}×{height}',
+      'snapshot.selectionItemMeta': '{posterId} · {ratio}（{width}×{height}） · {revision}',
+      'snapshot.selectionItemDigests': '规格 {spec} · PNG {sha}',
+      'snapshot.selectionReasonPreview': '仅试排预览，不可用于选稿正式交付',
+      'snapshot.selectionReasonMissingSource': '缺少已核验静帧任务来源，不可选',
+      'snapshot.selectionReasonUnverified': '静帧任务未核验或与版本/机位/尺寸不符，不可选',
+      'snapshot.selectionReasonMissingDigest': '缺少规格摘要，请升级并重启 Host',
+      'snapshot.selectionReasonInvalidId': '海报 ID 不符合选稿规则',
+      'snapshot.selectionReasonWrongRevision': '来源不属于当前版本',
+      'snapshot.selectionStale': '{posterId} 已在外部被修改或覆盖；请移除或明确替换为最新版后再准备。',
+      'snapshot.selectionMissing': '{posterId} 已不在当前版本画廊中；请取消勾选或刷新后重试。',
+      'snapshot.selectionInvalidSelected': '{posterId} 来源无效或未核验；请取消勾选后再准备。',
+      'snapshot.selectionReplace': '替换为最新版',
+      'snapshot.selectionBlocked': '存在缺失、过期或来源无效的已选海报，已禁用准备。',
+      'snapshot.selectionLimit': '已达到 16 张上限。',
+      'snapshot.includedTitle': '本包固定海报清单（{count} 张 · {exportId}）',
+      'snapshot.includedDigest': '选稿摘要 {digest} · 包摘要 {archive}',
+      'snapshot.previousTitle': '上一次成功导出的 ZIP（旧包）',
+      'snapshot.previousMeta': '{exportId} · {revision} · {bytes} · SHA {sha}',
+      'snapshot.previousCheck': '检查旧包',
+      'snapshot.previousCheckFailed': '暂时无法重新核对旧包回执，已保留原编号 {exportId}。',
+      'snapshot.receiptTitle': '可复制回执（请求与导出编号）',
+      'snapshot.copyReceipt': '复制回执',
+      'snapshot.copiedReceipt': '已复制回执。',
+      'snapshot.copyFailed': '无法自动复制，请手动选择上方文本框复制。',
+      'snapshot.sourceChanged': '所选海报或底图已变化，本次准备已拒绝，未退回全量。请刷新后重新确认选稿。',
+      'snapshot.unverifiedSource': '所选海报缺少已核验静帧来源，请重新渲染静帧或另存海报后重选。',
+      'snapshot.metadataInvalid': '海报索引或元数据不一致，本次准备已拒绝。',
+      'snapshot.requestConflict': '当前请求编号已绑定其他版本或选稿集合，请重新准备新副本。',
+      'snapshot.busy': '另一进程正在处理此导出请求，请稍后重试原请求。',
+      'snapshot.ratio3x4Short': '3:4 竖版',
+      'snapshot.ratio9x16Short': '9:16 竖屏',
+      'snapshot.ratio16x9Short': '16:9 横版',
+      'snapshot.ratio1x1Short': '1:1 方形',
       'poster.title': '商业海报工坊（原生 SVG + Sharp）',
       'poster.hint': '从当前或历史版本的 3D 预览或渲染成品直接排版输出多比例商业海报，无需重启 Blender。',
       'poster.unsupported': '当前 Host 服务尚未启用海报合成能力，请升级或重启后使用。',
       'poster.source': '底图来源',
       'poster.sourceAuto': '自动选择本版本最新预览或渲染图',
+      'poster.sourceStillOption': '[静帧] {jobId} · {revision} · {camera} · f{frame} · {width}×{height}',
+      'poster.sourcePreviewOption': '[仅试排] 预览 · {revision} · {camera} · f{frame} · {width}×{height}',
+      'poster.sourceAutoNote': '自动选择可能命中预览图（仅试排）。正式交付请明确选择上方已核验静帧任务。',
+      'poster.previewTrialWarning': '仅试排：预览底图不可用于选稿正式交付，请选择已核验静帧任务。',
+      'poster.stillVerifiedNote': '已核验静帧来源：{jobId} · {revision} · {camera} · 第 {frame} 帧 · {width}×{height}',
+      'poster.sourceUnknown': '来源待确认',
+      'poster.posterId': '海报 ID（可选，用于另存或覆写）',
+      'poster.posterIdPlaceholder': '留空自动新建 ID；填新 ID 为另存',
+      'poster.overwriteWarning': '将覆盖当前版本已有海报 {posterId}（旧单图下载链接可能失效；已导出旧 ZIP 不受影响）。',
+      'poster.batchTitle': '共用文案一次生成多比例（横竖配对）',
+      'poster.batchHint': '勾选需要的画幅，使用上方同一份文案与底图各生成一张独立海报（不覆盖既有 ID）。单项失败可单独重试。',
+      'poster.batchCompose': '生成所选比例（{count}）',
+      'poster.batchRetry': '重试此项',
+      'poster.batchPending': '等待中…',
+      'poster.batchComposing': '合成中…',
+      'poster.batchSucceeded': '已生成 {posterId}（{width}×{height}）',
+      'poster.batchFailed': '失败：{error}',
+      'poster.batchEmpty': '请至少勾选一个画幅比例。',
+      'poster.batchNoStillNote': '当前底图不是已核验静帧，生成结果仅作试排。',
+      'poster.retrySingle': '重试生成',
+      'poster.saveAs': '作为新版另存',
+      'poster.saveAsNotice': '已载入 {posterId} 的文案与来源（ID 已清空，生成时将保留原稿并另存新稿）。',
+      'poster.sourceBadgeStill': '静帧 {jobId} · {camera} · f{frame} · {width}×{height}',
+      'poster.sourceBadgePreview': '仅试排（预览底图）',
+      'poster.sourceBadgeMissing': '来源未绑定',
+      'poster.digestLine': 'ID {posterId} · 规格 {spec} · PNG {sha}',
+      'poster.missingDigest': '旧 Host 未返回 specDigest，请升级重启后使用选稿交付。',
+      'poster.selectForExport': '去导出页选稿',
       'poster.revision': '目标版本',
       'poster.sizePreset': '画幅比例',
       'poster.ratio3x4': '3:4 竖版海报 (1800×2400)',
@@ -2114,12 +2185,83 @@ window.__ModuleLoader__.load({
       'settings.value.smokePass': 'Passed ({engine}, {bytes} bytes)',
       'settings.value.smokeFail': 'Failed',
       'settings.value.smokeFailReason': 'Failed: {error}',
-      'snapshot.includePosters': 'Include composed posters saved for this revision',
+      'snapshot.posterModeLabel': 'Posters to include',
+      'snapshot.posterModeNone': 'No posters',
+      'snapshot.posterModeAll': 'All in revision',
+      'snapshot.posterModeSelected': 'Selected only',
+      'snapshot.posterAllWarning': 'Includes all saved posters; historical source frames are not re-verified individually. To exclude an outdated poster, keep the old ZIP and use Selected only, or overwrite the original ID and review every poster.',
+      'snapshot.selectionUpgrade': 'The running Host does not support selected-poster exports. Update and restart the Host. Full-set export will not be used as a fallback.',
+      'snapshot.selectionHint': 'Select 1–16 posters from verified still render jobs on this revision (none selected by default). Adding unselected posters will not affect this export.',
+      'snapshot.selectionEmpty': 'Select at least one valid poster before preparing the download.',
+      'snapshot.selectionNoPosters': 'No composed posters on this revision yet. Create posters from a verified still render in Poster Studio under Jobs first.',
+      'snapshot.selectionConfirmTitle': 'Confirmed selection ({count} / 16 · {revision})',
+      'snapshot.selectionItemSource': 'Source: {jobId} · frame {frame} · {camera} · {width}×{height}',
+      'snapshot.selectionItemMeta': '{posterId} · {ratio} ({width}×{height}) · {revision}',
+      'snapshot.selectionItemDigests': 'Spec {spec} · PNG {sha}',
+      'snapshot.selectionReasonPreview': 'Trial preview only — cannot be used for selected-poster delivery',
+      'snapshot.selectionReasonMissingSource': 'Missing verified still render source — unavailable',
+      'snapshot.selectionReasonUnverified': 'Still render is unverified or does not match revision, camera or dimensions',
+      'snapshot.selectionReasonMissingDigest': 'Missing specDigest — update and restart Host',
+      'snapshot.selectionReasonInvalidId': 'Invalid poster ID for selection',
+      'snapshot.selectionReasonWrongRevision': 'Source belongs to another revision',
+      'snapshot.selectionStale': '{posterId} was updated externally; remove it or explicitly replace it with the latest version before preparing.',
+      'snapshot.selectionMissing': '{posterId} is no longer available in this revision; deselect it or refresh and retry.',
+      'snapshot.selectionInvalidSelected': '{posterId} has an invalid or unverified source; deselect it before preparing.',
+      'snapshot.selectionReplace': 'Replace with latest',
+      'snapshot.selectionBlocked': 'Preparation is disabled because a selected poster is missing, outdated or unverified.',
+      'snapshot.selectionLimit': 'Maximum of 16 selected posters reached.',
+      'snapshot.includedTitle': 'Included posters in this package ({count} · {exportId})',
+      'snapshot.includedDigest': 'Selection {digest} · Archive {archive}',
+      'snapshot.previousTitle': 'Last ready ZIP (previous package)',
+      'snapshot.previousMeta': '{exportId} · {revision} · {bytes} · SHA {sha}',
+      'snapshot.previousCheck': 'Recheck previous',
+      'snapshot.previousCheckFailed': 'Could not recheck the previous package receipt; retained {exportId}.',
+      'snapshot.receiptTitle': 'Copyable receipt (request & export IDs)',
+      'snapshot.copyReceipt': 'Copy receipt',
+      'snapshot.copiedReceipt': 'Receipt copied.',
+      'snapshot.copyFailed': 'Could not copy automatically; select and copy the text box above.',
+      'snapshot.sourceChanged': 'The selected poster or source frame changed; preparation was refused without falling back to all posters. Refresh and reconfirm your selection.',
+      'snapshot.unverifiedSource': 'A selected poster lacks a verified still render source; re-render the still or save a new poster and reselect.',
+      'snapshot.metadataInvalid': 'Poster index or metadata is invalid; preparation was refused.',
+      'snapshot.requestConflict': 'This request ID is already bound to a different revision or selection; prepare a new copy.',
+      'snapshot.busy': 'Another Host writer is handling this export request; retry the same request shortly.',
+      'snapshot.ratio3x4Short': '3:4 Portrait',
+      'snapshot.ratio9x16Short': '9:16 Vertical',
+      'snapshot.ratio16x9Short': '16:9 Landscape',
+      'snapshot.ratio1x1Short': '1:1 Square',
       'poster.title': 'Poster Studio (Native SVG + Sharp)',
       'poster.hint': 'Compose multi-ratio commercial posters from a saved 3D preview or render frame without relaunching Blender.',
       'poster.unsupported': 'Poster composition requires a newer Host service; restart to enable it.',
       'poster.source': 'Source render',
       'poster.sourceAuto': 'Latest saved preview or render on revision',
+      'poster.sourceStillOption': '[Still] {jobId} · {revision} · {camera} · f{frame} · {width}×{height}',
+      'poster.sourcePreviewOption': '[Trial only] Preview · {revision} · {camera} · f{frame} · {width}×{height}',
+      'poster.sourceAutoNote': 'Auto-select may pick a preview (trial only). For final delivery, explicitly select a verified still render above.',
+      'poster.previewTrialWarning': 'Trial only: preview sources cannot be used for selected-poster delivery. Choose a verified still render job.',
+      'poster.stillVerifiedNote': 'Verified still source: {jobId} · {revision} · {camera} · frame {frame} · {width}×{height}',
+      'poster.sourceUnknown': 'Source unavailable',
+      'poster.posterId': 'Poster ID (optional, for save-as or overwrite)',
+      'poster.posterIdPlaceholder': 'Blank auto-creates a new ID; new value saves a copy',
+      'poster.overwriteWarning': 'Will overwrite existing poster {posterId} on this revision (old single-image links may stop working; previously exported ZIPs stay intact).',
+      'poster.batchTitle': 'Compose multiple ratios with shared copy',
+      'poster.batchHint': 'Check the desired aspect ratios to compose separate posters from the copy and source above without overwriting existing IDs. Failed items retry individually.',
+      'poster.batchCompose': 'Compose selected ratios ({count})',
+      'poster.batchRetry': 'Retry item',
+      'poster.batchPending': 'Pending…',
+      'poster.batchComposing': 'Composing…',
+      'poster.batchSucceeded': 'Created {posterId} ({width}×{height})',
+      'poster.batchFailed': 'Failed: {error}',
+      'poster.batchEmpty': 'Select at least one aspect ratio.',
+      'poster.batchNoStillNote': 'Current source is not a verified still; output will be trial-only.',
+      'poster.retrySingle': 'Retry compose',
+      'poster.saveAs': 'Save as new copy',
+      'poster.saveAsNotice': 'Loaded copy and source from {posterId} (ID cleared so composing keeps the original and saves a new copy).',
+      'poster.sourceBadgeStill': 'Still {jobId} · {camera} · f{frame} · {width}×{height}',
+      'poster.sourceBadgePreview': 'Trial only (preview source)',
+      'poster.sourceBadgeMissing': 'Source unbound',
+      'poster.digestLine': 'ID {posterId} · Spec {spec} · PNG {sha}',
+      'poster.missingDigest': 'Older Host did not return specDigest; update and restart before using selected-poster delivery.',
+      'poster.selectForExport': 'Select for export',
       'poster.revision': 'Revision',
       'poster.sizePreset': 'Aspect ratio',
       'poster.ratio3x4': '3:4 Poster (1800×2400)',
@@ -2961,6 +3103,36 @@ window.__ModuleLoader__.load({
 @container deepblend (max-width:760px){.db-head{flex-wrap:wrap;gap:10px}.db-project-switch{max-width:none}.db-head-actions{margin-left:0;width:100%;justify-content:flex-end}.db-head-actions>.db-btn:first-child{margin-right:auto}.db-nav{gap:8px;overflow-x:auto}.db-journey{flex:none}.db-nav button{padding:9px 12px;min-height:42px}.db-secondary-nav{margin-left:auto}.db-secondary-nav button{padding-inline:8px}.db-body{padding:16px}.db-lighttable{grid-template-columns:minmax(0,1fr);gap:28px}.db-lighttable-stage{position:static}.db-result-heading h2{font-size:19px}.db-result-mat{--db-result-image-height:max(220px,calc((100cqw - 32px) * .75));min-height:220px;height:auto;aspect-ratio:4/3}.db-result-image{max-height:none;min-height:0}.db-context-pane{max-height:none;overflow:visible;padding-right:0}.db-filmstrip{display:flex;overflow-x:auto;padding-bottom:6px}.db-film-frame{width:100px;flex:none}.db-project-create{padding:12px 0}.db-start-title{font-size:25px}.db-create-footer{grid-template-columns:minmax(0,1fr);padding:16px}.db-start-intro{font-size:13px}.db-project-list .db-list{grid-template-columns:minmax(0,1fr)}.db-lighttable--comparison .db-context-pane .db-grid{grid-template-columns:minmax(0,1fr)}}
 @media(pointer:coarse){.db-root .db-btn,.db-root .db-input,.db-nav button,.db-root summary{min-height:44px}}
 @media(prefers-reduced-motion:reduce){.db-root *{transition:none!important}}
+.db-poster-modes{display:flex;flex-wrap:wrap;gap:6px;border:1px solid var(--db-border,var(--dsw-alias-border-l1));border-radius:8px;padding:8px 10px;margin-top:12px;box-sizing:border-box;max-width:100%;min-width:0}
+.db-poster-modes legend{font-size:12px;font-weight:600;color:var(--db-subtle,var(--dsw-alias-label-secondary));padding:0 4px}
+.db-poster-mode-option{display:inline-flex;align-items:center;gap:5px;cursor:pointer;font-size:12px;padding:3px 6px;border-radius:6px;border:1px solid transparent;max-width:100%}
+.db-poster-mode-option[data-active=true]{background:var(--db-accent-soft,var(--dsw-alias-fill-l2));border-color:var(--db-accent,var(--dsw-alias-brand-primary))}
+.db-poster-mode-option[data-disabled=true]{opacity:.55;cursor:not-allowed}
+.db-poster-list{display:grid;gap:8px;margin-top:10px;min-width:0;max-width:100%}
+.db-poster-row{display:flex;align-items:flex-start;gap:8px;padding:9px;border:1px solid var(--db-border,var(--dsw-alias-border-l1));border-radius:8px;background:var(--db-surface,var(--dsw-alias-bg-layer-1));min-width:0;max-width:100%;box-sizing:border-box}
+.db-poster-row[data-state=stale],.db-poster-row[data-state=missing],.db-poster-row[data-state=invalid-source]{border-color:var(--db-bad,var(--dsw-alias-label-error,#d13438))}
+.db-poster-row-body{flex:1 1 auto;min-width:0;display:grid;gap:3px;overflow-wrap:anywhere}
+.db-poster-thumb{width:52px;height:52px;object-fit:contain;border-radius:6px;background:#111827;flex:0 0 52px}
+.db-snapshot-confirm{margin-top:12px;padding:10px;border:1px solid var(--db-border,var(--dsw-alias-border-l1));border-radius:8px;background:var(--db-fill,var(--dsw-alias-fill-l2));display:grid;gap:8px;box-sizing:border-box;max-width:100%;min-width:0;overflow-wrap:anywhere;word-break:break-word}
+.db-snapshot-confirm strong,.db-snapshot-confirm span,.db-snapshot-confirm li{min-width:0;max-width:100%;overflow-wrap:anywhere;word-break:break-word}
+.db-snapshot-confirm-grid{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));min-width:0}
+.db-snapshot-confirm-item{display:flex;align-items:center;gap:8px;min-width:0;padding:6px;border-radius:6px;background:var(--db-surface,var(--dsw-alias-bg-layer-1));border:1px solid var(--db-border,var(--dsw-alias-border-l1));overflow-wrap:anywhere;box-sizing:border-box}
+.db-snapshot-prev{margin-top:12px;padding:10px;border:1px dashed var(--db-border,var(--dsw-alias-border-l1));border-radius:8px;display:grid;gap:6px;overflow-wrap:anywhere;box-sizing:border-box;max-width:100%;min-width:0}
+.db-snapshot-receipt{margin-top:12px;padding:10px;border:1px solid var(--db-border,var(--dsw-alias-border-l1));border-radius:8px;display:grid;gap:6px;box-sizing:border-box;max-width:100%;min-width:0}
+.db-snapshot-receipt textarea{width:100%;box-sizing:border-box;min-height:82px;resize:vertical}
+.db-poster-batch{margin-top:12px;padding:10px;border:1px solid var(--db-border,var(--dsw-alias-border-l1));border-radius:8px;display:grid;gap:8px;box-sizing:border-box;max-width:100%;min-width:0;overflow-wrap:anywhere}
+.db-poster-batch-ratios{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.db-poster-batch-ratio{display:inline-flex;align-items:center;gap:6px;font-size:12px;min-width:0;cursor:pointer}
+.db-poster-batch-list{display:grid;gap:6px;min-width:0}
+.db-poster-batch-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;padding:6px 8px;border-radius:6px;background:var(--db-fill,var(--dsw-alias-fill-l2));overflow-wrap:anywhere;box-sizing:border-box;max-width:100%;min-width:0}
+.db-poster-batch-row .db-badge{white-space:normal;overflow-wrap:anywhere;max-width:100%;line-height:16px}
+.db-poster-source-note{margin-top:8px;padding:8px 10px;border-radius:6px;background:var(--db-fill,var(--dsw-alias-fill-l2));font-size:12px;overflow-wrap:anywhere;box-sizing:border-box;max-width:100%}
+[data-editable-snapshot]{box-sizing:border-box;max-width:100%;min-width:0}
+[data-editable-snapshot] select,[data-poster-studio] select,[data-poster-studio] input{max-width:100%;min-width:0;box-sizing:border-box}
+[data-editable-snapshot]>.db-inline{flex-wrap:wrap}
+[data-editable-snapshot] .db-field{min-width:0;max-width:100%}
+[data-poster-studio]{box-sizing:border-box;max-width:100%;min-width:0;overflow-wrap:anywhere}
+[data-poster-studio] .db-badge{white-space:normal;overflow-wrap:anywhere;max-width:100%;line-height:16px}
 
 `
 
@@ -4308,45 +4480,219 @@ window.__ModuleLoader__.load({
         },
       }
     }
+    const SNAPSHOT_POSTER_SELECTION_LIMIT = 16
+    const SNAPSHOT_POSTER_ID_RE = /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$/
+    const SNAPSHOT_POSTER_RESERVED_RE = /^(con|prn|aux|nul|com[1-9¹²³]|lpt[1-9¹²³])(?:\.|$)/iu
+    const SNAPSHOT_SHA_RE = /^[a-f0-9]{64}$/
+    const compareCodeUnits = (left, right) => (left < right ? -1 : left > right ? 1 : 0)
+    const posterContextKey = state => state.projectsRoot && state.storeIdentity && state.activeProjectId
+      ? JSON.stringify([state.projectsRoot, state.storeIdentity, state.activeProjectId])
+      : state.activeProjectId || null
+    const POSTER_RATIO_LABELS = {
+      'poster-3x4': '3:4',
+      'poster-9x16': '9:16',
+      'poster-16x9': '16:9',
+      'poster-1x1': '1:1',
+    }
+    function validPosterId(value) {
+      return typeof value === 'string' && SNAPSHOT_POSTER_ID_RE.test(value)
+        && !SNAPSHOT_POSTER_RESERVED_RE.test(value) && !/[ .]$/.test(value)
+    }
+    function validPosterSelectionItem(item) {
+      return Boolean(item && typeof item === 'object' && !Array.isArray(item)
+        && Object.keys(item).length === 3
+        && Object.hasOwn(item, 'posterId') && Object.hasOwn(item, 'specDigest') && Object.hasOwn(item, 'sha256')
+        && validPosterId(item.posterId)
+        && typeof item.specDigest === 'string' && SNAPSHOT_SHA_RE.test(item.specDigest)
+        && typeof item.sha256 === 'string' && SNAPSHOT_SHA_RE.test(item.sha256))
+    }
+    function normalizePosterSelection(selection) {
+      if (!Array.isArray(selection)) return []
+      return selection
+        .filter(item => item && typeof item === 'object')
+        .map(item => ({ posterId: item.posterId, specDigest: item.specDigest, sha256: item.sha256 }))
+        .sort((left, right) => compareCodeUnits(String(left.posterId || ''), String(right.posterId || '')))
+    }
+    function validPosterSelection(selection) {
+      if (!Array.isArray(selection) || selection.length < 1 || selection.length > SNAPSHOT_POSTER_SELECTION_LIMIT) return false
+      const seen = new Set()
+      for (let i = 0; i < selection.length; i += 1) {
+        const item = selection[i]
+        if (!validPosterSelectionItem(item) || seen.has(item.posterId)) return false
+        if (i > 0 && compareCodeUnits(selection[i - 1].posterId, item.posterId) >= 0) return false
+        seen.add(item.posterId)
+      }
+      return true
+    }
+    function samePosterSelection(left, right) {
+      const a = Array.isArray(left) ? left : [], b = Array.isArray(right) ? right : []
+      if (a.length !== b.length) return false
+      const normA = normalizePosterSelection(a), normB = normalizePosterSelection(b)
+      for (let i = 0; i < normA.length; i += 1) {
+        if (normA[i].posterId !== normB[i].posterId
+          || normA[i].specDigest !== normB[i].specDigest
+          || normA[i].sha256 !== normB[i].sha256) return false
+      }
+      return true
+    }
+    function snapshotPosterMode(value) {
+      if (value?.posterMode === 'selected' || value?.posterMode === 'all' || value?.posterMode === 'none') return value.posterMode
+      if (value?.posterSelection !== undefined) return 'selected'
+      if (value?.includePosters === true) return 'all'
+      return 'none'
+    }
+    function snapshotPosterEligibility(state, revision, poster) {
+      if (!poster || poster.revision !== revision) return { ok: false, reason: 'wrong-revision' }
+      if (!validPosterId(poster.posterId)) return { ok: false, reason: 'invalid-id' }
+      if (!SNAPSHOT_SHA_RE.test(poster.specDigest || '') || !SNAPSHOT_SHA_RE.test(poster.sha256 || '')) {
+        return { ok: false, reason: 'missing-digest' }
+      }
+      const source = poster.source
+      if (!source || typeof source !== 'object' || Array.isArray(source)) return { ok: false, reason: 'missing-source' }
+      if (source.kind !== 'render-frame') return { ok: false, reason: 'preview-only' }
+      if (source.projectId !== state.activeProjectId || source.revision !== revision) return { ok: false, reason: 'wrong-revision' }
+      const frame = source.frame
+      const renderJobId = source.renderJobId
+      if (typeof renderJobId !== 'string' || !/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,95}$/.test(renderJobId)
+        || !Number.isSafeInteger(frame) || frame < 1 || frame > 999999
+        || !SNAPSHOT_SHA_RE.test(source.sha256 || '')
+        || source.path !== `renders/${renderJobId}/frames/frame_${String(frame).padStart(4, '0')}.png`) {
+        return { ok: false, reason: 'missing-source' }
+      }
+      const job = (state.jobs || []).find(item => item.jobId === renderJobId)
+      if (!job) return { ok: false, reason: 'missing-source' }
+      if (job.revisionId !== revision || job.status !== 'completed' || job.delivery?.kind !== 'still'
+        || job.delivery.verified !== true || job.delivery.image?.frame !== frame
+        || job.delivery.image?.sha256 !== source.sha256
+        || (job.cameraId !== undefined && (source.cameraId ?? null) !== (job.cameraId ?? null))
+        || (Number.isSafeInteger(job.delivery.image?.width) && Number.isSafeInteger(source.width) && job.delivery.image.width !== source.width)
+        || (Number.isSafeInteger(job.delivery.image?.height) && Number.isSafeInteger(source.height) && job.delivery.image.height !== source.height)) {
+        return { ok: false, reason: 'unverified-source' }
+      }
+      return { ok: true, reason: null, job }
+    }
+    function snapshotSelectionStatuses(state, entry) {
+      const revision = entry?.revision
+      const selected = Array.isArray(entry?.posterSelection) ? entry.posterSelection : []
+      const liveById = new Map((state.posters || []).filter(p => p.revision === revision).map(p => [p.posterId, p]))
+      return selected.map(item => {
+        const live = liveById.get(item.posterId) || null
+        if (!live) return { item, status: 'missing', live: null, eligibility: null }
+        if (live.specDigest !== item.specDigest || live.sha256 !== item.sha256) {
+          return { item, status: 'stale', live, eligibility: snapshotPosterEligibility(state, revision, live) }
+        }
+        const eligibility = snapshotPosterEligibility(state, revision, live)
+        if (!eligibility.ok) return { item, status: 'invalid-source', live, eligibility }
+        return { item, status: 'ok', live, eligibility }
+      })
+    }
     // A compose receipt is prepended before the next state poll. It already
     // carries the new revision-wide digest, including same-ID spec edits.
     const snapshotPosterDigest = (state, revision) => (state.posters || []).find(p => p.revision === revision)?.posterDigest
     const snapshotPosterKey = (state, revision) => snapshotPosterDigest(state, revision) ||
       JSON.stringify((state.posters || []).filter(p => p.revision === revision).map(p => [p.posterId, p.sha256]).sort())
-    const snapshotSameSelection = (entry, state) => entry?.handle && entry.revision === entry.handle.revision && entry.videoJobId === entry.handle.videoJobId
-      && JSON.stringify(entry.imageJobIds || []) === JSON.stringify(entry.handle.imageJobIds || [])
-      && Boolean(entry.includePosters) === Boolean(entry.handle.includePosters)
-      && (!entry.includePosters || entry.handle.posterKey === snapshotPosterKey(state, entry.revision))
-      && sameSnapshotPreview(entry.preview, entry.handle.preview)
+    const snapshotSameSelection = (entry, state) => {
+      if (!entry?.handle || entry.revision !== entry.handle.revision || entry.videoJobId !== entry.handle.videoJobId) return false
+      if (JSON.stringify(entry.imageJobIds || []) !== JSON.stringify(entry.handle.imageJobIds || [])) return false
+      if (!sameSnapshotPreview(entry.preview, entry.handle.preview)) return false
+      const entryMode = snapshotPosterMode(entry)
+      const handleMode = snapshotPosterMode(entry.handle)
+      if (entryMode !== handleMode) return false
+      if (entryMode === 'selected') {
+        return validPosterSelection(entry.posterSelection)
+          && validPosterSelection(entry.handle.posterSelection)
+          && samePosterSelection(entry.posterSelection, entry.handle.posterSelection)
+      }
+      if (entryMode === 'all') return entry.handle.posterKey === snapshotPosterKey(state, entry.revision)
+      return true
+    }
     const snapshotBytes = value => value >= 1048576 ? `${(value / 1048576).toFixed(1)} MiB` : value >= 1024 ? `${(value / 1024).toFixed(1)} KiB` : `${value} B`
     const snapshotExportId = async requestId => `snapshot-${(await imageByteHash(Uint8Array.from(requestId, char => char.charCodeAt(0)), undefined, true)).slice(0, 40)}`
+    function validIncludedPosterItem(item, expected) {
+      return Boolean(item && typeof item === 'object' && !Array.isArray(item)
+        && item.posterId === expected.posterId
+        && item.specDigest === expected.specDigest
+        && item.sha256 === expected.sha256
+        && typeof item.headline === 'string' && item.headline.length > 0
+        && typeof item.sizePreset === 'string' && item.sizePreset.length > 0
+        && Number.isSafeInteger(item.width) && item.width > 0
+        && Number.isSafeInteger(item.height) && item.height > 0
+        && typeof item.renderJobId === 'string' && item.renderJobId.length > 0
+        && Number.isSafeInteger(item.frame) && item.frame >= 1)
+    }
     function validSnapshotHandle(handle) {
-      return handle && /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,95}$/.test(handle.requestId || '')
+      const hasSelection = Boolean(handle && Object.hasOwn(handle, 'posterSelection') && handle.posterSelection !== undefined)
+      return Boolean(handle && /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,95}$/.test(handle.requestId || '')
         && /^snapshot-[a-f0-9]{40}$/.test(handle.exportId || '') && /^[a-f0-9]{64}$/.test(handle.storeIdentity || '')
         && typeof handle.projectId === 'string' && handle.projectId.length > 0 && handle.projectId.length <= 200
         && /^r[0-9]+$/.test(handle.revision || '') && (handle.videoJobId === null || typeof handle.videoJobId === 'string' && handle.videoJobId.length > 0 && handle.videoJobId.length <= 200)
         && (handle.preview === undefined || validSnapshotPreview(handle.preview, handle.revision))
+        && (handle.posterMode === undefined || ['none', 'all', 'selected'].includes(handle.posterMode))
         && (handle.includePosters === undefined || typeof handle.includePosters === 'boolean')
         && (handle.posterKey === undefined || handle.includePosters && typeof handle.posterKey === 'string')
         && (handle.posterDigest === undefined || /^[a-f0-9]{64}$/.test(handle.posterDigest) && handle.posterKey === handle.posterDigest)
+        && (!hasSelection || validPosterSelection(handle.posterSelection)
+          && handle.includePosters === undefined && handle.posterDigest === undefined && handle.posterKey === undefined
+          && (handle.posterMode === undefined || handle.posterMode === 'selected'))
+        && (handle.posterSelectionDigest === undefined || hasSelection && SNAPSHOT_SHA_RE.test(handle.posterSelectionDigest))
+        && (handle.posterMode !== 'selected' || hasSelection)
+        && (handle.posterMode !== 'all' || handle.includePosters === true && !hasSelection)
+        && (handle.posterMode !== 'none' || !handle.includePosters && !hasSelection)
         && (handle.imageJobIds === undefined || Array.isArray(handle.imageJobIds) && handle.imageJobIds.length > 0 && handle.imageJobIds.length <= 16
           && handle.imageJobIds.every(id => typeof id === 'string' && /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,95}$/.test(id))
-          && JSON.stringify([...new Set(handle.imageJobIds)].sort()) === JSON.stringify(handle.imageJobIds))
+          && JSON.stringify([...new Set(handle.imageJobIds)].sort()) === JSON.stringify(handle.imageJobIds)))
     }
     function validSnapshotReply(value, handle) {
+      const hasSelection = handle.posterSelection !== undefined
       if (!value || !['preparing', 'ready', 'failed', 'cancelled'].includes(value.state)
         || ['requestId', 'exportId', 'storeIdentity', 'projectId', 'revision', 'videoJobId'].some(key => value[key] !== handle[key])
         || value.preview !== undefined && !validSnapshotPreview(value.preview, handle.revision)
         || !sameSnapshotPreview(value.preview, handle.preview)
-        || Boolean(value.includePosters) !== Boolean(handle.includePosters)
-        || value.posterDigest !== handle.posterDigest
         || JSON.stringify(value.imageJobIds || []) !== JSON.stringify(handle.imageJobIds || [])) return false
+      if (hasSelection) {
+        if (value.includePosters !== undefined || value.posterDigest !== undefined
+          || !validPosterSelection(value.posterSelection)
+          || !samePosterSelection(value.posterSelection, handle.posterSelection)
+          || typeof value.posterSelectionDigest !== 'string' || !SNAPSHOT_SHA_RE.test(value.posterSelectionDigest)
+          || handle.posterSelectionDigest !== undefined && value.posterSelectionDigest !== handle.posterSelectionDigest) return false
+      } else {
+        if (value.posterSelection !== undefined || value.posterSelectionDigest !== undefined
+          || Boolean(value.includePosters) !== Boolean(handle.includePosters)
+          || value.posterDigest !== handle.posterDigest) return false
+      }
       if (value.state === 'ready') {
         const expected = projectRoute(handle.projectId, `/editable-snapshots/${handle.exportId}/download?storeIdentity=${handle.storeIdentity}`)
         if (value.downloadUrl !== expected || !Number.isSafeInteger(value.archive?.bytes) || value.archive.bytes <= 0
           || !/^[a-f0-9]{64}$/.test(value.archive?.sha256 || '')) return false
+        if (hasSelection) {
+          if (!Array.isArray(value.includedPosters) || value.includedPosters.length !== handle.posterSelection.length) return false
+          for (let i = 0; i < handle.posterSelection.length; i += 1) {
+            if (!validIncludedPosterItem(value.includedPosters[i], handle.posterSelection[i])) return false
+          }
+        }
       }
       return true
+    }
+    function snapshotReceiptText(entry) {
+      const handle = entry?.handle
+      if (!handle) return ''
+      const result = entry?.result
+      const prev = entry?.previousReady?.result || entry?.previousReady?.handle || null
+      return JSON.stringify({
+        projectId: handle.projectId,
+        revision: handle.revision,
+        requestId: handle.requestId,
+        exportId: handle.exportId,
+        storeIdentity: handle.storeIdentity,
+        posterMode: snapshotPosterMode(handle),
+        ...(handle.posterSelectionDigest ? { posterSelectionDigest: handle.posterSelectionDigest } : {}),
+        ...(result?.state ? { state: result.state } : {}),
+        ...(result?.archive?.sha256 ? { archiveSha256: result.archive.sha256, archiveBytes: result.archive.bytes } : {}),
+        ...(prev?.exportId && prev.exportId !== handle.exportId ? {
+          previousExportId: prev.exportId,
+          ...(prev.archive?.sha256 ? { previousArchiveSha256: prev.archive.sha256 } : {}),
+        } : {}),
+      }, null, 2)
     }
 
     /** A blank snapshot, so `getState()` always answers the same shape. */
@@ -4364,6 +4710,7 @@ window.__ModuleLoader__.load({
         editableSnapshotAvailability: null,
         snapshotImagesSupported: false,
         snapshotPreviewsSupported: false,
+        snapshotPosterSelectionSupported: false,
         renderVideoDownloadSupported: false,
         renderFrameDownloadSupported: false,
         stillDeliveryPresetSupported: false,
@@ -4513,6 +4860,8 @@ window.__ModuleLoader__.load({
       const snapshotStorage = settings.editableSnapshotStorage ?? preferenceStorage
       const snapshotControllers = new Set()
       let snapshotTimer = null, snapshotGeneration = 0, activeSnapshotContext = null
+      let posterGeneration = 0
+      const posterControllers = new Set()
       const photographyControllers = new Map()
       const placementControllers = new Map()
       const cameraFitControllers = new Map()
@@ -4600,7 +4949,7 @@ window.__ModuleLoader__.load({
           diffSequence += 1
           patch = { ...patch, diff: null, diffError: null }
         }
-        if (['projectsRoot', 'storeIdentity', 'activeProjectId'].some(key => Object.hasOwn(patch, key) && patch[key] !== data[key])) retireSnapshotContext()
+        if (['projectsRoot', 'storeIdentity', 'activeProjectId'].some(key => Object.hasOwn(patch, key) && patch[key] !== data[key])) { retireSnapshotContext(); retirePosterContext() }
         if (['projectsRoot', 'storeIdentity', 'activeProjectId', 'currentRevision'].some(key => Object.hasOwn(patch, key) && patch[key] !== data[key])
           || Object.hasOwn(patch, 'view') && patch.view !== 'preview') patch = { ...patch, lighttableSelection: null }
         const next = { ...data, ...patch }
@@ -4734,6 +5083,7 @@ window.__ModuleLoader__.load({
           editableSnapshotAvailability: payload.editableSnapshotAvailability ?? null,
           snapshotImagesSupported: payload.snapshotImagesSupported === true,
           snapshotPreviewsSupported: payload.snapshotPreviewsSupported === true,
+          snapshotPosterSelectionSupported: payload.snapshotPosterSelectionSupported === true,
           renderVideoDownloadSupported: payload.renderVideoDownloadSupported === true,
           renderFrameDownloadSupported: payload.renderFrameDownloadSupported === true,
           stillDeliveryPresetSupported: payload.stillDeliveryPresetSupported === true,
@@ -4881,6 +5231,11 @@ window.__ModuleLoader__.load({
 
       // A handle fixes the revision/video request while the Host plans its files.
       // The browser stores no scene content or archive bytes; download is a link.
+      function retirePosterContext() {
+        posterGeneration += 1
+        for (const controller of posterControllers) controller.abort()
+        posterControllers.clear()
+      }
       function retireSnapshotContext() {
         snapshotGeneration += 1; activeSnapshotContext = null
         if (snapshotTimer !== null) { clearTimeout(snapshotTimer); snapshotTimer = null }
@@ -4901,11 +5256,24 @@ window.__ModuleLoader__.load({
         const records = JSON.parse(raw)
         if (!Array.isArray(records) || records.length > 20) throw new Error('Invalid snapshot handle storage')
         return records.filter(record => typeof record.key === 'string' && record.key.length <= 4096 && validSnapshotHandle(record.handle))
+          .map(record => ({
+            ...record,
+            previousHandle: validSnapshotHandle(record.previousHandle) && record.previousHandle.exportId !== record.handle.exportId
+              ? record.previousHandle : undefined,
+          }))
       }
-      function rememberSnapshot(key, handle) {
+      function rememberSnapshot(key, handle, previousHandle) {
         try {
+          const existing = storedSnapshots().find(record => record.key === key)
+          const nextPrevious = previousHandle === undefined ? existing?.previousHandle : previousHandle
+          const savedPrevious = nextPrevious && validSnapshotHandle(nextPrevious) && nextPrevious.exportId !== handle.exportId
+            ? nextPrevious : undefined
           const records = storedSnapshots().filter(record => record.key !== key).slice(-19)
-          records.push({ key, handle, savedAt: new Date().toISOString() })
+          records.push({
+            key, handle,
+            ...(savedPrevious ? { previousHandle: savedPrevious } : {}),
+            savedAt: new Date().toISOString(),
+          })
           const raw = JSON.stringify(records)
           if (raw.length > 81920) throw new Error('Snapshot handles exceed their storage bound')
           snapshotStorage.setItem(SNAPSHOT_STORAGE_KEY, raw)
@@ -4919,16 +5287,39 @@ window.__ModuleLoader__.load({
         activeSnapshotContext = key
         let entry = data.editableSnapshots[key]
         if (!entry) {
-          let handle = null, storageUnavailable = false
-          try { handle = storedSnapshots().find(record => record.key === key)?.handle || null } catch { storageUnavailable = true }
+          let handle = null, previousHandle = null, storageUnavailable = false
+          try {
+            const record = storedSnapshots().find(item => item.key === key)
+            handle = record?.handle || null
+            previousHandle = record?.previousHandle || null
+          } catch { storageUnavailable = true }
           if (handle && (handle.storeIdentity !== data.storeIdentity || handle.projectId !== data.activeProjectId)) handle = null
-          entry = { revision: handle?.revision || data.currentRevision, followCurrentRevision: !handle,
-            videoJobId: handle?.videoJobId || null, imageJobIds: handle?.imageJobIds || [], preview: handle?.preview || null,
-            includePosters: handle?.includePosters === true, handle,
-            result: null, issue: null, busy: {}, attempt: 0, storageUnavailable }
+          if (previousHandle && (previousHandle.storeIdentity !== data.storeIdentity || previousHandle.projectId !== data.activeProjectId || handle && previousHandle.exportId === handle.exportId)) previousHandle = null
+          const mode = snapshotPosterMode(handle)
+          entry = {
+            revision: handle?.revision || data.currentRevision,
+            followCurrentRevision: !handle,
+            videoJobId: handle?.videoJobId || null,
+            imageJobIds: handle?.imageJobIds || [],
+            preview: handle?.preview || null,
+            posterMode: mode,
+            includePosters: mode === 'all',
+            posterSelection: handle?.posterSelection ? normalizePosterSelection(handle.posterSelection) : [],
+            handle,
+            result: null,
+            previousReady: previousHandle ? { handle: previousHandle, result: null } : null,
+            previousIssue: null,
+            previousAttempt: 0,
+            issue: null,
+            busy: {},
+            attempt: 0,
+            storageUnavailable,
+            receiptNotice: null,
+          }
         }
         changeSnapshot(key, { ...entry, busy: {} })
         if (entry.handle && running && snapshotSupported(data)) void snapshotRequest('check')
+        if (entry.previousReady?.handle && !entry.previousReady?.result && running && snapshotSupported(data)) void checkPreviousSnapshot()
       }
       function armSnapshot(key) {
         if (snapshotTimer !== null) { clearTimeout(snapshotTimer); snapshotTimer = null }
@@ -4936,22 +5327,96 @@ window.__ModuleLoader__.load({
         if (!running || key !== snapshotContextKey(data) || !snapshotSupported(data) || entry?.result?.state !== 'preparing' || entry.issue) return
         snapshotTimer = setTimeout(() => { snapshotTimer = null; void snapshotRequest('check') }, snapshotPollMs)
       }
+      async function readSnapshotResponseJson(response) {
+        if (typeof response.text === 'function') {
+          const raw = await response.text()
+          if (!raw) return null
+          try { return JSON.parse(raw) } catch { return null }
+        }
+        try { return await response.json() } catch { return null }
+      }
       async function snapshotControl(handle, kind, signal) {
-        const suffix = kind === 'prepare' ? '' : `/${handle.exportId}${kind === 'cancel' ? '/cancel' : ''}`
-        const body = kind === 'prepare' ? { requestId: handle.requestId, revision: handle.revision, ...(handle.videoJobId ? { videoJobId: handle.videoJobId } : {}),
-          ...(handle.imageJobIds?.length ? { imageJobIds: handle.imageJobIds } : {}),
-          ...(handle.preview ? { preview: handle.preview } : {}),
-          ...(handle.includePosters ? { includePosters: true } : {}),
-          ...(handle.posterDigest ? { posterDigest: handle.posterDigest } : {}), expectedStoreIdentity: handle.storeIdentity }
+        const isSelected = handle.posterSelection !== undefined
+        const suffix = kind === 'prepare' ? (isSelected ? '/selected-posters' : '') : `/${handle.exportId}${kind === 'cancel' ? '/cancel' : ''}`
+        const body = kind === 'prepare'
+          ? (isSelected ? {
+            requestId: handle.requestId,
+            revision: handle.revision,
+            ...(handle.videoJobId ? { videoJobId: handle.videoJobId } : {}),
+            ...(handle.imageJobIds?.length ? { imageJobIds: handle.imageJobIds } : {}),
+            ...(handle.preview ? { preview: handle.preview } : {}),
+            posterSelection: normalizePosterSelection(handle.posterSelection),
+            expectedStoreIdentity: handle.storeIdentity,
+          } : {
+            requestId: handle.requestId,
+            revision: handle.revision,
+            ...(handle.videoJobId ? { videoJobId: handle.videoJobId } : {}),
+            ...(handle.imageJobIds?.length ? { imageJobIds: handle.imageJobIds } : {}),
+            ...(handle.preview ? { preview: handle.preview } : {}),
+            ...(handle.includePosters ? { includePosters: true } : {}),
+            ...(handle.posterDigest ? { posterDigest: handle.posterDigest } : {}),
+            expectedStoreIdentity: handle.storeIdentity,
+          })
           : kind === 'cancel' ? { expectedStoreIdentity: handle.storeIdentity } : null
         const response = await fetchImpl(projectRoute(handle.projectId, `/editable-snapshots${suffix}`), {
           method: body ? 'POST' : 'GET', cache: 'no-store', headers: { accept: 'application/json', ...(body ? { 'content-type': 'application/json' } : {}) },
           ...(body ? { body: JSON.stringify(body) } : {}), signal,
         })
-        const result = await response.json()
-        if (!response.ok || result?.ok !== true) throw Object.assign(new Error(result?.error?.message || 'Snapshot request failed'), { code: result?.error?.code || 'UI_SNAPSHOT_NETWORK' })
+        const result = await readSnapshotResponseJson(response)
+        if (response.ok && result?.ok === true && kind === 'prepare' && isSelected
+          && result.route !== undefined && result.route !== 'project.editableSnapshots.selectedPosters') {
+          throw Object.assign(new Error(t('snapshot.selectionUpgrade')), { code: 'UI_HOST_API_STALE' })
+        }
+        if (!response.ok || result?.ok !== true) {
+          const errorCode = result?.error?.code
+          const staleSelected = kind === 'prepare' && isSelected
+            && (errorCode === 'UI_ROUTE_NOT_FOUND' || (response.status === 404 && !errorCode) || (response.ok && result?.route === undefined))
+          const code = staleSelected ? 'UI_HOST_API_STALE' : (errorCode || 'UI_SNAPSHOT_NETWORK')
+          const message = result?.error?.message || (code === 'UI_HOST_API_STALE' ? t('snapshot.selectionUpgrade') : 'Snapshot request failed')
+          throw Object.assign(new Error(message), { code })
+        }
         if (!validSnapshotReply(result.snapshot, handle)) throw Object.assign(new Error('Snapshot identity mismatch'), { code: 'UI_SNAPSHOT_MISMATCH' })
         return result.snapshot
+      }
+      async function checkPreviousSnapshot() {
+        const key = snapshotContextKey(data), entry = data.editableSnapshots[key]
+        const prevHandle = entry?.previousReady?.handle
+        if (!key || !prevHandle || !snapshotSupported(data) || entry.busy?.checkPrevious) return
+        const generation = snapshotGeneration
+        const previousAttempt = (entry.previousAttempt || 0) + 1
+        changeSnapshot(key, { previousAttempt, previousIssue: null, busy: { ...entry.busy, checkPrevious: true } })
+        const stillPrevious = () => generation === snapshotGeneration && key === snapshotContextKey(data)
+          && data.editableSnapshots[key]?.previousAttempt === previousAttempt
+          && data.editableSnapshots[key]?.previousReady?.handle?.exportId === prevHandle.exportId
+        const controller = new AbortController(); snapshotControllers.add(controller)
+        let deadline = null, abortListener = null
+        try {
+          if (await snapshotExportId(prevHandle.requestId) !== prevHandle.exportId) {
+            throw Object.assign(new Error('Invalid remembered previous request'), { code: 'UI_SNAPSHOT_MISMATCH' })
+          }
+          if (!stillPrevious()) return
+          const aborted = new Promise((_, reject) => {
+            abortListener = () => reject(Object.assign(new Error('Snapshot request interrupted'), { code: 'UI_SNAPSHOT_NETWORK' }))
+            controller.signal.addEventListener('abort', abortListener, { once: true })
+            deadline = setTimeout(() => controller.abort(), snapshotTimeoutMs)
+          })
+          const result = await Promise.race([snapshotControl(prevHandle, 'check', controller.signal), aborted])
+          if (!stillPrevious()) return
+          if (result.state === 'ready') {
+            const pinnedHandle = result.posterSelectionDigest && !prevHandle.posterSelectionDigest
+              ? { ...prevHandle, posterSelectionDigest: result.posterSelectionDigest } : prevHandle
+            changeSnapshot(key, { previousReady: { handle: pinnedHandle, result }, previousIssue: null })
+          } else {
+            changeSnapshot(key, { previousIssue: { code: 'SNAPSHOT_NOT_READY' } })
+          }
+        } catch (error) {
+          if (stillPrevious()) changeSnapshot(key, { previousIssue: { code: error.code || 'UI_SNAPSHOT_NETWORK', message: error.message } })
+        } finally {
+          if (deadline !== null) clearTimeout(deadline)
+          if (abortListener) controller.signal.removeEventListener('abort', abortListener)
+          snapshotControllers.delete(controller)
+          if (stillPrevious()) changeSnapshot(key, { busy: { ...data.editableSnapshots[key].busy, checkPrevious: false } })
+        }
       }
       async function snapshotRequest(kind) {
         const key = snapshotContextKey(data), entry = data.editableSnapshots[key]
@@ -4959,31 +5424,63 @@ window.__ModuleLoader__.load({
         if (entry.busy?.[kind] || kind === 'prepare' && Object.values(entry.busy || {}).some(Boolean)) return
         if (kind !== 'prepare' && !entry.handle) return
         if (kind === 'cancel' && entry.result?.state !== 'preparing') return
+        const mode = snapshotPosterMode(entry)
+        if (kind === 'prepare' && mode === 'selected' && data.snapshotPosterSelectionSupported !== true) {
+          changeSnapshot(key, { issue: { code: 'UI_HOST_API_STALE', message: t('snapshot.selectionUpgrade') } })
+          return
+        }
         if (kind === 'prepare' && snapshotSameSelection(entry, data) && ['preparing', 'ready'].includes(entry.result?.state) && !entry.issue) return
         if (kind === 'prepare' && !entry.handle && !(data.selected?.revisions || []).some(item => item.revision === entry.revision)) return
         const generation = snapshotGeneration
         const attempt = (entry.attempt || 0) + (kind === 'prepare' ? 1 : 0)
+        const expectedExportId = kind === 'prepare' && snapshotSameSelection(entry, data) ? entry.handle?.exportId
+          : kind !== 'prepare' ? entry.handle?.exportId : null
+        let handle = entry.handle
+        let previousReady = entry.previousReady || null
         changeSnapshot(key, { busy: { ...entry.busy, [kind]: true }, issue: null, attempt,
           ...(kind === 'prepare' ? { result: null, followCurrentRevision: false } : {}) })
-        const stillCurrent = () => generation === snapshotGeneration && key === snapshotContextKey(data) && data.editableSnapshots[key]?.attempt === attempt
+        const stillCurrent = () => generation === snapshotGeneration && key === snapshotContextKey(data)
+          && data.editableSnapshots[key]?.attempt === attempt
+          && (data.editableSnapshots[key]?.handle?.exportId || null) === (handle?.exportId || expectedExportId || null)
         const controller = new AbortController(); snapshotControllers.add(controller)
         let deadline = null, abortListener = null
         try {
-          let handle = entry.handle
+          if (kind === 'prepare' && mode === 'selected') {
+            if (!validPosterSelection(entry.posterSelection)) {
+              throw Object.assign(new Error(t('snapshot.selectionEmpty')), { code: 'SNAPSHOT_REQUEST_INVALID' })
+            }
+            const statuses = snapshotSelectionStatuses(data, entry)
+            const changed = statuses.find(item => item.status !== 'ok')
+            if (changed) {
+              const code = changed.status === 'stale' || changed.status === 'missing' ? 'SNAPSHOT_SOURCE_CHANGED' : 'SNAPSHOT_UNVERIFIED_SOURCE'
+              throw Object.assign(new Error(changed.status === 'stale' ? t('snapshot.selectionStale', { posterId: changed.item.posterId })
+                : changed.status === 'missing' ? t('snapshot.selectionMissing', { posterId: changed.item.posterId })
+                : t('snapshot.selectionInvalidSelected', { posterId: changed.item.posterId })), { code })
+            }
+          }
           if (kind === 'prepare' && !snapshotSameSelection(entry, data)) {
             if (!(data.selected?.revisions || []).some(item => item.revision === entry.revision)
               || entry.videoJobId && !snapshotVideos(data, entry.revision).some(job => job.jobId === entry.videoJobId)
               || entry.preview && !snapshotPreviewArtifact(data, entry.revision, entry.preview)
-              || entry.imageJobIds?.length && (!data.snapshotImagesSupported || entry.imageJobIds.some(id => !snapshotImages(data, entry.revision).some(job => job.jobId === id)))) throw Object.assign(new Error('Saved source unavailable'), { code: 'UI_SNAPSHOT_MISMATCH' })
+              || entry.imageJobIds?.length && (!data.snapshotImagesSupported || entry.imageJobIds.some(id => !snapshotImages(data, entry.revision).some(job => job.jobId === id)))) {
+              throw Object.assign(new Error('Saved source unavailable'), { code: 'UI_SNAPSHOT_MISMATCH' })
+            }
+            if (entry.handle && entry.result?.state === 'ready' && !entry.issue) {
+              previousReady = { handle: entry.handle, result: entry.result }
+            }
             const requestId = newCreationKey().replace(/^create-/, 'copy-')
-            const posterIdentity = entry.includePosters ? { includePosters: true,
-              posterKey: snapshotPosterKey(data, entry.revision), posterDigest: snapshotPosterDigest(data, entry.revision) } : {}
-            handle = { requestId, exportId: await snapshotExportId(requestId), projectId: data.activeProjectId,
+            const posterIdentity = mode === 'selected'
+              ? { posterMode: 'selected', posterSelection: normalizePosterSelection(entry.posterSelection) }
+              : mode === 'all'
+                ? { includePosters: true, posterKey: snapshotPosterKey(data, entry.revision), posterDigest: snapshotPosterDigest(data, entry.revision) }
+                : {}
+            const nextHandle = { requestId, exportId: await snapshotExportId(requestId), projectId: data.activeProjectId,
               revision: entry.revision, videoJobId: entry.videoJobId, ...(entry.imageJobIds?.length ? { imageJobIds: [...entry.imageJobIds] } : {}),
               ...(entry.preview ? { preview: entry.preview } : {}), ...posterIdentity, storeIdentity: data.storeIdentity }
-            if (!stillCurrent()) return
-            changeSnapshot(key, { handle, result: null })
-            rememberSnapshot(key, handle)
+            if (generation !== snapshotGeneration || key !== snapshotContextKey(data) || data.editableSnapshots[key]?.attempt !== attempt) return
+            handle = nextHandle
+            changeSnapshot(key, { handle, result: null, previousReady, previousIssue: previousReady === entry.previousReady ? entry.previousIssue : null })
+            rememberSnapshot(key, handle, previousReady?.handle)
           }
           if (!handle || await snapshotExportId(handle.requestId) !== handle.exportId) throw Object.assign(new Error('Invalid remembered request'), { code: 'UI_SNAPSHOT_MISMATCH' })
           if (!stillCurrent()) return
@@ -4998,9 +5495,17 @@ window.__ModuleLoader__.load({
           // An attachment already finalized on the Host survives a late cancel.
           // A stale in-flight status read cannot undo any terminal response.
           if (current.result?.state === 'ready' || kind === 'check' && current.result && current.result.state !== 'preparing' && result.state === 'preparing') return
-          changeSnapshot(key, { result, issue: null })
+          if (result.posterSelectionDigest && !handle.posterSelectionDigest) {
+            handle = { ...handle, posterSelectionDigest: result.posterSelectionDigest }
+            changeSnapshot(key, { handle, result, issue: null })
+            rememberSnapshot(key, handle, current.previousReady?.handle)
+          } else {
+            changeSnapshot(key, { result, issue: null })
+          }
         } catch (error) {
-          if (stillCurrent() && !(kind === 'cancel' && data.editableSnapshots[key]?.result?.state === 'ready')) changeSnapshot(key, { issue: { code: error.code || 'UI_SNAPSHOT_NETWORK' } })
+          if (stillCurrent() && !(kind === 'cancel' && data.editableSnapshots[key]?.result?.state === 'ready')) {
+            changeSnapshot(key, { issue: { code: error.code || 'UI_SNAPSHOT_NETWORK', message: error.message } })
+          }
         } finally {
           if (deadline !== null) clearTimeout(deadline)
           if (abortListener) controller.signal.removeEventListener('abort', abortListener)
@@ -5017,12 +5522,43 @@ window.__ModuleLoader__.load({
         if (field === 'revision' && !(data.selected?.revisions || []).some(item => item.revision === value)) return
         if (field === 'videoJobId' && value && !snapshotVideos(data, entry.revision).some(job => job.jobId === value)) return
         changeSnapshot(key, { [field]: value || null, followCurrentRevision: false,
-          ...(field === 'revision' ? { videoJobId: null, imageJobIds: [], preview: null, includePosters: false } : {}) })
+          ...(field === 'revision' ? { videoJobId: null, imageJobIds: [], preview: null, includePosters: false, posterMode: 'none', posterSelection: [] } : {}) })
       }
-      function setSnapshotPosters(selected) {
+      function setSnapshotPosterMode(mode) {
         const key = snapshotContextKey(data), entry = data.editableSnapshots[key]
         if (!entry || snapshotWorking(entry)) return
-        changeSnapshot(key, { includePosters: Boolean(selected), followCurrentRevision: false })
+        if (!['none', 'all', 'selected'].includes(mode)) return
+        if (mode === 'selected' && data.snapshotPosterSelectionSupported !== true) return
+        if (mode === 'selected') {
+          const keepSelection = snapshotPosterMode(entry) === 'selected' ? normalizePosterSelection(entry.posterSelection || []) : []
+          changeSnapshot(key, { posterMode: 'selected', includePosters: false, posterSelection: keepSelection, followCurrentRevision: false, issue: null })
+        } else if (mode === 'all') {
+          changeSnapshot(key, { posterMode: 'all', includePosters: true, posterSelection: [], followCurrentRevision: false, issue: null })
+        } else {
+          changeSnapshot(key, { posterMode: 'none', includePosters: false, posterSelection: [], followCurrentRevision: false, issue: null })
+        }
+      }
+      function setSnapshotPosters(selected) {
+        setSnapshotPosterMode(selected ? 'all' : 'none')
+      }
+      function toggleSnapshotPoster(posterId, selected) {
+        const key = snapshotContextKey(data), entry = data.editableSnapshots[key]
+        if (!entry || snapshotWorking(entry)) return
+        const current = normalizePosterSelection(entry.posterSelection || [])
+        if (!selected) {
+          if (!current.some(item => item.posterId === posterId)) return
+          changeSnapshot(key, { posterMode: 'selected', includePosters: false,
+            posterSelection: current.filter(item => item.posterId !== posterId), followCurrentRevision: false, issue: null })
+          return
+        }
+        if (data.snapshotPosterSelectionSupported !== true) return
+        const poster = (data.posters || []).find(item => item.revision === entry.revision && item.posterId === posterId)
+        if (!poster || !snapshotPosterEligibility(data, entry.revision, poster).ok) return
+        const already = current.some(item => item.posterId === posterId)
+        if (!already && current.length >= SNAPSHOT_POSTER_SELECTION_LIMIT) return
+        const nextTriple = { posterId: poster.posterId, specDigest: poster.specDigest, sha256: poster.sha256 }
+        const next = normalizePosterSelection([...current.filter(item => item.posterId !== posterId), nextTriple])
+        changeSnapshot(key, { posterMode: 'selected', includePosters: false, posterSelection: next, followCurrentRevision: false, issue: null })
       }
       function setSnapshotImage(id, selected) {
         const key = snapshotContextKey(data), entry = data.editableSnapshots[key]
@@ -5412,6 +5948,21 @@ window.__ModuleLoader__.load({
         setSnapshotVideo: value => setSnapshotSelection('videoJobId', value),
         setSnapshotImage,
         setSnapshotPosters,
+        setSnapshotPosterMode,
+        toggleSnapshotPoster,
+        checkPreviousSnapshot,
+        copySnapshotReceipt: async () => {
+          const key = snapshotContextKey(data), entry = data.editableSnapshots[key]
+          if (!key || !entry?.handle) return
+          const text = snapshotReceiptText(entry)
+          try {
+            if (!globalThis.navigator?.clipboard?.writeText) throw new Error('Clipboard unavailable')
+            await globalThis.navigator.clipboard.writeText(text)
+            if (key === snapshotContextKey(data)) changeSnapshot(key, { receiptNotice: { ok: true, message: t('snapshot.copiedReceipt') } })
+          } catch {
+            if (key === snapshotContextKey(data)) changeSnapshot(key, { receiptNotice: { ok: false, message: t('snapshot.copyFailed') } })
+          }
+        },
         setSnapshotPreview: (revision, preview, context) => {
           if (!context || context !== snapshotContextKey(data) || snapshotEntry(data)?.revision !== revision
             || preview && !snapshotPreviewArtifact(data, revision, preview)) return
@@ -6629,61 +7180,106 @@ window.__ModuleLoader__.load({
 
         setPosterField: (field, value) => {
           const projectId = data.activeProjectId
-          if (!projectId || data.posterWork[projectId]?.busy) return
-          if (!['revision', 'sourcePath', 'sizePreset', 'template', 'themeMode', 'accentColor', 'headline', 'subheadline', 'eyebrow', 'badgesText', 'footer'].includes(field)) return
+          const pKey = posterContextKey(data)
+          if (!projectId || !pKey || data.posterWork[pKey]?.busy) return
+          if (!['revision', 'sourcePath', 'sourceKey', 'posterId', 'sizePreset', 'template', 'themeMode', 'accentColor', 'headline', 'subheadline', 'eyebrow', 'badgesText', 'footer'].includes(field)) return
           const current = posterDraftFor(data)
-          const next = { ...current, [field]: value, ...(field === 'revision' ? { sourcePath: '' } : {}) }
-          set({ posterDrafts: { ...data.posterDrafts, [projectId]: next } })
+          const next = {
+            ...current,
+            [field]: value,
+            ...(field === 'revision' ? { sourcePath: '', sourceKey: '' } : {}),
+            ...(field === 'sourceKey' ? { sourcePath: '' } : {}),
+            ...(field === 'sourcePath' ? { sourceKey: '' } : {}),
+          }
+          set({ posterDrafts: { ...data.posterDrafts, [pKey]: next } })
+        },
+
+        togglePosterBatchRatio: (preset, selected) => {
+          const pKey = posterContextKey(data)
+          if (!pKey || data.posterWork[pKey]?.busy) return
+          if (!POSTER_RATIO_LABELS[preset]) return
+          const current = posterDraftFor(data)
+          const setIds = new Set(Array.isArray(current.batchPresets) ? current.batchPresets : ['poster-3x4', 'poster-16x9'])
+          if (selected) setIds.add(preset); else setIds.delete(preset)
+          const order = ['poster-3x4', 'poster-16x9', 'poster-9x16', 'poster-1x1']
+          set({ posterDrafts: { ...data.posterDrafts, [pKey]: { ...current, batchPresets: order.filter(id => setIds.has(id)) } } })
         },
 
         openPosterStudio: (revision, sourcePath = '') => {
           const projectId = data.activeProjectId
-          if (!projectId) return
+          const pKey = posterContextKey(data)
+          if (!projectId || !pKey) return
           const current = posterDraftFor(data)
+          const targetRev = revision || data.currentRevision || current.revision
+          const matched = sourcePath ? posterSourceOptions(data, targetRev).find(item => item.path === sourcePath || item.key === sourcePath) : null
           set({
-            posterDrafts: { ...data.posterDrafts, [projectId]: { ...current, revision: revision || data.currentRevision || current.revision, sourcePath } },
+            posterDrafts: { ...data.posterDrafts, [pKey]: { ...current, revision: targetRev, sourcePath: matched?.kind === 'preview' ? matched.path : (sourcePath || ''), sourceKey: matched?.key || '' } },
             view: 'jobs',
+          })
+        },
+
+        saveAsPosterCopy: (poster) => {
+          const projectId = data.activeProjectId
+          const pKey = posterContextKey(data)
+          if (!projectId || !pKey || !poster || data.posterWork[pKey]?.busy) return
+          const current = posterDraftFor(data)
+          const rev = poster.revision || data.currentRevision || current.revision
+          const sources = posterSourceOptions(data, rev)
+          const matched = poster.source?.kind === 'render-frame' && poster.source.renderJobId && Number.isSafeInteger(poster.source.frame)
+            ? sources.find(item => item.kind === 'still' && item.renderJobId === poster.source.renderJobId && item.frame === poster.source.frame)
+            : (poster.source?.path ? sources.find(item => item.path === poster.source.path) : null)
+          const next = {
+            ...current,
+            revision: rev,
+            sourceKey: matched?.key || '',
+            sourcePath: matched ? '' : (poster.source?.kind === 'preview' ? (poster.source.path || '') : ''),
+            posterId: '',
+            sizePreset: poster.sizePreset || current.sizePreset || 'poster-3x4',
+            template: poster.template || current.template || 'editorial-minimal',
+            themeMode: ['auto', 'dark', 'light'].includes(poster.theme?.mode) ? poster.theme.mode : 'auto',
+            accentColor: poster.theme?.accentColor || current.accentColor || '#EAB308',
+            headline: poster.content?.headline || '',
+            subheadline: poster.content?.subheadline || '',
+            eyebrow: poster.content?.eyebrow || '',
+            badgesText: Array.isArray(poster.content?.badges) ? poster.content.badges.join(', ') : '',
+            footer: poster.content?.footer || '',
+          }
+          set({
+            posterDrafts: { ...data.posterDrafts, [pKey]: next },
+            posterWork: {
+              ...data.posterWork,
+              [pKey]: {
+                ...(data.posterWork[pKey] || {}),
+                busy: false,
+                notice: { ok: true, message: t('poster.saveAsNotice', { posterId: poster.posterId }) },
+              },
+            },
           })
         },
 
         composePoster: async () => {
           const projectId = data.activeProjectId
-          if (!projectId || data.posterWork[projectId]?.busy) return
+          const pKey = posterContextKey(data)
+          if (!projectId || !pKey || data.posterWork[pKey]?.busy) return
           if (!data.posterComposeSupported) {
-            set({ posterWork: { ...data.posterWork, [projectId]: { busy: false, notice: { ok: false, message: t('poster.unsupported') } } } })
+            set({ posterWork: { ...data.posterWork, [pKey]: { ...(data.posterWork[pKey] || {}), busy: false, notice: { ok: false, message: t('poster.unsupported') } } } })
             return
           }
           const draft = posterDraftFor(data)
-          const headline = String(draft.headline || '').trim()
-          if (!headline) return
-          const badges = String(draft.badgesText || '')
-            .split(/[,，、]/)
-            .map(item => item.trim())
-            .filter(Boolean)
-            .slice(0, 4)
-          const accent = String(draft.accentColor || '').trim()
-          const theme = {
-            mode: ['auto', 'dark', 'light'].includes(draft.themeMode) ? draft.themeMode : 'auto',
-            ...(/^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(accent) ? { accentColor: accent } : {}),
-          }
-          const body = {
-            ...(draft.revision ? { revision: draft.revision } : {}),
-            ...(draft.sourcePath ? { sourcePath: draft.sourcePath } : {}),
-            sizePreset: draft.sizePreset || 'poster-3x4',
-            template: draft.template || 'editorial-minimal',
-            headline,
-            ...(String(draft.subheadline || '').trim() ? { subheadline: String(draft.subheadline).trim() } : {}),
-            ...(String(draft.eyebrow || '').trim() ? { eyebrow: String(draft.eyebrow).trim() } : {}),
-            ...(badges.length ? { badges } : {}),
-            ...(String(draft.footer || '').trim() ? { footer: String(draft.footer).trim() } : {}),
-            theme,
-          }
-          set({ posterWork: { ...data.posterWork, [projectId]: { busy: true, notice: null } } })
-          const outcome = await postJson(fetchImpl, projectRoute(projectId, '/posters'), body)
-          if (target() !== projectId) {
-            set({ posterWork: { ...data.posterWork, [projectId]: { busy: false, notice: null } } })
+          const body = buildPosterComposeBody(data, draft, draft.sizePreset || 'poster-3x4', { includePosterId: true })
+          if (!body.ok) {
+            if (body.error) {
+              set({ posterWork: { ...data.posterWork, [pKey]: { ...(data.posterWork[pKey] || {}), busy: false, notice: { ok: false, message: body.error } } } })
+            }
             return
           }
+          const attemptGen = posterGeneration
+          const controller = new AbortController()
+          posterControllers.add(controller)
+          set({ posterWork: { ...data.posterWork, [pKey]: { ...(data.posterWork[pKey] || {}), busy: true, notice: null } } })
+          const outcome = await postJson(fetchImpl, projectRoute(projectId, '/posters'), body.value, controller.signal)
+          posterControllers.delete(controller)
+          if (attemptGen !== posterGeneration || posterContextKey(data) !== pKey) return
           if (outcome.ok && outcome.payload?.poster) {
             const created = outcome.payload.poster
             const existing = (data.posters || []).filter(item => item.revision !== created.revision || item.posterId !== created.posterId)
@@ -6691,7 +7287,8 @@ window.__ModuleLoader__.load({
               posters: [created, ...existing],
               posterWork: {
                 ...data.posterWork,
-                [projectId]: {
+                [pKey]: {
+                  ...(data.posterWork[pKey] || {}),
                   busy: false,
                   notice: {
                     ok: true,
@@ -6710,7 +7307,8 @@ window.__ModuleLoader__.load({
             set({
               posterWork: {
                 ...data.posterWork,
-                [projectId]: {
+                [pKey]: {
+                  ...(data.posterWork[pKey] || {}),
                   busy: false,
                   notice: {
                     ok: false,
@@ -6719,6 +7317,120 @@ window.__ModuleLoader__.load({
                 },
               },
             })
+          }
+        },
+
+        composePosterBatch: async () => {
+          const projectId = data.activeProjectId
+          const pKey = posterContextKey(data)
+          if (!projectId || !pKey || data.posterWork[pKey]?.busy) return
+          if (!data.posterComposeSupported) {
+            set({ posterWork: { ...data.posterWork, [pKey]: { ...(data.posterWork[pKey] || {}), busy: false, notice: { ok: false, message: t('poster.unsupported') } } } })
+            return
+          }
+          const draft = posterDraftFor(data)
+          const presets = Array.isArray(draft.batchPresets) ? draft.batchPresets.filter(id => Boolean(POSTER_RATIO_LABELS[id])) : []
+          if (presets.length === 0) {
+            set({ posterWork: { ...data.posterWork, [pKey]: { ...(data.posterWork[pKey] || {}), busy: false, notice: { ok: false, message: t('poster.batchEmpty') } } } })
+            return
+          }
+          const built = presets.map(sizePreset => ({ sizePreset, built: buildPosterComposeBody(data, draft, sizePreset, { includePosterId: false }) }))
+          const firstBad = built.find(item => !item.built.ok)
+          if (firstBad) {
+            if (firstBad.built.error) {
+              set({ posterWork: { ...data.posterWork, [pKey]: { ...(data.posterWork[pKey] || {}), busy: false, notice: { ok: false, message: firstBad.built.error } } } })
+            }
+            return
+          }
+          const attemptGen = posterGeneration
+          const items = built.map(item => ({
+            sizePreset: item.sizePreset,
+            status: 'pending',
+            request: item.built.value,
+            posterId: null,
+            width: null,
+            height: null,
+            error: null,
+          }))
+          const updateBatch = (busy, nextItems, notice) => {
+            if (attemptGen !== posterGeneration || posterContextKey(data) !== pKey) return false
+            set({ posterWork: { ...data.posterWork, [pKey]: { ...(data.posterWork[pKey] || {}), busy, batchItems: nextItems.map(entry => ({ ...entry })), ...(notice === undefined ? {} : { notice }) } } })
+            return true
+          }
+          if (!updateBatch(true, items, null)) return
+          let anyOk = false
+          for (let i = 0; i < items.length; i += 1) {
+            items[i] = { ...items[i], status: 'composing', error: null }
+            if (!updateBatch(true, items)) return
+            const controller = new AbortController()
+            posterControllers.add(controller)
+            const outcome = await postJson(fetchImpl, projectRoute(projectId, '/posters'), items[i].request, controller.signal)
+            posterControllers.delete(controller)
+            if (attemptGen !== posterGeneration || posterContextKey(data) !== pKey) return
+            if (outcome.ok && outcome.payload?.poster) {
+              const created = outcome.payload.poster
+              anyOk = true
+              const existing = (data.posters || []).filter(entry => entry.revision !== created.revision || entry.posterId !== created.posterId)
+              set({ posters: [created, ...existing] })
+              items[i] = {
+                ...items[i],
+                status: 'succeeded',
+                posterId: created.posterId,
+                width: created.width,
+                height: created.height,
+                error: null,
+              }
+            } else {
+              items[i] = {
+                ...items[i],
+                status: 'failed',
+                error: `${outcome.error?.code || 'POSTER_COMPOSE_FAILED'}: ${outcome.error?.message || ''}`,
+              }
+            }
+          }
+          updateBatch(false, items, null)
+          if (anyOk) reload()
+        },
+
+        retryPosterBatchItem: async (sizePreset) => {
+          const projectId = data.activeProjectId
+          const pKey = posterContextKey(data)
+          const work = pKey ? data.posterWork[pKey] : null
+          if (!projectId || !pKey || work?.busy) return
+          const items = Array.isArray(work?.batchItems) ? work.batchItems.map(entry => ({ ...entry })) : []
+          const index = items.findIndex(entry => entry.sizePreset === sizePreset && entry.status === 'failed')
+          if (index === -1) return
+          const attemptGen = posterGeneration
+          items[index] = { ...items[index], status: 'composing', error: null }
+          set({ posterWork: { ...data.posterWork, [pKey]: { ...work, busy: true, batchItems: items.map(entry => ({ ...entry })) } } })
+          const controller = new AbortController()
+          posterControllers.add(controller)
+          const outcome = await postJson(fetchImpl, projectRoute(projectId, '/posters'), items[index].request, controller.signal)
+          posterControllers.delete(controller)
+          if (attemptGen !== posterGeneration || posterContextKey(data) !== pKey) return
+          if (outcome.ok && outcome.payload?.poster) {
+            const created = outcome.payload.poster
+            const existing = (data.posters || []).filter(entry => entry.revision !== created.revision || entry.posterId !== created.posterId)
+            items[index] = {
+              ...items[index],
+              status: 'succeeded',
+              posterId: created.posterId,
+              width: created.width,
+              height: created.height,
+              error: null,
+            }
+            set({
+              posters: [created, ...existing],
+              posterWork: { ...data.posterWork, [pKey]: { ...work, busy: false, batchItems: items } },
+            })
+            reload()
+          } else {
+            items[index] = {
+              ...items[index],
+              status: 'failed',
+              error: `${outcome.error?.code || 'POSTER_COMPOSE_FAILED'}: ${outcome.error?.message || ''}`,
+            }
+            set({ posterWork: { ...data.posterWork, [pKey]: { ...work, busy: false, batchItems: items } } })
           }
         },
       }
@@ -6741,6 +7453,7 @@ window.__ModuleLoader__.load({
         },
         stop() {
           retireSnapshotContext()
+          retirePosterContext()
           previewSourceGeneration += 1
           loadSequence += 1
           diffSequence += 1
@@ -8497,15 +9210,74 @@ window.__ModuleLoader__.load({
         path ? el('div', { className: 'db-muted db-mono' }, `video ${path}`) : null)
     }
 
+    function buildPosterComposeBody(state, draft, sizePreset, { includePosterId = false } = {}) {
+      const headline = String(draft.headline || '').trim()
+      if (!headline) return { ok: false, error: null }
+      const revision = draft.revision || state.currentRevision || ''
+      const sources = posterSourceOptions(state, revision)
+      let sourceFields = {}
+      if (draft.sourceKey) {
+        const chosen = sources.find(item => item.key === draft.sourceKey)
+        if (!chosen) return { ok: false, error: t('poster.sourceUnknown') }
+        sourceFields = chosen.kind === 'still'
+          ? {
+            renderJobId: chosen.renderJobId,
+            frame: chosen.frame,
+            ...(chosen.cameraId ? { cameraId: chosen.cameraId } : {}),
+          }
+          : { sourcePath: chosen.path }
+      } else if (draft.sourcePath) {
+        const chosen = sources.find(item => item.path === draft.sourcePath)
+        sourceFields = chosen?.kind === 'still'
+          ? {
+            renderJobId: chosen.renderJobId,
+            frame: chosen.frame,
+            ...(chosen.cameraId ? { cameraId: chosen.cameraId } : {}),
+          }
+          : { sourcePath: draft.sourcePath }
+      }
+      const badges = String(draft.badgesText || '')
+        .split(/[,，、]/)
+        .map(item => item.trim())
+        .filter(Boolean)
+        .slice(0, 4)
+      const accent = String(draft.accentColor || '').trim()
+      const theme = {
+        mode: ['auto', 'dark', 'light'].includes(draft.themeMode) ? draft.themeMode : 'auto',
+        ...(/^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(accent) ? { accentColor: accent } : {}),
+      }
+      const posterId = includePosterId ? String(draft.posterId || '').trim() : ''
+      return {
+        ok: true,
+        value: {
+          ...(revision ? { revision } : {}),
+          ...sourceFields,
+          ...(posterId ? { posterId } : {}),
+          sizePreset,
+          template: draft.template || 'editorial-minimal',
+          headline,
+          ...(String(draft.subheadline || '').trim() ? { subheadline: String(draft.subheadline).trim() } : {}),
+          ...(String(draft.eyebrow || '').trim() ? { eyebrow: String(draft.eyebrow).trim() } : {}),
+          ...(badges.length ? { badges } : {}),
+          ...(String(draft.footer || '').trim() ? { footer: String(draft.footer).trim() } : {}),
+          theme,
+        },
+      }
+    }
+
     function posterDraftFor(state) {
       const projectId = state.activeProjectId
-      const saved = projectId ? state.posterDrafts?.[projectId] : null
+      const pKey = posterContextKey(state)
+      const saved = pKey ? state.posterDrafts?.[pKey] : null
       const defaultRevision = state.currentRevision || state.selected?.revisions?.at(-1)?.revision || ''
       const defaultHeadline = state.selected?.project?.title || projectId || 'DeepBlend Studio'
       if (!saved) {
         return {
           revision: defaultRevision,
+          sourceKey: '',
           sourcePath: '',
+          posterId: '',
+          batchPresets: ['poster-3x4', 'poster-16x9'],
           sizePreset: 'poster-3x4',
           template: 'editorial-minimal',
           themeMode: 'auto',
@@ -8518,6 +9290,10 @@ window.__ModuleLoader__.load({
         }
       }
       return {
+        sourceKey: '',
+        sourcePath: '',
+        posterId: '',
+        batchPresets: ['poster-3x4', 'poster-16x9'],
         ...saved,
         revision: saved.revision || defaultRevision,
       }
@@ -8527,37 +9303,111 @@ window.__ModuleLoader__.load({
       const targetRev = revision || state.currentRevision
       const options = []
       const seen = new Set()
+      for (const job of state.jobs || []) {
+        if (job.revisionId !== targetRev || !snapshotImageJob(job)) continue
+        const frame = job.delivery.image.frame
+        const width = job.delivery.image.width ?? job.renderConfig?.resolution?.[0] ?? '?'
+        const height = job.delivery.image.height ?? job.renderConfig?.resolution?.[1] ?? '?'
+        const camera = job.cameraId || '—'
+        const path = `renders/${job.jobId}/frames/frame_${String(frame).padStart(4, '0')}.png`
+        const key = `still:${job.jobId}:${frame}`
+        if (seen.has(key)) continue
+        seen.add(key)
+        options.push({
+          key,
+          kind: 'still',
+          verified: true,
+          revision: targetRev,
+          renderJobId: job.jobId,
+          frame,
+          cameraId: job.cameraId || null,
+          width,
+          height,
+          sha256: job.delivery.image.sha256,
+          path,
+          label: t('poster.sourceStillOption', {
+            jobId: job.jobId, revision: targetRev, camera, frame, width, height,
+          }),
+        })
+      }
       const revEntry = (state.previews?.revisions || []).find(item => item.revision === targetRev)
       for (const item of revEntry?.previews || []) {
-        if (!item?.path || seen.has(item.path)) continue
-        seen.add(item.path)
-        options.push({ path: item.path, label: `${item.cameraId || 'preview'} · f${item.frame ?? '?'} (${item.width ?? '?'}×${item.height ?? '?'})` })
-      }
-      for (const job of state.jobs || []) {
-        if (job.revisionId !== targetRev || job.status !== 'completed') continue
-        const frame = job.delivery?.image?.frame ?? job.frameStart
-        const path = job.delivery?.kind === 'still' && Number.isSafeInteger(frame)
-          ? `renders/${job.jobId}/frames/frame_${String(frame).padStart(4, '0')}.png`
-          : null
-        if (!path || seen.has(path)) continue
-        seen.add(path)
-        options.push({ path, label: `${job.jobId} · ${job.cameraId || 'still'} · f${frame}` })
+        if (!item?.path) continue
+        const key = `preview:${item.path}`
+        if (seen.has(key)) continue
+        seen.add(key)
+        const camera = item.cameraId || 'preview'
+        const frame = item.frame ?? '?'
+        const width = item.width ?? '?'
+        const height = item.height ?? '?'
+        options.push({
+          key,
+          kind: 'preview',
+          verified: false,
+          revision: targetRev,
+          renderJobId: null,
+          frame: item.frame ?? null,
+          cameraId: item.cameraId || null,
+          width,
+          height,
+          sha256: item.sha256 || null,
+          path: item.path,
+          label: t('poster.sourcePreviewOption', {
+            revision: targetRev, camera, frame, width, height,
+          }),
+        })
       }
       return options
+    }
+
+    function posterRatioShortLabel(preset) {
+      if (preset === 'poster-3x4') return t('snapshot.ratio3x4Short')
+      if (preset === 'poster-9x16') return t('snapshot.ratio9x16Short')
+      if (preset === 'poster-16x9') return t('snapshot.ratio16x9Short')
+      if (preset === 'poster-1x1') return t('snapshot.ratio1x1Short')
+      return preset || '—'
+    }
+
+    function posterSourceBadge(poster) {
+      const source = poster?.source
+      if (!source || typeof source !== 'object') return { tone: 'bad', text: t('poster.sourceBadgeMissing') }
+      if (source.kind === 'render-frame' && source.renderJobId && Number.isSafeInteger(source.frame)) {
+        return {
+          tone: 'ok',
+          text: t('poster.sourceBadgeStill', {
+            jobId: source.renderJobId,
+            camera: source.cameraId || '—',
+            frame: source.frame,
+            width: source.width ?? '?',
+            height: source.height ?? '?',
+          }),
+        }
+      }
+      return { tone: 'warn', text: t('poster.sourceBadgePreview') }
     }
 
     function PosterStudioCard(ctx) {
       const { state, actions } = ctx
       const projectId = state.activeProjectId
-      if (!projectId) return null
+      const pKey = posterContextKey(state)
+      if (!projectId || !pKey) return null
       const supported = state.posterComposeSupported === true
       const draft = posterDraftFor(state)
-      const work = state.posterWork?.[projectId] || {}
+      const work = state.posterWork?.[pKey] || {}
       const busy = Boolean(work.busy)
       const revisions = state.selected?.revisions || []
       const sources = posterSourceOptions(state, draft.revision)
+      const selectedSource = draft.sourceKey
+        ? sources.find(item => item.key === draft.sourceKey) || null
+        : (draft.sourcePath ? sources.find(item => item.path === draft.sourcePath) || null : null)
+      const selectValue = selectedSource ? selectedSource.key : (draft.sourceKey || draft.sourcePath || '')
       const posters = state.posters || []
       const headlineMissing = !String(draft.headline || '').trim()
+      const typedPosterId = String(draft.posterId || '').trim()
+      const overwriting = Boolean(typedPosterId && posters.some(item => item.revision === draft.revision && item.posterId === typedPosterId))
+      const batchPresets = Array.isArray(draft.batchPresets) ? draft.batchPresets.filter(id => Boolean(POSTER_RATIO_LABELS[id])) : []
+      const batchItems = Array.isArray(work.batchItems) ? work.batchItems : []
+      const allRatioPresets = ['poster-3x4', 'poster-16x9', 'poster-9x16', 'poster-1x1']
 
       return el('section', { className: 'db-card', 'data-poster-studio': projectId },
         el('h4', null, t('poster.title')),
@@ -8569,13 +9419,13 @@ window.__ModuleLoader__.load({
               onChange: event => actions.setPosterField('revision', event.target.value) },
             revisions.map(item => el('option', { key: item.revision, value: item.revision },
               item.revision + (item.isCurrent ? ` · ${t('revisions.current')}` : ''))))),
-          el('label', { className: 'db-field', style: { flex: '2 1 240px' } }, t('poster.source'),
-            el('select', { className: 'db-input', 'data-field': 'poster-source', value: draft.sourcePath || '', disabled: !supported || busy,
-              onChange: event => actions.setPosterField('sourcePath', event.target.value) },
+          el('label', { className: 'db-field', style: { flex: '2 1 260px' } }, t('poster.source'),
+            el('select', { className: 'db-input', 'data-field': 'poster-source', value: selectValue, disabled: !supported || busy,
+              onChange: event => actions.setPosterField('sourceKey', event.target.value) },
             el('option', { value: '' }, t('poster.sourceAuto')),
-            draft.sourcePath && !sources.some(item => item.path === draft.sourcePath)
-              ? el('option', { value: draft.sourcePath }, draft.sourcePath) : null,
-            sources.map(item => el('option', { key: item.path, value: item.path }, item.label)))),
+            selectValue && !selectedSource
+              ? el('option', { value: selectValue }, selectValue) : null,
+            sources.map(item => el('option', { key: item.key, value: item.key }, item.label)))),
           el('label', { className: 'db-field', style: { flex: '1 1 200px' } }, t('poster.sizePreset'),
             el('select', { className: 'db-input', 'data-field': 'poster-size-preset', value: draft.sizePreset, disabled: !supported || busy,
               onChange: event => actions.setPosterField('sizePreset', event.target.value) },
@@ -8591,6 +9441,16 @@ window.__ModuleLoader__.load({
             el('option', { value: 'architectural-split' }, t('poster.tplSplit')),
             el('option', { value: 'social-vertical' }, t('poster.tplSocial')))),
         ),
+        el('div', { className: 'db-poster-source-note', 'data-poster-source-summary': selectedSource?.kind || (selectValue ? 'unknown' : 'auto') },
+          selectedSource?.kind === 'still'
+            ? el('span', null, Badge({ tone: 'ok', children: t('poster.stillVerifiedNote', {
+              jobId: selectedSource.renderJobId, revision: selectedSource.revision,
+              camera: selectedSource.cameraId || '—', frame: selectedSource.frame,
+              width: selectedSource.width, height: selectedSource.height,
+            }) }))
+            : selectedSource?.kind === 'preview'
+              ? el('span', { className: 'db-error' }, t('poster.previewTrialWarning'))
+              : el('span', { className: 'db-muted' }, selectValue ? t('poster.sourceUnknown') : t('poster.sourceAutoNote'))),
         el('div', { className: 'db-inline', style: { flexWrap: 'wrap', alignItems: 'end', marginTop: '8px' } },
           el('label', { className: 'db-field', style: { flex: '2 1 260px' } }, t('poster.headline'),
             el('input', { className: 'db-input', 'data-field': 'poster-headline', value: draft.headline, maxLength: 120,
@@ -8623,44 +9483,91 @@ window.__ModuleLoader__.load({
           el('label', { className: 'db-field', style: { flex: '0 1 130px' } }, t('poster.accentColor'),
             el('input', { className: 'db-input db-mono', 'data-field': 'poster-accent-color', value: draft.accentColor, maxLength: 7,
               disabled: !supported || busy, onChange: event => actions.setPosterField('accentColor', event.target.value) })),
+          el('label', { className: 'db-field', style: { flex: '1 1 220px' } }, t('poster.posterId'),
+            el('input', { className: 'db-input db-mono', 'data-field': 'poster-id', value: draft.posterId || '', maxLength: 64,
+              placeholder: t('poster.posterIdPlaceholder'), disabled: !supported || busy,
+              onChange: event => actions.setPosterField('posterId', event.target.value) })),
         ),
-        el('div', { className: 'db-inline', style: { marginTop: '10px' } },
+        overwriting ? el('p', { className: 'db-error', 'data-poster-overwrite-warning': typedPosterId, style: { marginTop: '6px' } },
+          t('poster.overwriteWarning', { posterId: typedPosterId })) : null,
+        el('div', { className: 'db-inline', style: { marginTop: '10px', flexWrap: 'wrap' } },
           Button({ tone: 'primary', action: 'compose-poster', disabled: !supported || busy || headlineMissing || !draft.revision,
-            onClick: actions.composePoster, children: busy ? t('poster.composing') : t('poster.compose') }),
+            onClick: actions.composePoster, children: busy ? t('poster.composing') : (work.notice && !work.notice.ok ? t('poster.retrySingle') : t('poster.compose')) }),
         ),
+        el('div', { className: 'db-poster-batch', 'data-poster-batch': true },
+          el('strong', null, t('poster.batchTitle')),
+          el('p', { className: 'db-muted', style: { margin: 0 } }, t('poster.batchHint')),
+          selectedSource?.kind !== 'still' ? el('p', { className: 'db-muted', style: { margin: 0 } }, t('poster.batchNoStillNote')) : null,
+          el('div', { className: 'db-poster-batch-ratios' }, allRatioPresets.map(preset => el('label', { className: 'db-poster-batch-ratio', key: preset },
+            el('input', { type: 'checkbox', 'data-field': 'poster-batch-ratio', 'data-ratio': preset,
+              checked: batchPresets.includes(preset), disabled: !supported || busy,
+              onChange: event => actions.togglePosterBatchRatio(preset, event.target.checked) }),
+            el('span', null, posterRatioShortLabel(preset))))),
+          el('div', { className: 'db-inline' },
+            Button({ action: 'compose-poster-batch', disabled: !supported || busy || headlineMissing || !draft.revision || batchPresets.length === 0,
+              onClick: actions.composePosterBatch, children: t('poster.batchCompose', { count: batchPresets.length }) })),
+          batchItems.length > 0 ? el('div', { className: 'db-poster-batch-list', 'data-poster-batch-results': true }, batchItems.map(item => el('div', {
+            className: 'db-poster-batch-row', key: item.sizePreset, 'data-poster-batch-item': item.sizePreset, 'data-status': item.status,
+          },
+          el('span', null, el('strong', null, posterRatioShortLabel(item.sizePreset)), ' · ',
+            item.status === 'succeeded' ? Badge({ tone: 'ok', children: t('poster.batchSucceeded', { posterId: item.posterId, width: item.width, height: item.height }) })
+              : item.status === 'failed' ? Badge({ tone: 'bad', children: t('poster.batchFailed', { error: item.error }) })
+                : item.status === 'composing' ? t('poster.batchComposing') : t('poster.batchPending')),
+          item.status === 'failed' ? Button({ action: `retry-poster-batch:${item.sizePreset}`, disabled: !supported || busy,
+            onClick: () => actions.retryPosterBatchItem(item.sizePreset), children: t('poster.batchRetry') }) : null))) : null),
         work.notice ? Notice(work.notice, { marginTop: '8px' }) : null,
         el('h5', { style: { marginTop: '14px' } }, t('poster.gallery', { count: posters.length })),
         posters.length === 0
           ? el('p', { className: 'db-muted', 'data-poster-empty': true }, t('poster.empty'))
-          : el('div', { className: 'db-grid', 'data-poster-gallery': true }, posters.map(poster => el('article', {
-            className: 'db-card',
-            key: `${poster.revision}-${poster.posterId}`,
-            'data-poster-id': poster.posterId,
-            'data-poster-preset': poster.sizePreset,
-          },
-          el('strong', null, poster.content?.headline || poster.posterId),
-          el('p', { className: 'db-muted db-mono' }, t('poster.metaLine', {
-            revision: poster.revision,
-            template: poster.template,
-            width: poster.width,
-            height: poster.height,
-            bytes: snapshotBytes(poster.bytes ?? poster.output?.bytes ?? 0),
+          : el('div', { className: 'db-grid', 'data-poster-gallery': true }, posters.map(poster => {
+            const sourceBadge = posterSourceBadge(poster)
+            return el('article', {
+              className: 'db-card',
+              key: `${poster.revision}-${poster.posterId}`,
+              'data-poster-id': poster.posterId,
+              'data-poster-preset': poster.sizePreset,
+              'data-poster-source-kind': poster.source?.kind || 'unknown',
+            },
+            el('strong', null, poster.content?.headline || poster.posterId),
+            el('p', { className: 'db-muted db-mono' }, t('poster.metaLine', {
+              revision: poster.revision,
+              template: poster.template,
+              width: poster.width,
+              height: poster.height,
+              bytes: snapshotBytes(poster.bytes ?? poster.output?.bytes ?? 0),
+            })),
+            el('div', { className: 'db-inline', style: { flexWrap: 'wrap', marginBottom: '6px' } },
+              Badge({ tone: sourceBadge.tone, name: 'poster-source-badge', children: sourceBadge.text })),
+            el('p', { className: 'db-muted db-mono', style: { fontSize: '11px', margin: '0 0 8px' } },
+              poster.specDigest ? t('poster.digestLine', {
+                posterId: poster.posterId,
+                spec: shortDigest(poster.specDigest),
+                sha: shortDigest(poster.sha256 || poster.output?.sha256),
+              }) : t('poster.missingDigest')),
+            state.artifactBase && poster.path ? el('img', {
+              src: artifactUrl(state.artifactBase, poster),
+              alt: poster.content?.headline || poster.posterId,
+              'data-poster-image': poster.path,
+              style: { width: '100%', maxHeight: '320px', objectFit: 'contain', borderRadius: '6px', background: '#111827' },
+            }) : null,
+            el('div', { className: 'db-inline', style: { marginTop: '8px', flexWrap: 'wrap' } },
+              poster.downloadUrl ? el('a', {
+                className: 'db-btn',
+                'data-tone': 'primary',
+                href: poster.downloadUrl,
+                download: true,
+                'data-action': `download-poster:${poster.posterId}`,
+              }, t('poster.download')) : null,
+              Button({ action: `poster-save-as:${poster.revision}:${poster.posterId}`, disabled: !supported || busy,
+                onClick: () => actions.saveAsPosterCopy(poster), children: t('poster.saveAs') }),
+              state.snapshotPosterSelectionSupported ? Button({
+                action: `poster-open-export:${poster.revision}:${poster.posterId}`,
+                disabled: snapshotWorking(snapshotEntry(state)),
+                onClick: () => { actions.setSnapshotRevision(poster.revision); actions.setSnapshotPosterMode('selected'); actions.setView('revisions') },
+                children: t('poster.selectForExport'),
+              }) : null,
+            ))
           })),
-          state.artifactBase && poster.path ? el('img', {
-            src: artifactUrl(state.artifactBase, poster),
-            alt: poster.content?.headline || poster.posterId,
-            'data-poster-image': poster.path,
-            style: { width: '100%', maxHeight: '320px', objectFit: 'contain', borderRadius: '6px', background: '#111827' },
-          }) : null,
-          el('div', { className: 'db-inline', style: { marginTop: '8px' } },
-            poster.downloadUrl ? el('a', {
-              className: 'db-btn',
-              'data-tone': 'primary',
-              href: poster.downloadUrl,
-              download: true,
-              'data-action': `download-poster:${poster.posterId}`,
-            }, t('poster.download')) : null,
-          )))),
       )
     }
 
@@ -8859,6 +9766,31 @@ window.__ModuleLoader__.load({
       )
     }
 
+    function snapshotIssueMessage(issue) {
+      if (!issue) return ''
+      switch (issue.code) {
+        case 'UI_HOST_API_STALE': return t('snapshot.selectionUpgrade')
+        case 'UI_SNAPSHOT_MISMATCH': return t('snapshot.invalid')
+        case 'SNAPSHOT_SOURCE_CHANGED': return t('snapshot.sourceChanged')
+        case 'SNAPSHOT_UNVERIFIED_SOURCE': return t('snapshot.unverifiedSource')
+        case 'SNAPSHOT_METADATA_INVALID': return t('snapshot.metadataInvalid')
+        case 'SNAPSHOT_REQUEST_CONFLICT': return t('snapshot.requestConflict')
+        case 'SNAPSHOT_BUSY': return t('snapshot.busy')
+        default: return t('snapshot.uncertain')
+      }
+    }
+
+    function snapshotEligibilityText(reason) {
+      switch (reason) {
+        case 'preview-only': return t('snapshot.selectionReasonPreview')
+        case 'missing-source': return t('snapshot.selectionReasonMissingSource')
+        case 'unverified-source': return t('snapshot.selectionReasonUnverified')
+        case 'missing-digest': return t('snapshot.selectionReasonMissingDigest')
+        case 'invalid-id': return t('snapshot.selectionReasonInvalidId')
+        default: return t('snapshot.selectionReasonWrongRevision')
+      }
+    }
+
     function EditableSnapshotView({ state, actions }) {
       const entry = snapshotEntry(state), result = entry?.result, busy = entry?.busy || {}
       const enabled = snapshotSupported(state), working = Object.values(busy).some(Boolean), preparing = result?.state === 'preparing'
@@ -8867,9 +9799,26 @@ window.__ModuleLoader__.load({
       const previews = snapshotPreviewArtifacts(state, entry?.revision)
       const missingPreview = entry?.preview && !previews.some(artifact => sameSnapshotPreview(artifact, entry.preview))
       const revisions = state.selected?.revisions || []
+      const revisionPosters = (state.posters || []).filter(item => item.revision === entry?.revision)
+      const mode = snapshotPosterMode(entry)
+      const selectionSupported = state.snapshotPosterSelectionSupported === true
+      const selectionStatuses = snapshotSelectionStatuses(state, entry)
+      const selectedIds = new Set((entry?.posterSelection || []).map(item => item.posterId))
+      const hasInvalidSelected = selectionStatuses.some(item => item.status !== 'ok')
+      const showPosterModes = Boolean(entry?.revision && (
+        state.posterComposeSupported || selectionSupported || revisionPosters.length > 0
+        || entry?.includePosters || (entry?.posterSelection || []).length > 0 || mode === 'selected'
+      ))
+      const selectionBlocked = mode === 'selected' && (!selectionSupported || (entry?.posterSelection || []).length === 0 || hasInvalidSelected)
+      const previousFromCurrent = !same && entry?.handle && result?.state === 'ready' && !entry.issue ? { handle: entry.handle, result } : null
+      const previousDisplay = previousFromCurrent || entry?.previousReady || null
+      const showPrevious = Boolean(enabled && previousDisplay && previousDisplay.handle
+        && !(same && result?.state === 'ready' && !entry.issue && previousDisplay.handle.exportId === result.exportId))
       const phases = { writing: t('snapshot.copying'), verifying: t('snapshot.verifying'), publishing: t('snapshot.publishing') }
       const done = result?.phase === 'verifying' ? result.verifiedBytes : result?.writtenBytes
       const measured = result?.phase === 'writing' && Number.isSafeInteger(done) && done >= 0 && Number.isSafeInteger(result?.totalBytes) && result.totalBytes > 0
+      const receiptText = snapshotReceiptText(entry)
+
       return el('section', { className: 'db-card', 'data-editable-snapshot': result?.state || 'idle', 'aria-label': t('snapshot.title'), tabIndex: -1 },
         el('h4', null, t('snapshot.title')),
         el('p', { className: 'db-muted' }, t('snapshot.scope')),
@@ -8904,31 +9853,170 @@ window.__ModuleLoader__.load({
           missingImages.map(id => el('label', { className: 'db-inline db-error', key: id }, el('input', { type: 'checkbox', 'data-field': 'snapshot-image', 'data-job-id': id, checked: true,
             onChange: event => actions.setSnapshotImage(id, event.target.checked) }), el('span', null, t('snapshot.missingImage', { jobId: id })))),
           !images.length && !missingImages.length ? el('p', { className: 'db-muted' }, t('snapshot.noImages')) : null) : null,
-        (state.posterComposeSupported && (state.posters || []).some(item => item.revision === entry?.revision) || entry?.includePosters)
-          ? el('label', { className: 'db-inline', style: { marginTop: '10px' } },
-            el('input', { type: 'checkbox', 'data-field': 'snapshot-include-posters', checked: Boolean(entry?.includePosters),
-              disabled: !enabled || working || preparing,
-              onChange: event => actions.setSnapshotPosters(event.target.checked) }),
-            el('span', null, t('snapshot.includePosters')))
-          : null,
+        showPosterModes ? el('fieldset', { className: 'db-poster-modes', 'data-snapshot-poster-modes': mode, disabled: !enabled || working || preparing },
+          el('legend', null, t('snapshot.posterModeLabel')),
+          el('label', { className: 'db-poster-mode-option', 'data-active': String(mode === 'none') },
+            el('input', { type: 'radio', name: 'snapshot-poster-mode', value: 'none', 'data-field': 'snapshot-poster-mode', 'data-poster-mode': 'none',
+              checked: mode === 'none', disabled: !enabled || working || preparing,
+              onChange: () => actions.setSnapshotPosterMode('none') }),
+            el('span', null, t('snapshot.posterModeNone'))),
+          el('label', { className: 'db-poster-mode-option', 'data-active': String(mode === 'all') },
+            el('input', { type: 'radio', name: 'snapshot-poster-mode', value: 'all', 'data-field': 'snapshot-include-posters', 'data-poster-mode': 'all',
+              checked: mode === 'all', disabled: !enabled || working || preparing,
+              onChange: event => actions.setSnapshotPosters(event?.target?.checked !== false) }),
+            el('span', null, t('snapshot.posterModeAll'))),
+          el('label', { className: 'db-poster-mode-option', 'data-active': String(mode === 'selected'), 'data-disabled': String(!selectionSupported) },
+            el('input', { type: 'radio', name: 'snapshot-poster-mode', value: 'selected', 'data-field': 'snapshot-poster-mode', 'data-poster-mode': 'selected',
+              checked: mode === 'selected', disabled: !enabled || working || preparing || !selectionSupported,
+              onChange: () => actions.setSnapshotPosterMode('selected') }),
+            el('span', null, t('snapshot.posterModeSelected'))),
+        ) : null,
+        showPosterModes && !selectionSupported ? el('p', { className: 'db-muted', 'data-snapshot-selection-unavailable': true, style: { marginTop: '6px' } },
+          t('snapshot.selectionUpgrade')) : null,
+        showPosterModes && mode === 'all' ? el('p', { className: 'db-muted', 'data-snapshot-all-warning': true, style: { marginTop: '6px' } },
+          t('snapshot.posterAllWarning')) : null,
+        showPosterModes && mode === 'selected' ? el('div', { 'data-snapshot-poster-list': true, style: { marginTop: '10px' } },
+          el('p', { className: 'db-muted', style: { margin: 0 } }, t('snapshot.selectionHint')),
+          revisionPosters.length === 0 && selectionStatuses.length === 0
+            ? el('p', { className: 'db-muted', style: { marginTop: '6px' } }, t('snapshot.selectionNoPosters'))
+            : el('div', { className: 'db-poster-list' },
+              revisionPosters.map(poster => {
+                const eligibility = snapshotPosterEligibility(state, entry.revision, poster)
+                const checked = selectedIds.has(poster.posterId)
+                const statusInfo = checked ? selectionStatuses.find(item => item.item.posterId === poster.posterId) : null
+                const rowState = statusInfo ? statusInfo.status : (eligibility.ok ? 'available' : 'ineligible')
+                const limitReached = !checked && (entry?.posterSelection || []).length >= SNAPSHOT_POSTER_SELECTION_LIMIT
+                return el('div', { className: 'db-poster-row', key: `${poster.revision}-${poster.posterId}`, 'data-snapshot-poster-row': poster.posterId, 'data-state': rowState },
+                  el('input', { type: 'checkbox', 'data-field': 'snapshot-poster', 'data-poster-id': poster.posterId,
+                    checked, disabled: !enabled || working || preparing || (!checked && (!selectionSupported || !eligibility.ok || limitReached)),
+                    onChange: event => actions.toggleSnapshotPoster(poster.posterId, event.target.checked) }),
+                  state.artifactBase && poster.path ? el('img', {
+                    className: 'db-poster-thumb', src: artifactUrl(state.artifactBase, poster),
+                    alt: poster.content?.headline || poster.posterId,
+                  }) : null,
+                  el('div', { className: 'db-poster-row-body' },
+                    el('strong', null, poster.content?.headline || poster.posterId),
+                    el('span', { className: 'db-muted db-mono', style: { fontSize: '12px' } }, t('snapshot.selectionItemMeta', {
+                      posterId: poster.posterId,
+                      ratio: posterRatioShortLabel(poster.sizePreset),
+                      width: poster.width,
+                      height: poster.height,
+                      revision: poster.revision,
+                    })),
+                    eligibility.ok ? el('span', { className: 'db-muted', style: { fontSize: '12px' } }, t('snapshot.selectionItemSource', {
+                      jobId: poster.source.renderJobId,
+                      frame: poster.source.frame,
+                      camera: poster.source.cameraId || '—',
+                      width: poster.source.width ?? '?',
+                      height: poster.source.height ?? '?',
+                    })) : el('span', { className: 'db-error', style: { fontSize: '12px' } }, snapshotEligibilityText(eligibility.reason)),
+                    poster.specDigest ? el('span', { className: 'db-muted db-mono', style: { fontSize: '11px' } }, t('snapshot.selectionItemDigests', {
+                      spec: shortDigest(poster.specDigest),
+                      sha: shortDigest(poster.sha256 || poster.output?.sha256),
+                    })) : null,
+                    statusInfo?.status === 'stale' ? el('div', { className: 'db-inline', style: { flexWrap: 'wrap', marginTop: '4px' } },
+                      el('span', { className: 'db-error', 'data-snapshot-selection-stale': poster.posterId, style: { fontSize: '12px' } },
+                        t('snapshot.selectionStale', { posterId: poster.posterId })),
+                      eligibility.ok && selectionSupported ? Button({
+                        action: `snapshot-refresh-poster:${poster.posterId}`,
+                        disabled: !enabled || working || preparing,
+                        onClick: () => actions.toggleSnapshotPoster(poster.posterId, true),
+                        children: t('snapshot.selectionReplace'),
+                      }) : null) : null,
+                    statusInfo?.status === 'invalid-source' ? el('span', { className: 'db-error', 'data-snapshot-selection-invalid': poster.posterId, style: { fontSize: '12px' } },
+                      t('snapshot.selectionInvalidSelected', { posterId: poster.posterId })) : null,
+                  ))
+              }),
+              selectionStatuses.filter(item => item.status === 'missing').map(item => el('div', {
+                className: 'db-poster-row', key: `missing-${item.item.posterId}`, 'data-snapshot-poster-row': item.item.posterId, 'data-state': 'missing',
+              },
+              el('input', { type: 'checkbox', 'data-field': 'snapshot-poster', 'data-poster-id': item.item.posterId,
+                checked: true, disabled: !enabled || working || preparing,
+                onChange: event => actions.toggleSnapshotPoster(item.item.posterId, event.target.checked) }),
+              el('div', { className: 'db-poster-row-body' },
+                el('span', { className: 'db-error', 'data-snapshot-selection-missing': item.item.posterId },
+                  t('snapshot.selectionMissing', { posterId: item.item.posterId })),
+                el('span', { className: 'db-muted db-mono', style: { fontSize: '11px' } }, t('snapshot.selectionItemDigests', {
+                  spec: shortDigest(item.item.specDigest),
+                  sha: shortDigest(item.item.sha256),
+                }))))),
+            ),
+          (entry?.posterSelection || []).length >= SNAPSHOT_POSTER_SELECTION_LIMIT
+            ? el('p', { className: 'db-muted', style: { marginTop: '6px' } }, t('snapshot.selectionLimit')) : null,
+          el('div', { className: 'db-snapshot-confirm', 'data-snapshot-selection-summary': String(selectionStatuses.length) },
+            el('strong', null, t('snapshot.selectionConfirmTitle', { count: selectionStatuses.length, revision: entry?.revision || '—' })),
+            selectionStatuses.length === 0
+              ? el('p', { className: 'db-muted', style: { margin: 0 } }, t('snapshot.selectionEmpty'))
+              : el('div', { className: 'db-snapshot-confirm-grid' }, selectionStatuses.map(item => el('div', {
+                className: 'db-snapshot-confirm-item', key: item.item.posterId, 'data-snapshot-confirm-poster': item.item.posterId,
+              },
+              state.artifactBase && item.live?.path ? el('img', {
+                className: 'db-poster-thumb', src: artifactUrl(state.artifactBase, item.live),
+                alt: item.live.content?.headline || item.item.posterId,
+              }) : null,
+              el('div', { style: { minWidth: 0, display: 'grid', gap: '2px' } },
+                el('strong', null, item.live?.content?.headline || item.item.posterId),
+                el('span', { className: 'db-muted db-mono', style: { fontSize: '11px' } },
+                  `${item.item.posterId} · ${item.live ? posterRatioShortLabel(item.live.sizePreset) : '—'} · ${entry.revision}`),
+                item.live?.source?.renderJobId ? el('span', { className: 'db-muted', style: { fontSize: '11px' } },
+                  `${item.live.source.renderJobId} · f${item.live.source.frame}`) : null)))),
+            hasInvalidSelected ? el('p', { className: 'db-error', style: { margin: 0 } }, t('snapshot.selectionBlocked')) : null),
+        ) : null,
         el('div', { 'aria-live': 'polite', role: 'status', style: { marginTop: '12px' } },
           busy.cancel ? el('p', null, t('snapshot.cancelling')) : busy.check && !result ? el('p', null, t('snapshot.checking')) : busy.prepare || preparing ? el('p', null, phases[result?.phase] || t('snapshot.preparing')) : null,
           same && result?.state === 'ready' ? el('p', null, t('snapshot.ready', { revision: result.revision, bytes: snapshotBytes(result.archive.bytes) })) : null,
+          same && result?.state === 'ready' && Array.isArray(result.includedPosters) ? el('div', {
+            className: 'db-snapshot-confirm', 'data-snapshot-included-posters': String(result.includedPosters.length),
+          },
+          el('strong', null, t('snapshot.includedTitle', { count: result.includedPosters.length, exportId: result.exportId })),
+          el('span', { className: 'db-muted db-mono', style: { fontSize: '11px' } }, t('snapshot.includedDigest', {
+            digest: shortDigest(result.posterSelectionDigest), archive: shortDigest(result.archive?.sha256),
+          })),
+          el('ul', { className: 'db-list', style: { margin: 0 } }, result.includedPosters.map(item => el('li', { key: item.posterId, 'data-included-poster': item.posterId },
+            el('span', { className: 'db-mono', style: { fontSize: '12px' } },
+              `${item.posterId} · ${item.headline} · ${posterRatioShortLabel(item.sizePreset)} (${item.width}×${item.height}) · ${item.renderJobId} f${item.frame} · spec ${shortDigest(item.specDigest)} · png ${shortDigest(item.sha256)}`))))) : null,
           ['failed', 'cancelled'].includes(result?.state) ? el('p', { className: 'db-muted' }, result.error?.code === 'SNAPSHOT_INTERRUPTED' ? t('snapshot.interrupted') : result.state === 'failed' ? t('snapshot.failed') : t('snapshot.cancelled')) : null,
-          result?.state === 'failed' && result.error?.message ? el('p', { className: 'db-error' }, result.error.message) : null,
-          (preparing || busy.prepare) && entry?.handle ? el('p', { className: 'db-muted' }, t('snapshot.saved', entry.handle)) : null,
+          result?.state === 'failed' && result.error?.code ? el('p', { className: 'db-error', 'data-snapshot-error-code': result.error.code },
+            `${result.error.code}: ${result.error.message || ''}`) : null,
+          (preparing || busy.prepare) && entry?.handle ? el('p', null, t('snapshot.saved', entry.handle)) : null,
           preparing && result.phase === 'verifying' && Number.isSafeInteger(result.verifiedBytes) && result.verifiedBytes >= 0 ? el('p', { className: 'db-muted' }, t('snapshot.verifiedBytes', { bytes: snapshotBytes(result.verifiedBytes) })) : null,
           preparing && measured ? el('div', null, ProgressBar({ percent: done / result.totalBytes * 100 }), el('p', { className: 'db-muted' }, t('snapshot.progress', { done: snapshotBytes(done), total: snapshotBytes(result.totalBytes) }))) : null,
-          entry?.issue ? el('p', { className: 'db-error', 'data-snapshot-issue': entry.issue.code }, entry.issue.code === 'UI_SNAPSHOT_MISMATCH' ? t('snapshot.invalid') : t('snapshot.uncertain')) : null),
+          entry?.issue ? el('p', { className: 'db-error', 'data-snapshot-issue': entry.issue.code },
+            `${snapshotIssueMessage(entry.issue)}${entry.issue.message ? ` (${entry.issue.code}: ${entry.issue.message})` : ''}`) : null),
         entry?.handle && !same ? el('p', { className: 'db-muted' }, t('snapshot.newSelection')) : null,
-        entry?.storageUnavailable && entry.handle ? el('p', { className: 'db-muted' }, t('snapshot.storage')) : null,
-        el('div', { className: 'db-inline', style: { marginTop: '12px' } },
-          enabled && !same && entry?.handle?.includePosters && result?.state === 'ready' && !entry.issue
-            ? el('a', { className: 'db-btn', href: result.downloadUrl, download: true, 'data-action': 'snapshot-previous-download' }, t('snapshot.previousDownload')) : null,
+        showPrevious ? el('div', { className: 'db-snapshot-prev', 'data-snapshot-previous-ready': previousDisplay.handle.exportId },
+          el('strong', null, t('snapshot.previousTitle')),
+          previousDisplay.result?.state === 'ready' ? el('p', { className: 'db-muted db-mono', style: { margin: 0, fontSize: '12px' } }, t('snapshot.previousMeta', {
+            exportId: previousDisplay.result.exportId,
+            revision: previousDisplay.result.revision,
+            bytes: snapshotBytes(previousDisplay.result.archive.bytes),
+            sha: shortDigest(previousDisplay.result.archive.sha256),
+          })) : el('p', { className: 'db-muted db-mono', style: { margin: 0, fontSize: '12px' } },
+            `${previousDisplay.handle.exportId} · ${previousDisplay.handle.revision}`),
+          Array.isArray(previousDisplay.result?.includedPosters) ? el('span', { className: 'db-muted db-mono', style: { fontSize: '11px' } },
+            previousDisplay.result.includedPosters.map(item => `${item.posterId} (${item.headline})`).join(' · ')) : null,
+          !previousFromCurrent && entry?.previousIssue ? el('p', { className: 'db-error', 'data-snapshot-previous-issue': entry.previousIssue.code, style: { margin: 0, fontSize: '12px' } },
+            t('snapshot.previousCheckFailed', { exportId: previousDisplay.handle.exportId })) : null,
+          el('div', { className: 'db-inline', style: { flexWrap: 'wrap' } },
+            previousDisplay.result?.state === 'ready' && previousDisplay.result.downloadUrl ? el('a', {
+              className: 'db-btn', href: previousDisplay.result.downloadUrl, download: true, 'data-action': 'snapshot-previous-download',
+            }, t('snapshot.previousDownload')) : null,
+            !previousFromCurrent ? Button({
+              action: 'snapshot-check-previous', disabled: !enabled || Boolean(busy.checkPrevious),
+              onClick: actions.checkPreviousSnapshot, children: t('snapshot.previousCheck'),
+            }) : null)) : null,
+        entry?.storageUnavailable && entry.handle ? el('p', { className: 'db-error', 'data-snapshot-storage-unavailable': true }, t('snapshot.storage')) : null,
+        entry?.handle ? el('div', { className: 'db-snapshot-receipt', 'data-snapshot-receipt-copy': entry.handle.exportId },
+          el('strong', null, t('snapshot.receiptTitle')),
+          el('textarea', { className: 'db-input db-mono', readOnly: true, 'data-field': 'snapshot-receipt-text', value: receiptText }),
+          el('div', { className: 'db-inline', style: { flexWrap: 'wrap' } },
+            Button({ action: 'snapshot-copy-receipt', onClick: actions.copySnapshotReceipt, children: t('snapshot.copyReceipt') }),
+            entry.receiptNotice ? el('span', { className: entry.receiptNotice.ok ? 'db-muted' : 'db-error', style: { fontSize: '12px' } }, entry.receiptNotice.message) : null)) : null,
+        el('div', { className: 'db-inline', style: { marginTop: '12px', flexWrap: 'wrap' } },
           enabled && same && result?.state === 'ready' && !entry.issue ? el('a', { className: 'db-btn', 'data-tone': 'primary', href: result.downloadUrl, download: true, 'data-action': 'snapshot-download' }, t('snapshot.download')) : null,
           preparing ? Button({ action: 'snapshot-cancel', disabled: !enabled || busy.cancel || busy.prepare, onClick: actions.cancelEditableSnapshot, children: t('snapshot.cancel') }) : null,
           entry?.issue || entry?.handle && !result ? Button({ action: 'snapshot-check', disabled: !enabled || working, onClick: actions.checkEditableSnapshot, children: t('snapshot.check') }) : null,
-          (!preparing || entry?.issue) && !(same && result?.state === 'ready' && !entry.issue) ? Button({ action: 'snapshot-prepare', tone: 'primary', disabled: !enabled || !entry?.revision || working,
+          (!preparing || entry?.issue) && !(same && result?.state === 'ready' && !entry.issue) ? Button({ action: 'snapshot-prepare', tone: 'primary', disabled: !enabled || !entry?.revision || working || selectionBlocked,
             onClick: actions.prepareEditableSnapshot, children: entry?.handle && same ? t('snapshot.retry') : t('snapshot.prepare') }) : null))
     }
 

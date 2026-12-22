@@ -539,3 +539,429 @@ test('historical export keeps the stage, PNG and ZIP selection on one saved revi
   store.actions.selectLighttableResult('r0001')
   assert.equal(build().find(node => node.props?.['data-action'] === 'lighttable-history-export').props.disabled, true, 'an active preparation cannot silently change the export selection')
 })
+
+function selectedFixture(options = {}) {
+  const storage = options.storage ?? memoryStorage(), calls = [], exports = new Map()
+  let root = '/projects/a', storeIdentity = identityA, project = 'lamp-ui', revision = 'r0002', handler = options.handler
+  let selectionSupported = options.selectionSupported !== false
+  const specDigestFor = tag => createHash('sha256').update(`spec:${tag}`).digest('hex')
+  const shaFor = tag => createHash('sha256').update(`png:${tag}`).digest('hex')
+  const frameSha = shaFor('still-frame-1')
+  const stillJob = {
+    jobId: 'render-0002', revisionId: 'r0002', status: 'completed', cameraId: 'hero',
+    type: 'final-render', frameStart: 1, frameEnd: 1,
+    progress: { percent: 100, missing: 0, corrupt: 0 },
+    delivery: { kind: 'still', verified: true, image: { frame: 1, width: 2560, height: 1440, sha256: frameSha } },
+  }
+  const makePoster = ({ posterId, rev = 'r0002', headline, sizePreset = 'poster-3x4', width = 1800, height = 2400, sourceKind = 'render-frame', jobId = 'render-0002', frame = 1, version = '1', includeSpecDigest = true }) => {
+    const sha256 = shaFor(`${posterId}:${version}`)
+    const specDigest = specDigestFor(`${posterId}:${version}`)
+    const source = sourceKind === 'render-frame'
+      ? { kind: 'render-frame', projectId: project, revision: rev, renderJobId: jobId, frame, cameraId: 'hero', width: 2560, height: 1440, sha256: frameSha, path: `renders/${jobId}/frames/frame_${String(frame).padStart(4, '0')}.png` }
+      : { kind: 'preview', projectId: project, revision: rev, renderJobId: null, frame: 1, cameraId: 'hero', width: 720, height: 540, sha256: shaFor('preview'), path: `revisions/${rev}/previews/hero.png` }
+    return {
+      posterId, projectId: project, revision: rev, template: 'product-hero', sizePreset, width, height,
+      content: { headline }, source, sha256, bytes: 12345, path: `revisions/${rev}/posters/${posterId}.png`,
+      ...(includeSpecDigest ? { specDigest } : {}),
+      posterDigest: identityA,
+      downloadUrl: `/deepblend/projects/${encodeURIComponent(project)}/posters/${encodeURIComponent(posterId)}/download?revision=${rev}&sha256=${sha256}&storeIdentity=${storeIdentity}`,
+    }
+  }
+  const posters = options.posters ?? [
+    makePoster({ posterId: 'w', headline: 'Warm Glow', sizePreset: 'poster-16x9', width: 2560, height: 1440 }),
+    makePoster({ posterId: 'v1', headline: 'Warm Glow', sizePreset: 'poster-3x4', width: 1800, height: 2400 }),
+  ]
+  const jobs = options.jobs ?? [stillJob]
+  const previewRows = options.previewRows ?? [{
+    revision: 'r0002', digest: 'e'.repeat(64),
+    previews: [{ path: 'revisions/r0002/previews/hero.png', sha256: shaFor('preview'), kind: 'preview', mime: 'image/png', bytes: 100, width: 720, height: 540, cameraId: 'hero', frame: 1, sourceRevision: 'r0002', sourceDigest: 'e'.repeat(64) }],
+  }]
+  const makeSnapshot = (body, resultState = 'ready', routeUrl = '') => {
+    const isSelected = routeUrl.endsWith('/selected-posters') || body.posterSelection !== undefined
+    const selection = isSelected ? [...body.posterSelection].sort((a, b) => (a.posterId < b.posterId ? -1 : a.posterId > b.posterId ? 1 : 0)) : undefined
+    const selectionDigest = isSelected ? createHash('sha256').update(JSON.stringify([project, body.revision, selection])).digest('hex') : undefined
+    const handle = {
+      requestId: body.requestId, exportId: exportId(body.requestId), projectId: project, revision: body.revision,
+      videoJobId: body.videoJobId || null, storeIdentity: body.expectedStoreIdentity,
+      ...(isSelected ? { posterSelection: selection, posterSelectionDigest: selectionDigest } : {}),
+      ...(!isSelected && body.includePosters ? { includePosters: true, posterDigest: body.posterDigest } : {}),
+    }
+    const value = { ...handle, state: resultState, phase: resultState === 'ready' ? 'ready' : 'copying', writtenBytes: 100, totalBytes: 100 }
+    if (resultState === 'ready') {
+      value.downloadUrl = `/deepblend/projects/${encodeURIComponent(project)}/editable-snapshots/${handle.exportId}/download?storeIdentity=${handle.storeIdentity}`
+      value.archive = { bytes: 4096, sha256: createHash('sha256').update(`zip:${handle.exportId}`).digest('hex') }
+      if (isSelected) {
+        value.includedPosters = selection.map(item => {
+          const live = posters.find(p => p.posterId === item.posterId && p.revision === body.revision)
+          return {
+            posterId: item.posterId, headline: live?.content?.headline || item.posterId,
+            sizePreset: live?.sizePreset || 'poster-3x4', width: live?.width || 1800, height: live?.height || 2400,
+            sha256: item.sha256, specDigest: item.specDigest, renderJobId: live?.source?.renderJobId || 'render-0002',
+            frame: live?.source?.frame || 1,
+          }
+        })
+      }
+    }
+    return value
+  }
+  const fetch = async (input, init = {}) => {
+    const url = String(input), method = init.method || 'GET', body = init.body ? JSON.parse(init.body) : null
+    calls.push({ url, method, body, signal: init.signal })
+    if (url.includes('/editable-snapshots')) {
+      const custom = handler ? await handler({ url, method, body, signal: init.signal, makeSnapshot, exports, posters }) : null
+      if (custom) return custom
+      if (method === 'POST' && url.endsWith('/selected-posters')) {
+        const value = makeSnapshot(body, 'ready', url)
+        exports.set(value.exportId, value)
+        return response({ ok: true, route: 'project.editableSnapshots.selectedPosters', snapshot: value })
+      }
+      if (method === 'POST' && url.endsWith('/editable-snapshots')) {
+        const value = makeSnapshot(body, 'ready', url)
+        exports.set(value.exportId, value)
+        return response({ ok: true, route: 'project.editableSnapshots.create', snapshot: value })
+      }
+      const id = url.split('/editable-snapshots/')[1].split('/')[0]
+      const value = exports.get(id)
+      if (!value) return response({ ok: false, error: { code: 'SNAPSHOT_NOT_FOUND', message: 'not found' } }, 404)
+      if (method === 'POST') { value.state = 'cancelled'; return response({ ok: true, snapshot: value }) }
+      return response({ ok: true, snapshot: value })
+    }
+    if (url.includes('/posters') && method === 'POST') {
+      const custom = handler ? await handler({ url, method, body, signal: init.signal, makeSnapshot, exports, posters }) : null
+      if (custom) return custom
+      const id = body.posterId || `poster-${body.sizePreset}-${calls.length}`
+      const created = makePoster({
+        posterId: id, rev: body.revision || 'r0002', headline: body.headline,
+        sizePreset: body.sizePreset, width: body.sizePreset === 'poster-16x9' ? 2560 : 1800,
+        height: body.sizePreset === 'poster-16x9' ? 1440 : 2400,
+        sourceKind: body.renderJobId ? 'render-frame' : 'preview',
+        jobId: body.renderJobId || 'render-0002', frame: body.frame || 1,
+        version: `${calls.length}`,
+      })
+      posters.unshift(created)
+      return response({ ok: true, route: 'project.posters.compose', projectId: project, revision: created.revision, poster: created })
+    }
+    if (url.startsWith('/deepblend/state')) {
+      const query = new URL(url, 'http://localhost').searchParams
+      project = query.get('projectId') || project
+      return response({
+        ok: true, route: 'state', hostApiVersion: 7, projectsRoot: root, storeIdentity,
+        editableSnapshotProtocol: 1, editableSnapshotAvailability: { available: true },
+        snapshotPosterSelectionSupported: selectionSupported, posterComposeSupported: true,
+        projects: [{ projectId: 'lamp-ui' }, { projectId: 'other-project' }],
+        selected: {
+          project: { projectId: project, title: 'Lamp UI' }, currentRevision: revision,
+          revisions: [{ revision: 'r0001', isCurrent: revision === 'r0001' }, { revision: 'r0002', isCurrent: revision === 'r0002' }],
+          posters: project === 'lamp-ui' ? json(posters) : [],
+          jobs: project === 'lamp-ui' ? jobs : [], unfinishedJobs: [],
+        },
+      })
+    }
+    if (url.includes('/jobs')) return response({ ok: true, route: 'project.jobs', jobs: project === 'lamp-ui' ? jobs : [], unfinished: [] })
+    if (url.includes('/previews')) return response({ ok: true, route: 'project.previews', artifactBase: `/deepblend/artifacts/${project}/`, previews: { projectId: project, revisions: project === 'lamp-ui' ? previewRows : [] } })
+    throw new Error(`Unexpected route ${url}`)
+  }
+  const store = core.createWorkbenchStore({
+    fetch, editableSnapshotStorage: storage, preferenceStorage: storage, creationDraftStorage: storage,
+    pollLiveMs: 100000, pollIdleMs: 100000, editableSnapshotPollMs: 100000, editableSnapshotTimeoutMs: 1000,
+  })
+  return {
+    store, calls, exports, storage, posters, makePoster, stillJob,
+    setSelectionSupported: value => { selectionSupported = value },
+    setHandler: value => { handler = value },
+    switchRoot: (back = false) => { root = back ? '/projects/a' : '/projects/b'; storeIdentity = back ? identityA : identityB },
+    async start() { store.start(); try { await until(() => store.getState().status === 'ok' && store.getState().previews !== null, 'initial load'); return store } catch (error) { store.stop(); throw error } },
+  }
+}
+
+test('selected-poster mode defaults unchecked, rejects missing capability, and never falls back to full export', async t => {
+  const f = selectedFixture({ selectionSupported: false })
+  const store = await f.start(); t.after(() => store.stop())
+  const tree = render(store)
+  const selectedRadio = nodes(tree).find(node => node.props?.['data-poster-mode'] === 'selected')
+  assert.equal(selectedRadio.props.disabled, true)
+  assert.ok(nodes(tree).find(node => node.props?.['data-snapshot-selection-unavailable']))
+  store.actions.setSnapshotPosterMode('selected')
+  assert.equal(selectedEntry(store).posterMode, 'none')
+
+  // Simulate capability disappearing after a selected handle was already active.
+  f.setSelectionSupported(true)
+  store.actions.reload(); await until(() => store.getState().snapshotPosterSelectionSupported === true)
+  store.actions.setSnapshotPosterMode('selected')
+  assert.deepEqual(json(selectedEntry(store).posterSelection), [], 'selected mode never auto-checks all posters')
+  assert.equal(action(store, 'snapshot-prepare').props.disabled, true, 'empty selection disables prepare')
+  await store.actions.prepareEditableSnapshot()
+  assert.equal(snapshotCalls(f).length, 0)
+
+  store.actions.toggleSnapshotPoster('v1', true)
+  store.actions.toggleSnapshotPoster('w', true)
+  f.setSelectionSupported(false)
+  store.actions.reload(); await until(() => store.getState().snapshotPosterSelectionSupported === false)
+  assert.equal(action(store, 'snapshot-prepare').props.disabled, true)
+  await store.actions.prepareEditableSnapshot()
+  assert.equal(snapshotCalls(f).length, 0, 'missing capability must make zero snapshot POSTs')
+  assert.equal(selectedEntry(store).issue?.code, 'UI_HOST_API_STALE')
+})
+
+test('selected-poster eligibility filters trial previews, missing digests, unverified stills and external overwrites', async t => {
+  const f = selectedFixture()
+  f.posters.push(
+    f.makePoster({ posterId: 'trial-preview', headline: 'Preview', sourceKind: 'preview' }),
+    f.makePoster({ posterId: 'no-digest', headline: 'No Digest', includeSpecDigest: false }),
+    f.makePoster({ posterId: 'missing-job', headline: 'Missing Job', jobId: 'render-gone' }),
+  )
+  const store = await f.start(); t.after(() => store.stop())
+  store.actions.setSnapshotPosterMode('selected')
+  const checkbox = id => nodes(render(store)).find(node => node.props?.['data-field'] === 'snapshot-poster' && node.props?.['data-poster-id'] === id)
+  assert.equal(checkbox('trial-preview').props.disabled, true)
+  assert.equal(checkbox('no-digest').props.disabled, true)
+  assert.equal(checkbox('missing-job').props.disabled, true)
+  assert.equal(checkbox('v1').props.disabled, false)
+  store.actions.toggleSnapshotPoster('trial-preview', true)
+  store.actions.toggleSnapshotPoster('no-digest', true)
+  store.actions.toggleSnapshotPoster('missing-job', true)
+  assert.deepEqual(json(selectedEntry(store).posterSelection), [])
+
+  // Valid selection, then external overwrite of v1 changes its specDigest.
+  store.actions.toggleSnapshotPoster('v1', true)
+  store.actions.toggleSnapshotPoster('w', true)
+  f.posters[1] = f.makePoster({ posterId: 'v1', headline: 'Updated V1', version: '2' })
+  store.actions.reload(); await until(() => store.getState().posters.find(p => p.posterId === 'v1')?.content?.headline === 'Updated V1')
+  assert.ok(nodes(render(store)).find(node => node.props?.['data-snapshot-selection-stale'] === 'v1'))
+  assert.equal(action(store, 'snapshot-prepare').props.disabled, true)
+  await store.actions.prepareEditableSnapshot()
+  assert.equal(snapshotCalls(f).length, 0)
+  // Explicit replace updates the confirmed triple.
+  const replace = nodes(render(store)).find(node => node.props?.['data-action'] === 'snapshot-refresh-poster:v1')
+  assert.ok(replace)
+  replace.props.onClick()
+  assert.equal(action(store, 'snapshot-prepare').props.disabled, false)
+})
+
+test('selected-poster A/B lifecycle preserves A across B failure, B success, refresh, unselected additions and late A replies', async t => {
+  const f = selectedFixture()
+  const store = await f.start(); t.after(() => store.stop())
+  store.actions.setSnapshotPosterMode('selected')
+  // Check in reverse order (w then v1); handle must normalize to [v1, w].
+  store.actions.toggleSnapshotPoster('w', true)
+  store.actions.toggleSnapshotPoster('v1', true)
+  await store.actions.prepareEditableSnapshot()
+  const callA = snapshotCalls(f)[0]
+  assert.ok(callA.url.endsWith('/editable-snapshots/selected-posters'))
+  assert.deepEqual(callA.body.posterSelection.map(i => i.posterId), ['v1', 'w'])
+  assert.equal(Object.hasOwn(callA.body, 'includePosters'), false)
+  assert.equal(Object.hasOwn(callA.body, 'posterDigest'), false)
+  assert.equal(Object.hasOwn(callA.body, 'projectId'), false)
+  const urlA = action(store, 'snapshot-download').props.href
+  const exportIdA = entry(store).handle.exportId
+
+  // Duplicate click reuses ready A without a second POST.
+  await store.actions.prepareEditableSnapshot()
+  assert.equal(snapshotCalls(f).length, 1)
+
+  // Adding unselected V2 does NOT invalidate ready A!
+  const v2 = f.makePoster({ posterId: 'v2', headline: 'Night Reading', version: '2' })
+  f.posters.unshift(v2)
+  store.actions.reload(); await until(() => store.getState().posters.some(p => p.posterId === 'v2'))
+  assert.equal(action(store, 'snapshot-download').props.href, urlA)
+
+  // Switch selection to B (v2 + w); A stays downloadable as previous package.
+  store.actions.toggleSnapshotPoster('v1', false)
+  store.actions.toggleSnapshotPoster('v2', true)
+  assert.equal(action(store, 'snapshot-download'), undefined)
+  assert.equal(action(store, 'snapshot-previous-download').props.href, urlA)
+
+  // B fails with SNAPSHOT_SOURCE_CHANGED; A stays downloadable and retry reuses B's requestId.
+  f.setHandler(({ url, method }) => method === 'POST' && url.endsWith('/selected-posters')
+    ? response({ ok: false, error: { code: 'SNAPSHOT_SOURCE_CHANGED', message: 'selected poster changed' } }, 409) : null)
+  await store.actions.prepareEditableSnapshot()
+  const reqB = snapshotCalls(f)[1].body.requestId
+  assert.equal(selectedEntry(store).issue?.code, 'SNAPSHOT_SOURCE_CHANGED')
+  assert.equal(action(store, 'snapshot-previous-download').props.href, urlA)
+  assert.equal(action(store, 'snapshot-download'), undefined)
+
+  // Retry B succeeds; both B (primary) and A (previous) remain downloadable with distinct receipts!
+  f.setHandler(null)
+  await store.actions.prepareEditableSnapshot()
+  assert.equal(snapshotCalls(f)[2].body.requestId, reqB)
+  assert.deepEqual(snapshotCalls(f)[2].body.posterSelection.map(i => i.posterId), ['v2', 'w'])
+  const urlB = action(store, 'snapshot-download').props.href
+  assert.notEqual(urlB, urlA)
+  assert.equal(action(store, 'snapshot-previous-download').props.href, urlA)
+  const includedB = nodes(render(store)).find(node => node.props?.['data-snapshot-included-posters'])
+  assert.equal(includedB.props['data-snapshot-included-posters'], '2')
+  const prevCard = nodes(render(store)).find(node => node.props?.['data-snapshot-previous-ready'])
+  assert.equal(prevCard.props['data-snapshot-previous-ready'], exportIdA)
+
+  // Refresh restores both B and A through GET.
+  store.stop()
+  const resumed = selectedFixture({ storage: f.storage, posters: f.posters, handler: ({ url, method }) => {
+    if (method === 'GET' && url.includes('/editable-snapshots/')) {
+      const id = url.split('/editable-snapshots/')[1]
+      const saved = f.exports.get(id)
+      return saved ? response({ ok: true, snapshot: saved }) : null
+    }
+    return null
+  } })
+  const restored = await resumed.start(); t.after(() => restored.stop())
+  await until(() => selectedEntry(restored)?.result?.state === 'ready' && selectedEntry(restored)?.previousReady?.result?.state === 'ready')
+  assert.equal(action(restored, 'snapshot-download').props.href, urlB)
+  assert.equal(action(restored, 'snapshot-previous-download').props.href, urlA)
+
+  // Late A check reply cannot overwrite current B!
+  const lateA = deferred()
+  resumed.setHandler(({ url, method }) => method === 'GET' && url.includes(exportIdA) ? lateA.promise : null)
+  const checkingPrev = restored.actions.checkPreviousSnapshot()
+  await until(() => snapshotCalls(resumed).some(call => call.url.includes(exportIdA)))
+  lateA.resolve(response({ ok: true, snapshot: f.exports.get(exportIdA) }))
+  await checkingPrev
+  assert.equal(selectedEntry(restored).result.exportId, snapshotCalls(f)[2].body && exportId(reqB))
+})
+
+test('old server 404/misroute, bad selected-poster replies and blocked storage fail closed with copyable receipts', async t => {
+  // Old server returns 404 UI_ROUTE_NOT_FOUND -> UI_HOST_API_STALE, zero fallback to legacy POST.
+  const stale = selectedFixture({ handler: ({ url, method }) => method === 'POST' && url.endsWith('/selected-posters')
+    ? response({ ok: false, error: { code: 'UI_ROUTE_NOT_FOUND', message: 'not a route' } }, 404) : null })
+  const s1 = await stale.start(); t.after(() => s1.stop())
+  s1.actions.setSnapshotPosterMode('selected'); s1.actions.toggleSnapshotPoster('v1', true)
+  await s1.actions.prepareEditableSnapshot()
+  assert.equal(selectedEntry(s1).issue?.code, 'UI_HOST_API_STALE')
+  assert.equal(snapshotCalls(stale).filter(call => call.url.endsWith('/editable-snapshots')).length, 0)
+
+  // Misrouted 200 claiming legacy route -> UI_HOST_API_STALE.
+  const misroute = selectedFixture({ handler: ({ url, method, body, makeSnapshot }) => method === 'POST' && url.endsWith('/selected-posters')
+    ? response({ ok: true, route: 'project.editableSnapshots.create', snapshot: makeSnapshot(body, 'ready', url) }) : null })
+  const s2 = await misroute.start(); t.after(() => s2.stop())
+  s2.actions.setSnapshotPosterMode('selected'); s2.actions.toggleSnapshotPoster('v1', true)
+  await s2.actions.prepareEditableSnapshot()
+  assert.equal(selectedEntry(s2).issue?.code, 'UI_HOST_API_STALE')
+  assert.equal(action(s2, 'snapshot-download'), undefined)
+
+  // Mismatched replies (echoed includePosters, missing includedPosters, altered digest).
+  for (const mutate of [
+    value => ({ ...value, includePosters: true }),
+    value => ({ ...value, posterSelectionDigest: 'bad' }),
+    value => ({ ...value, includedPosters: [] }),
+    value => ({ ...value, includedPosters: [{ ...value.includedPosters[0], specDigest: '0'.repeat(64) }] }),
+  ]) {
+    const f = selectedFixture({ handler: ({ url, method, body, makeSnapshot }) => method === 'POST' && url.endsWith('/selected-posters')
+      ? response({ ok: true, route: 'project.editableSnapshots.selectedPosters', snapshot: mutate(makeSnapshot(body, 'ready', url)) }) : null })
+    const s = await f.start(); t.after(() => s.stop())
+    s.actions.setSnapshotPosterMode('selected'); s.actions.toggleSnapshotPoster('v1', true)
+    await s.actions.prepareEditableSnapshot()
+    assert.equal(selectedEntry(s).issue?.code, 'UI_SNAPSHOT_MISMATCH')
+    assert.equal(action(s, 'snapshot-download'), undefined)
+  }
+
+  // Blocked storage exposes copyable receipt and warning.
+  const blocked = { getItem() { throw new Error('blocked') }, setItem() { throw new Error('blocked') }, removeItem() {} }
+  const fBlocked = selectedFixture({ storage: blocked })
+  const s3 = await fBlocked.start(); t.after(() => s3.stop())
+  s3.actions.setSnapshotPosterMode('selected'); s3.actions.toggleSnapshotPoster('v1', true)
+  await s3.actions.prepareEditableSnapshot()
+  const tree = render(s3)
+  assert.ok(nodes(tree).find(node => node.props?.['data-snapshot-storage-unavailable']))
+  const receiptBox = nodes(tree).find(node => node.props?.['data-field'] === 'snapshot-receipt-text')
+  assert.ok(receiptBox && receiptBox.props.value.includes(selectedEntry(s3).handle.exportId))
+})
+
+test('poster studio separates still vs preview sources, supports paired batch retry, save-as, and context isolation', async t => {
+  let failPortrait = true
+  const f = selectedFixture({ handler: ({ url, method, body }) => {
+    if (method === 'POST' && url.endsWith('/posters') && body.sizePreset === 'poster-3x4' && failPortrait) {
+      return response({ ok: false, error: { code: 'POSTER_COMPOSE_FAILED', message: 'transient font error' } }, 500)
+    }
+    return null
+  } })
+  const store = await f.start(); t.after(() => store.stop())
+  const sources = core.poster.sourcesFor(store.getState(), 'r0002')
+  assert.equal(sources[0].kind, 'still')
+  assert.equal(sources[0].renderJobId, 'render-0002')
+  assert.equal(sources[0].frame, 1)
+  assert.match(sources[0].label, /render-0002.*r0002.*hero.*f1.*2560×1440/)
+  assert.equal(sources[1].kind, 'preview')
+  assert.match(sources[1].label, /Trial only|仅试排/)
+
+  // Shared copy batch: 16:9 succeeds while 3:4 fails; retry retries only 3:4 with renderJobId & frame.
+  store.actions.setPosterField('sourceKey', sources[0].key)
+  store.actions.setPosterField('headline', 'Shared Warm Glow')
+  await store.actions.composePosterBatch()
+  const posterCalls = f.calls.filter(call => call.url.endsWith('/posters') && call.method === 'POST')
+  assert.equal(posterCalls.length, 2)
+  assert.equal(posterCalls[0].body.renderJobId, 'render-0002')
+  assert.equal(posterCalls[0].body.frame, 1)
+  assert.equal(posterCalls[0].body.sourcePath, undefined)
+  store.actions.setView('jobs')
+  let jobsTree = core.renderView({ state: store.getState(), actions: store.actions })
+  assert.equal(nodes(jobsTree).find(n => n.props?.['data-poster-batch-item'] === 'poster-16x9').props['data-status'], 'succeeded')
+  assert.equal(nodes(jobsTree).find(n => n.props?.['data-poster-batch-item'] === 'poster-3x4').props['data-status'], 'failed')
+  failPortrait = false
+  await store.actions.retryPosterBatchItem('poster-3x4')
+  assert.equal(f.calls.filter(call => call.url.endsWith('/posters') && call.method === 'POST').length, 3)
+  jobsTree = core.renderView({ state: store.getState(), actions: store.actions })
+  assert.equal(nodes(jobsTree).find(n => n.props?.['data-poster-batch-item'] === 'poster-3x4').props['data-status'], 'succeeded')
+
+  // Save-as clears posterId while keeping original copy and source.
+  const v1 = store.getState().posters.find(p => p.posterId === 'v1')
+  store.actions.saveAsPosterCopy(v1)
+  assert.equal(core.poster.draftFor(store.getState()).posterId, '')
+  assert.equal(core.poster.draftFor(store.getState()).headline, v1.content.headline)
+  assert.equal(core.poster.draftFor(store.getState()).sourceKey, sources[0].key)
+
+  // Overwrite warning when typing an existing posterId on same revision.
+  store.actions.setPosterField('posterId', 'v1')
+  jobsTree = core.renderView({ state: store.getState(), actions: store.actions })
+  assert.ok(nodes(jobsTree).find(n => n.props?.['data-poster-overwrite-warning'] === 'v1'))
+
+  // Project and revision switches isolate both poster drafts and snapshot poster selections.
+  store.actions.setSnapshotPosterMode('selected')
+  store.actions.toggleSnapshotPoster('v1', true)
+  store.actions.setSnapshotRevision('r0001')
+  assert.equal(selectedEntry(store).posterMode, 'none')
+  assert.deepEqual(json(selectedEntry(store).posterSelection), [])
+  store.actions.setSnapshotRevision('r0002')
+  store.actions.setSnapshotPosterMode('selected')
+  store.actions.toggleSnapshotPoster('v1', true)
+  store.actions.selectProject('other-project')
+  await until(() => store.getState().activeProjectId === 'other-project')
+  assert.equal(selectedEntry(store).posterMode, 'none')
+  assert.deepEqual(json(selectedEntry(store).posterSelection), [])
+  assert.equal(core.poster.draftFor(store.getState()).posterId, '')
+  f.switchRoot(); store.actions.reload()
+  await until(() => store.getState().storeIdentity === identityB)
+  assert.equal(selectedEntry(store).posterMode, 'none')
+})
+
+test('selected-poster caps selection at 16 and ignores late composePoster replies after root switch', async t => {
+  const f = selectedFixture({ posters: [] })
+  for (let i = 1; i <= 17; i += 1) {
+    f.posters.push(f.makePoster({ posterId: `p${String(i).padStart(2, '0')}`, headline: `Poster ${i}`, version: `${i}` }))
+  }
+  const store = await f.start(); t.after(() => store.stop())
+  store.actions.setSnapshotPosterMode('selected')
+  for (let i = 1; i <= 17; i += 1) {
+    store.actions.toggleSnapshotPoster(`p${String(i).padStart(2, '0')}`, true)
+  }
+  assert.equal(selectedEntry(store).posterSelection.length, 16)
+  const seventeenth = nodes(render(store)).find(n => n.props?.['data-field'] === 'snapshot-poster' && n.props?.['data-poster-id'] === 'p17')
+  assert.equal(seventeenth.props.disabled, true)
+
+  // Late composePoster reply from store A must not land in store A after leaving and returning.
+  const pendingCompose = deferred()
+  f.setHandler(({ url, method }) => method === 'POST' && url.endsWith('/posters') ? pendingCompose.promise : null)
+  store.actions.setPosterField('headline', 'Late Poster')
+  const composing = store.actions.composePoster()
+  await until(() => f.calls.some(call => call.method === 'POST' && call.url.endsWith('/posters')))
+  f.switchRoot(); store.actions.reload()
+  await until(() => store.getState().storeIdentity === identityB)
+  f.switchRoot(true); store.actions.reload()
+  await until(() => store.getState().storeIdentity === identityA)
+  const beforeCount = store.getState().posters.length
+  pendingCompose.resolve(response({
+    ok: true, route: 'project.posters.compose', projectId: 'lamp-ui', revision: 'r0002',
+    poster: f.makePoster({ posterId: 'late-ghost', headline: 'Late Ghost', version: 'late' }),
+  }))
+  await composing
+  assert.equal(store.getState().posters.length, beforeCount)
+  assert.equal(store.getState().posters.some(p => p.posterId === 'late-ghost'), false)
+})
