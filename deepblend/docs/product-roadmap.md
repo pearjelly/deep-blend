@@ -831,3 +831,7 @@ Linux 打包任务的原生文件类型拒绝仍需独立排查，保留之前�
 ### 2026-12-17 · 0.41.0 发版候选：DSH 0.3.0-rc.2、并发安全、参考图重建与原生海报交付
 
 已完成自 `v0.40.0` 以来的全部主体改动合入（PR `#114`–`#120`）并进入 `0.41.0` 发版准备：补齐英文工作台与技能文档本地化缺口（关闭 Issue #45）；解除诊断渲染全局锁、引入按项目隔离的资产串行发布队列与多视角快通道；将最低支持 DSH 升级至 `0.3.0-rc.2` 并将默认视觉审阅预算提升至 `256,000`；落地参考图并排对照渲染与 `reviewMode: "scene"` 多主体室内场景评审闭环；上线基于内置 `sharp@0.35.5 + SVG` 的原生海报合成引擎、`blender_poster_compose` 与工作台 Poster Studio；新增第 6 内置配方「暖光客厅」、参考图重建海报标杆展示案例 `interior-poster` 并升级既有 5 套内置配方。待发版准备 PR CI 全绿合并并完成 `v0.41.0` Tag、GitHub Release 与 npm 发布闭环后记录正式公开结果。[候选说明](releases/0.41.0.md)
+
+### 2026-12-22 · v0.42.0 第二阶段候选：选稿交付与真实验收（PR 4）
+
+已基于合入 PR `#122`–`#125` 的主线 `4a5eb156` 完成第二阶段 PR 4 验收：修复 `tool-plane-m3.e2e.mjs` 遗漏 `blender_poster_compose` 的工具清单断言（82/83 → 83/83），新增 `deepblend/tests/e2e/selected-poster-delivery.e2e.mjs` 与 `deepblend/tests/lib/verify-selected-poster-reopen.py` 并接入 `deepblend/tests/run-all.sh`（共 61 套件）。在真实 `DSH 0.3.0-rc.2` + `Blender 5.2.1 LTS` + Chrome 环境下跑通台灯与音箱双产品双入口两轮交付（8 份主 ZIP、6 份对照包、4 份重启回取 A、4 个 B 包搬迁改光 ×1.1 另存二次重开及历史升级与 10 项故障矩阵，共 129/129 通过）。同时如实记录两项成图构图/对比度待人工审阅项（台灯 4:3 `hero` 强制按 16:9 渲染致顶底裁切、音箱 3:4 裁切与亮底标题对比度），以及未测项（双人人工签字、真实付费在线模型对话、3 名非维护者试用与 `run-all.sh` 全套复跑）。本阶段未升版、未打 Tag、未发版。[候选说明](releases/0.42.0.md) · [PR 4 验收报告](plans/2026-12-22-v042-pr4-selected-poster-acceptance.md)

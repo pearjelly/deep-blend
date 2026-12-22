@@ -5,7 +5,7 @@
  *
  * WHAT THIS SUITE UNIQUELY PROVES
  * -------------------------------
- *  1. The catalog is EXACTLY the seventeen tools that exist. Each milestone's suite
+ *  1. The catalog is EXACTLY the twenty-one tools that exist. Each milestone's suite
  *     asserted the exact total while it was current; this one owns the total now. The
  *     only other list of the same size is the package's `UI_TOOL_CARD_KEYS`, and
  *     `ui-plane.e2e.mjs` compares that against this same runtime — so the two cannot
@@ -201,6 +201,7 @@ const EXPECTED = [
   'blender_job_cancel',
   'blender_job_status',
   'blender_place_on_surface',
+  'blender_poster_compose',
   'blender_preview_render',
   'blender_preview_views',
   'blender_project_create',
@@ -214,7 +215,7 @@ const EXPECTED = [
   'blender_visual_autofix',
   'blender_visual_review',
 ]
-check('the preset plane registers exactly the twenty tools that exist',
+check('the preset plane registers exactly the twenty-one tools that exist',
   JSON.stringify(names) === JSON.stringify(EXPECTED), names)
 check('every tool SPEC §11 names is registered, so that inventory is complete',
   SPEC_11_TOOLS.every(name => names.includes(name)),
