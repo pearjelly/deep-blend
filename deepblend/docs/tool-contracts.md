@@ -955,6 +955,7 @@ M3 新增的：
 | `POST /deepblend/projects/:projectId/jobs/:jobId/cancel` | **写** | Cancel a running job and verify the process is gone. |
 | `POST /deepblend/projects/:projectId/render` | **写** | Start a delivery render (or resume one). |
 | `POST /deepblend/projects/:projectId/editable-snapshots` | **写** | 固定明确版本，可选同版本已保存预览及已完成的影片、图片任务。立即返回 planning handle，后台准备或恢复副本。 |
+| `POST /deepblend/projects/:projectId/editable-snapshots/selected-posters` | **写** | 专用选稿导出入口：核验 `snapshotPosterSelectionSupported` 后按 1–16 个已确认海报三元组打包；拒绝与 `includePosters` / `posterDigest` 混传，绝不退回全量。 |
 | `GET /deepblend/projects/:projectId/editable-snapshots/:exportId` | 读 | 读取请求、文件清单是否冻结、准备进度与就绪下载地址。 |
 | `POST /deepblend/projects/:projectId/editable-snapshots/:exportId/cancel` | **写** | 取消未完成的规划或归档，已就绪副本保持可用。 |
 | `GET /deepblend/projects/:projectId/editable-snapshots/:exportId/download` | 读 | 本机同源下载已核验副本；同一 FD 校验并流式传输，不支持 Range。 |

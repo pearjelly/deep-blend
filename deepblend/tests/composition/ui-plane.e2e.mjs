@@ -118,6 +118,7 @@ const WRITE_METHOD = {
   'project.job.cancel': 'cancelJob',
   'project.render': 'startFinalRender',
   'project.editableSnapshots.create': 'exportEditableSnapshot',
+  'project.editableSnapshots.selectedPosters': 'exportEditableSnapshot',
   'project.editableSnapshots.cancel': 'cancelEditableSnapshot',
   'project.posters.compose': 'composePoster',
 }
@@ -152,6 +153,7 @@ function createStudioStub() {
   return {
     calls,
     editableSnapshotProtocol: 1,
+    snapshotPosterSelectionSupported: true,
     posterComposeSupported: true,
     async listPosters(request) { record('listPosters', request); return { projectId: request.projectId, posters: [] } },
     async composePoster(request) { record('composePoster', request); return { projectId: request.projectId, revision: request.revision ?? 'r0002', poster: { posterId: 'poster-demo', projectId: request.projectId, revision: request.revision ?? 'r0002', template: 'editorial-minimal', sizePreset: 'poster-3x4', width: 1800, height: 2400, path: 'revisions/r0002/posters/poster-demo.png', sha256: 'c'.repeat(64), bytes: 4 }, warnings: [] } },
@@ -527,9 +529,18 @@ const timberUvDraft = {
   expectedDigest: 'a'.repeat(64),
   expectedStoreIdentity: 'c'.repeat(64),
 }
+const selectedPostersDraft = {
+  requestId: 'copy-selected-route-test',
+  revision: 'r0002',
+  posterSelection: [
+    { posterId: 'poster-v2', specDigest: 'b'.repeat(64), sha256: 'c'.repeat(64) },
+  ],
+  expectedStoreIdentity: 'a'.repeat(64),
+}
 const previewBodies = {
   'project.halfLap.preview': halfLapDraft,
   'project.timberUv.preview': timberUvDraft,
+  'project.editableSnapshots.selectedPosters': selectedPostersDraft,
 }
 
 for (const route of UI_ROUTES) {
@@ -879,6 +890,68 @@ for (const [suffix, status, code] of [
   check('the resume hands the host the job id it actually reads',
     studio.calls.some(call => call.name === 'resumeRenderJob' && call.args?.jobId === 'render-0001'),
     studio.calls.map(call => `${call.name}(${JSON.stringify(call.args ?? {})})`))
+}
+
+// --- selected-poster snapshot route boundaries -----------------------------
+
+{
+  studio.calls.length = 0
+  const stateResp = await request('GET', '/deepblend/state')
+  check('state exposes snapshotPosterSelectionSupported independently of editableSnapshotProtocol',
+    stateResp.response.statusCode === 200 && stateResp.json?.editableSnapshotProtocol === 1
+    && stateResp.json?.snapshotPosterSelectionSupported === true,
+    { protocol: stateResp.json?.editableSnapshotProtocol, selected: stateResp.json?.snapshotPosterSelectionSupported })
+
+  // Forwarded selected-poster request must strip no required field and inject projectId from route only.
+  studio.calls.length = 0
+  const okSel = await request('POST', '/deepblend/projects/demo/editable-snapshots/selected-posters', selectedPostersDraft)
+  check('selected-posters route forwards exact posterSelection and route projectId',
+    okSel.response.statusCode === 200 && studio.calls.length === 1 && studio.calls[0].name === 'exportEditableSnapshot'
+    && studio.calls[0].args.projectId === 'demo'
+    && JSON.stringify(studio.calls[0].args.posterSelection) === JSON.stringify(selectedPostersDraft.posterSelection)
+    && !Object.hasOwn(studio.calls[0].args, 'includePosters')
+    && !Object.hasOwn(studio.calls[0].args, 'posterDigest'),
+    studio.calls[0]?.args)
+
+  // Misrouted posterSelection on the legacy route must be rejected with zero Host calls.
+  for (const badBody of [
+    { requestId: 'copy-legacy-1', revision: 'r0002', posterSelection: selectedPostersDraft.posterSelection },
+    { requestId: 'copy-legacy-2', revision: 'r0002', posterSelection: [] },
+    { requestId: 'copy-legacy-3', revision: 'r0002', posterSelection: null },
+  ]) {
+    studio.calls.length = 0
+    const refused = await request('POST', '/deepblend/projects/demo/editable-snapshots', badBody)
+    check('legacy editable-snapshots route rejects posterSelection without calling Host',
+      refused.response.statusCode === 400 && refused.json?.error?.code === 'SNAPSHOT_REQUEST_INVALID' && studio.calls.length === 0,
+      { status: refused.response.statusCode, code: refused.json?.error?.code, calls: studio.calls.length })
+  }
+
+  // Selected-posters route rejects missing posterSelection, includePosters (even false), posterDigest, and extra projectId.
+  for (const badBody of [
+    { requestId: 'copy-sel-bad-1', revision: 'r0002' },
+    { ...selectedPostersDraft, includePosters: false },
+    { ...selectedPostersDraft, includePosters: true },
+    { ...selectedPostersDraft, posterDigest: 'd'.repeat(64) },
+    { ...selectedPostersDraft, projectId: 'other-project' },
+  ]) {
+    studio.calls.length = 0
+    const refused = await request('POST', '/deepblend/projects/demo/editable-snapshots/selected-posters', badBody)
+    check('selected-posters route rejects mixed or malformed fields before calling Host',
+      refused.response.statusCode === 400 && refused.json?.error?.code === 'SNAPSHOT_REQUEST_INVALID' && studio.calls.length === 0,
+      { status: refused.response.statusCode, code: refused.json?.error?.code, calls: studio.calls.length })
+  }
+
+  // Capability absent (even with editableSnapshotProtocol === 1 and method present) returns UI_HOST_API_STALE with zero fallback.
+  studio.snapshotPosterSelectionSupported = false
+  studio.calls.length = 0
+  const staleState = await request('GET', '/deepblend/state')
+  const staleSel = await request('POST', '/deepblend/projects/demo/editable-snapshots/selected-posters', selectedPostersDraft)
+  studio.snapshotPosterSelectionSupported = true
+  check('missing snapshotPosterSelectionSupported refuses selected-posters route with UI_HOST_API_STALE and zero Host calls',
+    staleState.json?.editableSnapshotProtocol === 1 && staleState.json?.snapshotPosterSelectionSupported === false
+    && staleSel.response.statusCode === 503 && staleSel.json?.error?.code === 'UI_HOST_API_STALE'
+    && !studio.calls.some(call => call.name === 'exportEditableSnapshot'),
+    { stateFlag: staleState.json?.snapshotPosterSelectionSupported, status: staleSel.response.statusCode, code: staleSel.json?.error?.code, calls: studio.methodsCalled() })
 }
 
 // --- the module cannot execute anything -------------------------------------

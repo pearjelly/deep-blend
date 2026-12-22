@@ -35,7 +35,33 @@ slightly larger than `totalBytes`; only `state:"ready"` enables download.
 
 The state response advertises `editableSnapshotProtocol:1` only when all four
 Host methods exist, plus `storeIdentity` and
-`editableSnapshotAvailability:{available,reason?}`. The browser sends its loaded
+`editableSnapshotAvailability:{available,reason?}`. It separately advertises
+`snapshotPosterSelectionSupported:true` only when the Host sets that capability
+flag and all four snapshot methods exist; clients must never infer selected-poster
+support from `editableSnapshotProtocol === 1` alone.
+
+### Selected-poster route and workbench contract
+
+`POST /deepblend/projects/:projectId/editable-snapshots/selected-posters` accepts
+`{requestId, revision, videoJobId?, imageJobIds?, preview?, posterSelection, expectedStoreIdentity?}`
+and derives `projectId` strictly from the route parameter. It enforces the same
+owner auth, local loopback, Origin/Fetch Metadata and JSON checks as the other
+snapshot routes.
+
+- Missing `snapshotPosterSelectionSupported` returns `503 UI_HOST_API_STALE` with
+  zero calls to `exportEditableSnapshot`.
+- Sending `posterSelection` to the legacy `POST /editable-snapshots` route is
+  rejected with `400 SNAPSHOT_REQUEST_INVALID` without falling back to full-set
+  or no-poster mode.
+- Combining `posterSelection` with `includePosters` (even `false`) or
+  `posterDigest`, omitting `posterSelection`, or supplying unexpected fields
+  (including `projectId` in the JSON body) is rejected with `400 SNAPSHOT_REQUEST_INVALID`.
+- The workbench offers three mutually exclusive poster modes (**No posters / All in revision / Selected only**), keeps **Selected only** empty by default, checks each item's `specDigest`, `sha256` and verified still-job binding, pins selection/draft state per `[projectsRoot, storeIdentity, projectId]` and revision, ignores late replies from superseded handles or visits, keeps the previous ready package downloadable across B failure and B success, and shows a copyable receipt whenever a handle exists (including when storage is unavailable).
+- Legacy browser records without `posterMode`/`posterSelection` keep their original
+  semantics. An older server returning `404 UI_ROUTE_NOT_FOUND` (or non-JSON 404)
+  on the dedicated route surfaces `UI_HOST_API_STALE` with zero fallback requests.
+
+The browser sends its loaded
 identity on create/cancel; a changed store fails before writing with
 `SNAPSHOT_STORE_CHANGED`. A different project cannot resolve another project's
 request id. No product/API version is bumped by this first slice.

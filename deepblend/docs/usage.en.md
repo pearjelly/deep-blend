@@ -94,7 +94,7 @@ The editor's restore action restores the **entire scene** from before the edit. 
 
 Use the save-PNG control above a rendered image. It downloads that existing image at its displayed size and sample count, without rerendering or using FFmpeg. The filename identifies the version, camera/inspection mode, frame and image digest. Historical, comparison, contact-sheet and beauty/clay images can be saved separately. If provenance is missing or the image was replaced, refresh and follow the displayed reason before retrying. Higher quality output requires a new render.
 
-From Preview or Export (**Poster Studio**), or by asking the agent (`blender_poster_compose`), you can turn any saved preview or completed render frame into a `3:4`, `9:16`, `16:9` or `1:1` commercial poster PNG with native `sharp` + SVG typography, badges and adaptive dark/light themes. Composed posters stay saved under `revisions/<rev>/posters/` and can be included in an editable copy.
+From Preview or Export (**Poster Studio**), or by asking the agent (`blender_poster_compose`), you can turn any saved preview or completed render frame into a `3:4`, `9:16`, `16:9` or `1:1` commercial poster PNG with native `sharp` + SVG typography, badges and adaptive dark/light themes. The source selector distinguishes verified still renders (sent with `renderJobId` and `frame`) from preview sources (marked **Trial only**). Use **Compose multiple ratios with shared copy** to generate paired portrait/landscape posters with per-item failure retry, and **Save as new copy** in the gallery to edit a new ID while keeping the original poster. Composed posters stay saved under `revisions/<rev>/posters/`.
 
 <a id="editable-snapshot"></a>
 
@@ -105,11 +105,15 @@ Open the workbench **on the computer running the Host**, select the project, and
 From a completed PNG or MP4 in **Export**, choose **Include in editable copy** to open the form with that job and its saved revision selected. Add any other deliverables from the same revision, then choose **Prepare download**.
 
 1. Choose a saved version. Unsaved edits are excluded.
-2. Optionally select a completed video and up to 16 completed single-frame image jobs from that same version. The Host checks their provenance; preparing the ZIP does not rerender them.
-3. Prepare the download, wait for verification to complete, then download the ZIP. Confirm completion in your browser's download list.
-4. Extract the whole ZIP without changing its structure. Follow its `README.md` to open the saved `scene.blend` under `revisions/`.
+2. Optionally select a completed video, a saved preview, and up to 16 completed single-frame image jobs from that same version. The Host checks their provenance; preparing the ZIP does not rerender them.
+3. Choose one of the three mutually exclusive poster modes:
+   - **No posters**: omits poster files, specs and manifests.
+   - **All in revision**: keeps the legacy full-set semantics (includes older posters; historical source frames are not re-verified individually).
+   - **Selected only**: requires Host `snapshotPosterSelectionSupported` and calls the dedicated `POST /deepblend/projects/:projectId/editable-snapshots/selected-posters` route. Nothing is checked by default; select 1–16 posters backed by verified still renders on the same revision. Trial previews, missing sources, externally modified posters (`specDigest`/`sha256` drift), empty selections or missing Host capability disable preparation and never fall back to all posters.
+4. Prepare the download, review the fixed package poster receipt after verification completes, then download the ZIP. Confirm completion in your browser's download list.
+5. Extract the whole ZIP without changing its structure. Follow its `README.md` to open the saved `scene.blend` under `revisions/`.
 
-You can cancel preparation and retry the same request. A reload normally recovers its status; leaving the page alone does not cancel Host preparation. If status is uncertain, recheck or retry the same preparation. If the browser cannot remember the request, keep the page open to retain recovery information. Choosing a different version/video creates a separate request.
+You can cancel preparation and retry the same request. The workbench tracks your current request separately from the **Last ready ZIP (previous package)**: package A remains downloadable when preparing package B fails or even after B succeeds. Adding unselected posters does not invalidate a selected-poster package. A reload normally recovers both handles; leaving the page alone does not cancel Host preparation. If status is uncertain, recheck or retry the same preparation. Whenever a request handle exists—especially when browser storage is unavailable—a **copyable receipt** displays the project, revision, request/export IDs and digests. Choosing a different version, video or poster selection creates a separate request.
 
 The copy contains the selected version, supported retained external rendering assets and a manifest, rather than all project history. Reference-only images are not added separately. A reference also used for rendering may be retained as a supported asset. Embedded Blender content stays as saved; license declarations are carried over. Read the included manifest for resource limits. A multi-shot video may still depend on the plugin's shot arrangement when rendering again. Export does not establish permission to redistribute third-party content.
 

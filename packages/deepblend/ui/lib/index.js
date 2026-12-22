@@ -677,6 +677,9 @@ export function createHandlers(ctx) {
       return { imageInput: await service.probeImageInput({ signal }) }
     },
     'project.editableSnapshots.create': async ({ params, body }) => {
+      if (Object.hasOwn(body, 'posterSelection')) {
+        throw new BlenderError('SNAPSHOT_REQUEST_INVALID', 'Selected-poster snapshots must use the dedicated selected-posters route; no snapshot was prepared.')
+      }
       if (body.imageJobIds !== undefined && studio().snapshotImagesSupported !== true)
         throw new BlenderError('UI_HOST_API_STALE', 'Update the Host to include still images; no snapshot was prepared.')
       if (body.preview !== undefined && studio().snapshotPreviewsSupported !== true)
@@ -687,6 +690,34 @@ export function createHandlers(ctx) {
         ...(body.preview === undefined ? {} : { preview: body.preview }),
         ...(body.includePosters === undefined ? {} : { includePosters: body.includePosters }),
         ...(body.posterDigest === undefined ? {} : { posterDigest: body.posterDigest }),
+        ...(body.expectedStoreIdentity === undefined ? {} : { expectedStoreIdentity: body.expectedStoreIdentity }),
+      }) }
+    },
+    'project.editableSnapshots.selectedPosters': async ({ params, body }) => {
+      if (studio()?.snapshotPosterSelectionSupported !== true) {
+        throw new BlenderError('UI_HOST_API_STALE', 'Update and restart the Host to export selected posters; no snapshot was prepared.')
+      }
+      if (body.imageJobIds !== undefined && studio().snapshotImagesSupported !== true)
+        throw new BlenderError('UI_HOST_API_STALE', 'Update the Host to include still images; no snapshot was prepared.')
+      if (body.preview !== undefined && studio().snapshotPreviewsSupported !== true)
+        throw new BlenderError('UI_HOST_API_STALE', 'Update the Host to include a saved preview.')
+      if (Object.hasOwn(body, 'includePosters') || Object.hasOwn(body, 'posterDigest')) {
+        throw new BlenderError('SNAPSHOT_REQUEST_INVALID', 'posterSelection cannot be combined with includePosters or posterDigest.')
+      }
+      if (!Object.hasOwn(body, 'posterSelection')) {
+        throw new BlenderError('SNAPSHOT_REQUEST_INVALID', 'The selected-posters route requires posterSelection.')
+      }
+      const allowed = new Set(['requestId', 'revision', 'videoJobId', 'imageJobIds', 'preview', 'posterSelection', 'expectedStoreIdentity'])
+      const unexpected = Object.keys(body).find(key => !allowed.has(key))
+      if (unexpected !== undefined) {
+        throw new BlenderError('SNAPSHOT_REQUEST_INVALID', `Unexpected field "${unexpected}" in selected-posters request.`)
+      }
+      return { snapshot: await snapshotStudio('exportEditableSnapshot').exportEditableSnapshot({
+        projectId: params.projectId, requestId: body.requestId, revision: body.revision,
+        posterSelection: body.posterSelection,
+        ...(body.videoJobId == null ? {} : { videoJobId: body.videoJobId }),
+        ...(body.imageJobIds === undefined ? {} : { imageJobIds: body.imageJobIds }),
+        ...(body.preview === undefined ? {} : { preview: body.preview }),
         ...(body.expectedStoreIdentity === undefined ? {} : { expectedStoreIdentity: body.expectedStoreIdentity }),
       }) }
     },
@@ -861,6 +892,11 @@ export function createHandlers(ctx) {
         editableSnapshotAvailability,
         snapshotImagesSupported: studio().snapshotImagesSupported === true,
         snapshotPreviewsSupported: studio().snapshotPreviewsSupported === true,
+        snapshotPosterSelectionSupported: studio().snapshotPosterSelectionSupported === true
+          && typeof studio().exportEditableSnapshot === 'function'
+          && typeof studio().getEditableSnapshot === 'function'
+          && typeof studio().cancelEditableSnapshot === 'function'
+          && typeof studio().openEditableSnapshot === 'function',
         renderVideoDownloadSupported: typeof studio().openRenderVideo === 'function',
         renderFrameDownloadSupported: typeof studio().openRenderFrame === 'function',
         selectedReviewViewsSupported: typeof studio().visualReviewSelectedViews === 'function',
