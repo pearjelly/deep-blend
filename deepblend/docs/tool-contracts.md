@@ -256,6 +256,12 @@ M3 与前面三个里程碑的区别是**时间**。M0–M2 的每个工具都�
   消息里点名那个活跃 job 以及「续渲还是取消」。
 * 超过 `requireApprovalAboveFrames`（默认 900）时，未获授权的请求先拒绝；Agent通过Harness审批平面
   取得授权后绑定原修订重发，获批事实写入记录。恰好900帧不超过默认阈值。
+* **单张静帧交付**：传入 `deliveryKind:"still"`、明确单帧（`frameStart === frameEnd` 或单元素 `frames`）、
+  单相机 `cameraId`，可选 `stillPreset:"still-2560x1440"`。工具分别校验 Host 能力
+  `stillImageDeliverySupported` 与 `stillDeliveryPresetSupported`（缺失即返回 `BLENDER_RUNTIME_UNAVAILABLE`，
+  不调用 Host、不回退影片流程）。拒绝多帧、与 `useShotCameras:true` 混用、以及与 `resumeJobId` 混用。
+  未传入 `deliveryKind` / `stillPreset` 时影片渲染语义不变。在 `blender_job_status` 确认
+  `delivery.kind:"still"` 且 `delivery.verified:true` 后再用于海报合成与选稿导出。
 
 **`resumeJobId`**：续渲一个被打断的渲染。要渲的集合来自**帧账本**
 （`missing + corrupt`），不是记录里的缓存计数。实测：60 帧的渲染在第 6 帧被
@@ -275,7 +281,18 @@ M3 与前面三个里程碑的区别是**时间**。M0–M2 的每个工具都�
 * 视频的每一项属性都由 `ffprobe` **实测**（`-count_frames`，所以帧数是解码出来的），
   再与 job 自己的声明逐条比对；不一致就以 `ENCODE_VERIFY_FAILED` 失败并且**什么都不发布**。
 
-传入 `editable` 时准备可编辑 Blender ZIP。省略 `revision` 会绑定此时的当前保存版本。`editable.includePreview` 会附带该版本最近保存的 PNG，也可用 `editable.cameraId` 选择某个机位最近保存的 PNG。交付直接复用保存的工程和预览；重复相同请求可以继续准备或取回已有 ZIP。
+传入 `editable` 时准备可编辑 Blender ZIP（与 `jobId` 互斥）。省略 `revision` 时旧无海报 / 全量模式会绑定此时的当前保存版本。
+* `editable.includePreview` 附带该版本最近保存的 PNG；`editable.cameraId` 选择某个机位最近保存的 PNG。
+* `editable.includePosters:true` 维持全量海报语义（**提示：含全部旧稿，历史底图未逐张重验**）。
+* `editable.posterSelection`（1–16 项、ID 唯一、显式指定 `revision`）只打包确认过的海报：每项必须且只能包含
+  `posterId`、`specDigest`、`sha256`（全部取自已核验静帧的 `blender_poster_compose` 回执，64 位小写十六进制；
+  **切勿**将修订级 `posterDigest` 当作单张 `specDigest`）。工具严格检查 `exportAgentEditableSnapshot` 与
+  Host 能力 `snapshotPosterSelectionSupported === true`；能力缺失、字段非法、空选、超限、重复或与
+  `includePosters`（含 `false`）/ `posterDigest` 混传均直接拒绝，**绝不退回全量**。
+* 可与 `includePreview` / `cameraId` 组合；准备完成后按 `exportId` 用 `blender_job_status` 轮询。工具校验
+  `posterSelection`、`posterSelectionDigest` 与 `ready` 回执的 `includedPosters`（9 字段逐项对齐）及 `archive`/`downloadUrl`，
+  缺项、丢字段或不一致时返回 `SNAPSHOT_METADATA_INVALID` 且不展示下载链接；`preparing` 仅显示进度不展示链接。
+* 改稿时优先用新的 `posterId` 另存并保留旧稿与未改画幅；仅在明确覆盖时复用旧 ID（覆盖后旧单图链接可能返回 `POSTER_NOT_FOUND`，历史 ZIP 仍按原 `exportId` 取回）。多张合成部分失败时只补失败项，缺一张不得准备选稿包；缺回执时不凭标题猜 ID，应提示用户从工作台重选。
 
 ### `blender_job_status`
 
@@ -285,13 +302,14 @@ M3 与前面三个里程碑的区别是**时间**。M0–M2 的每个工具都�
   「发现有一个没渲完」的入口。
 * 带 `jobId`：状态、`completedFrames/expectedFrames`、`percent`、
   **实测的秒/帧与预计剩余**、缺失帧列表、不完整帧（带原因）、以及已有的交付包。
+  对单张静帧任务（`delivery.kind === "still"`），回显核验结果（`verified: yes/no`）、实际像素、帧号、机位、字节数和 PNG SHA-256。
 * 进度是按**帧文件本身**数的，不是按子进程的自述。
 * 记录上的 `warnings` **会逐条打出来**（`warning:  [CODE] …`）。它们一直是记录的一部分，
   却从来没有被显示过——`JOB_PROJECTION_UNAVAILABLE` 从 M3 起就写在 job 记录上，
   四个里程碑里没有任何东西读过它。现在这一行是它唯一的出口，
   也是 `JOURNAL_INCOMPLETE`（某次尝试的日志被截断，见 `recovery.md` §2）的出口。
 
-查询可编辑 ZIP 时传入 `blender_export` 返回的 `exportId`。状态为 `ready` 后，在已登录 DeepSeek Harness 的浏览器打开 `downloadUrl`。
+查询可编辑 ZIP 时传入 `blender_export` 返回的 `exportId`（与 `jobId`/`limit` 互斥）。选稿回执会校验 `posterSelection`、`posterSelectionDigest`，在 `ready` 状态下对照 `includedPosters`（含 `posterId`、标题、画幅、像素、来源任务与帧、`specDigest`、`sha256`）及 `archive`/`downloadUrl` 完整无误后才给出下载链接；`preparing` 仅给进度，`failed`/`cancelled` 给出失败原因且不影响用旧 `exportId` 找回历史包（如 A 包）。状态为 `ready` 后，在已登录 DeepSeek Harness 的浏览器打开 `downloadUrl`。
 
 ### `blender_job_cancel`
 

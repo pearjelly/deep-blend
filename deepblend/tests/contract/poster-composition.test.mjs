@@ -9,6 +9,7 @@ import sharp from 'sharp'
 
 import {
   BlenderErrorCode,
+  HOST_API_VERSION,
   POSTER_SIZE_PRESETS,
   POSTER_TEMPLATES,
   escapeXml,
@@ -1146,4 +1147,237 @@ test('selected-poster upgrade fixture blocks wrong-path and changed-* sources wh
   writeFileSync(r2ManifestPath, `${JSON.stringify(badRm, null, 2)}\n`)
   await expectRejected('bad-rev-manifest', h.ref(trustedV), 'SNAPSHOT_METADATA_INVALID')
   writeFileSync(r2ManifestPath, validRmBytes)
+})
+
+test('DSH tool plane (real Host, no Blender/LLM) runs verified still status, shared-copy compose, partial retry, A/B selection, polling, and restart retrieval', async t => {
+  const h = await createSelectedPosterHarness(t)
+  const plane = await composeToolPlane({
+    studio: h.studio,
+    services: {
+      attachments: {
+        async saveImage(input) {
+          const meta = await sharp(input.data).metadata()
+          return {
+            attachmentId: `sha256:${createHash('sha256').update(input.data).digest('hex')}`,
+            mediaType: 'image/png',
+            bytes: input.data.byteLength,
+            width: meta.width,
+            height: meta.height,
+            name: input.name,
+          }
+        },
+      },
+    },
+    label: 'pr2-real-host-tool-plane',
+    expectAtLeast: 21,
+  })
+  const execTool = (name, args) => plane.registered.get(name).execute(args, {})
+  const pollUntilSettled = async (exportId, activeExec = execTool) => {
+    for (let i = 0; i < 120; i++) {
+      const polled = await activeExec('blender_job_status', { projectId: h.projectId, exportId })
+      if (polled.data?.state !== 'preparing') return polled
+      assert.ok(!/Download editable ZIP/.test(polled.text), 'preparing status must not surface a download link')
+      await new Promise(resolve => setTimeout(resolve, 25))
+    }
+    throw new Error(`Timed out waiting for snapshot ${exportId}`)
+  }
+
+  // 1. Poll the verified still render job produced for r0002 (populate timestamps required by getJob).
+  const jobJsonPath = join(h.dir, 'renders/render-0002/job.json')
+  const jobJson = JSON.parse(readFileSync(jobJsonPath, 'utf8'))
+  writeFileSync(jobJsonPath, `${JSON.stringify({
+    ...jobJson,
+    type: 'final-render',
+    attempt: 1,
+    expectedFrames: 1,
+    completedFrames: [1],
+    fps: 24,
+    createdAt: 1734825600000,
+    updatedAt: 1734825605000,
+    finishedAt: 1734825605000,
+  }, null, 2)}\n`)
+  const stillStatus = await execTool('blender_job_status', { projectId: h.projectId, jobId: 'render-0002' })
+  assert.equal(stillStatus.ok, true, JSON.stringify(stillStatus.data))
+  assert.match(stillStatus.text, /delivery: still \(published, verified: yes\)/)
+  assert.match(stillStatus.text, /still:\s+640x480, frame 1, camera camera-main, \d+ bytes, sha256 [a-f0-9]{64}/)
+
+  // 2. Shared copy: two calls differing only in sizePreset (and posterId).
+  const shared = {
+    projectId: h.projectId,
+    revision: 'r0002',
+    renderJobId: 'render-0002',
+    frame: 1,
+    template: 'product-hero',
+    headline: '暖光',
+  }
+  const v1Res = await execTool('blender_poster_compose', { ...shared, posterId: 'v1', sizePreset: 'poster-3x4' })
+  const wRes = await execTool('blender_poster_compose', { ...shared, posterId: 'w', sizePreset: 'poster-16x9' })
+  assert.equal(v1Res.ok, true)
+  assert.equal(wRes.ok, true)
+  const v1 = v1Res.data.poster
+  const w = wRes.data.poster
+  assert.match(v1.specDigest, /^[a-f0-9]{64}$/)
+  assert.match(w.specDigest, /^[a-f0-9]{64}$/)
+  assert.equal(v1Res.imageSource?.specDigest, v1.specDigest)
+  assert.equal(wRes.imageSource?.specDigest, w.specDigest)
+  assert.equal(v1.source?.kind, 'render-frame')
+  assert.match(v1Res.text, new RegExp(`specDigest: ${v1.specDigest}`))
+  assert.match(v1Res.text, /selection triple:/)
+  assert.match(wRes.text, /source: render-frame render-0002 frame 1/)
+
+  // 3. Export A (V1 + W), verify preparing hides link, poll to ready.
+  const expARes = await execTool('blender_export', {
+    projectId: h.projectId,
+    revision: 'r0002',
+    editable: { posterSelection: [h.ref(v1), h.ref(w)] },
+  })
+  assert.equal(expARes.ok, true)
+  if (expARes.data.state === 'preparing') {
+    assert.ok(!/Download editable ZIP/.test(expARes.text))
+  }
+  const readyA = expARes.data.state === 'ready' ? expARes : await pollUntilSettled(expARes.data.exportId)
+  assert.equal(readyA.ok, true)
+  assert.equal(readyA.data.state, 'ready')
+  assert.deepEqual(readyA.data.includedPosters.map(item => item.posterId), ['v1', 'w'])
+  assert.match(readyA.text, /Download editable ZIP/)
+  assert.match(readyA.text, new RegExp(v1.specDigest))
+  assert.match(readyA.text, new RegExp(w.specDigest))
+
+  // 4. Simulate partial failure when saving V2, then retry only V2 without touching W.
+  const failedV2 = await execTool('blender_poster_compose', {
+    projectId: h.projectId,
+    revision: 'r0002',
+    renderJobId: 'render-0002',
+    frame: 1,
+    posterId: 'v2',
+    template: 'product-hero',
+    sizePreset: 'poster-3x4',
+    headline: '   ',
+  })
+  assert.equal(failedV2.ok, false)
+  const v2Res = await execTool('blender_poster_compose', { ...shared, posterId: 'v2', sizePreset: 'poster-3x4', headline: '夜读' })
+  assert.equal(v2Res.ok, true)
+  const v2 = v2Res.data.poster
+  const listed = (await h.studio.listPosters({ projectId: h.projectId, revision: 'r0002' })).posters
+  const wAfter = listed.find(item => item.posterId === 'w')
+  assert.equal(wAfter.specDigest, w.specDigest)
+  assert.equal(wAfter.sha256, w.sha256)
+
+  // 5. Export B (V2 + W) in reverse order; retry in sorted order matches exportId and ZIP SHA.
+  const expBRes = await execTool('blender_export', {
+    projectId: h.projectId,
+    revision: 'r0002',
+    editable: { posterSelection: [h.ref(w), h.ref(v2)] },
+  })
+  assert.equal(expBRes.ok, true)
+  const readyB = expBRes.data.state === 'ready' ? expBRes : await pollUntilSettled(expBRes.data.exportId)
+  assert.equal(readyB.ok, true)
+  assert.equal(readyB.data.state, 'ready')
+  assert.deepEqual(readyB.data.posterSelection, [h.ref(v2), h.ref(w)])
+  assert.deepEqual(readyB.data.includedPosters.map(item => item.posterId), ['v2', 'w'])
+  const retryB = await execTool('blender_export', {
+    projectId: h.projectId,
+    revision: 'r0002',
+    editable: { posterSelection: [h.ref(v2), h.ref(w)] },
+  })
+  assert.equal(retryB.ok, true)
+  assert.equal(retryB.data.exportId, readyB.data.exportId)
+  assert.equal(retryB.data.archive.sha256, readyB.data.archive.sha256)
+
+  const entriesA = await readZipEntries(join(h.dir, 'exports', readyA.data.exportId, 'snapshot.zip'))
+  const entriesB = await readZipEntries(join(h.dir, 'exports', readyB.data.exportId, 'snapshot.zip'))
+  assert.deepEqual(
+    [...entriesB.keys()].filter(name => name.startsWith('revisions/r0002/posters/')).sort(),
+    [
+      'revisions/r0002/posters/poster-manifest.json',
+      'revisions/r0002/posters/v2.json',
+      'revisions/r0002/posters/v2.png',
+      'revisions/r0002/posters/w.json',
+      'revisions/r0002/posters/w.png',
+    ],
+  )
+  assert.deepEqual(entriesB.get('revisions/r0002/posters/w.png'), entriesA.get('revisions/r0002/posters/w.png'))
+  assert.deepEqual(entriesB.get('revisions/r0002/posters/w.json'), entriesA.get('revisions/r0002/posters/w.json'))
+
+  // 6. Legacy all-posters and no-poster flows remain intact through the tool plane.
+  const allRes = await execTool('blender_export', {
+    projectId: h.projectId,
+    revision: 'r0002',
+    editable: { includePosters: true },
+  })
+  const readyAll = allRes.data.state === 'ready' ? allRes : await pollUntilSettled(allRes.data.exportId)
+  assert.equal(readyAll.ok, true)
+  assert.match(readyAll.text, /not re-verified per poster/)
+  const noneRes = await execTool('blender_export', {
+    projectId: h.projectId,
+    revision: 'r0002',
+    editable: {},
+  })
+  const readyNone = noneRes.data.state === 'ready' ? noneRes : await pollUntilSettled(noneRes.data.exportId)
+  assert.equal(readyNone.ok, true)
+  const noneEntries = await readZipEntries(join(h.dir, 'exports', readyNone.data.exportId, 'snapshot.zip'))
+  assert.equal([...noneEntries.keys()].some(name => name.includes('/posters/')), false)
+
+  // 7. Overwriting V1 and restarting Host still retrieves historical A intact via blender_job_status.
+  const overwrittenV1 = await execTool('blender_poster_compose', { ...shared, posterId: 'v1', sizePreset: 'poster-3x4', headline: '覆写标题' })
+  assert.equal(overwrittenV1.ok, true)
+  await assert.rejects(
+    () => h.studio.openPoster({ projectId: h.projectId, posterId: 'v1', revision: 'r0002', sha256: v1.sha256 }),
+    error => error.code === BlenderErrorCode.POSTER_NOT_FOUND,
+  )
+  const restarted = h.createStudio()
+  t.after(() => restarted.editableSnapshots.dispose())
+  const restartedPlane = await composeToolPlane({ studio: restarted, label: 'pr2-restarted-tool-plane', expectAtLeast: 21 })
+  const fetchedA = await restartedPlane.registered.get('blender_job_status').execute({
+    projectId: h.projectId,
+    exportId: readyA.data.exportId,
+  }, {})
+  assert.equal(fetchedA.ok, true)
+  assert.equal(fetchedA.data.state, 'ready')
+  assert.deepEqual(fetchedA.data.includedPosters, readyA.data.includedPosters)
+  assert.equal(fetchedA.data.archive.sha256, readyA.data.archive.sha256)
+
+  // 8. Missing or malformed specDigest on older composePoster responses produces an explicit warning.
+  const tinyPng = await makeTestPng(2, 2, { r: 20, g: 30, b: 40, alpha: 1 })
+  const tinySha = sha256(tinyPng)
+  for (const [label, extra] of [['missing', {}], ['malformed', { specDigest: 'NOT-HEX' }]]) {
+    const mockPlane = await composeToolPlane({
+      studio: {
+        hostApiVersion: () => HOST_API_VERSION,
+        composePoster: async req => ({
+          projectId: req.projectId,
+          revision: 'r0002',
+          poster: {
+            posterId: `legacy-${label}`,
+            sizePreset: 'poster-3x4',
+            width: 2,
+            height: 2,
+            path: `revisions/r0002/posters/legacy-${label}.png`,
+            sha256: tinySha,
+            bytes: tinyPng.length,
+            source: { kind: 'preview', path: 'revisions/r0002/previews/p.png' },
+            ...extra,
+          },
+          warnings: [],
+        }),
+        readArtifact: async ({ path }) => ({ path, contentType: 'image/png', bytes: tinyPng, size: tinyPng.length }),
+      },
+      services: {
+        attachments: {
+          async saveImage(input) {
+            return { attachmentId: `att-${label}`, mediaType: 'image/png', bytes: input.data.byteLength, width: 2, height: 2, name: input.name }
+          },
+        },
+      },
+      label: `pr2-compose-digest-${label}`,
+      expectAtLeast: 21,
+    })
+    const out = await mockPlane.registered.get('blender_poster_compose').execute({
+      projectId: h.projectId, posterId: `legacy-${label}`, sizePreset: 'poster-3x4', headline: 'Test',
+    }, {})
+    assert.equal(out.ok, true)
+    assert.equal(out.imageSource?.specDigest, undefined)
+    assert.match(out.text, label === 'missing' ? /did not return a per-poster specDigest/ : /invalid specDigest/)
+    assert.match(out.text, /editable\.posterSelection requires a verified still render-frame/)
+  }
 })
