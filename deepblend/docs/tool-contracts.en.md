@@ -132,6 +132,8 @@ Reads persistent disk state across restarts. Select one `jobId` or list recent j
 
 To check the editable ZIP, pass the `exportId` returned by `blender_export` (mutually exclusive with `jobId`/`limit`). Selected-poster receipts are verified against `posterSelection`, `posterSelectionDigest`, and (when `ready`) `includedPosters` plus `archive`/`downloadUrl` before showing the download link; `preparing` shows progress only, and `failed`/`cancelled` preserves access to previously ready packages via their original `exportId`. Once its state is `ready`, open `downloadUrl` in the signed-in DeepSeek Harness browser.
 
+> End-to-end dual-product / dual-entry selected-poster acceptance is implemented in `deepblend/tests/e2e/selected-poster-delivery.e2e.mjs` with relocated Blender reopen verification in `deepblend/tests/lib/verify-selected-poster-reopen.py` (see the [0.42.0 candidate notes](releases/0.42.0.md) and [PR 4 acceptance report](plans/2026-12-22-v042-pr4-selected-poster-acceptance.md)).
+
 ### `blender_job_cancel`
 
 Requires project and job ID; optional reason is recorded. Stops the managed process group, measures whether it is gone and retains rendered frames for explicit resume.

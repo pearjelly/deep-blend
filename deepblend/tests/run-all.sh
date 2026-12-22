@@ -119,7 +119,7 @@ run_suite "Saved-shot delivery: native camera cuts, per-frame evidence and froze
 run_suite "Completed frames: native encoding, process cancellation and prior delivery protection (no Blender)" \
   node deepblend/tests/e2e/complete-frame-delivery.e2e.mjs
 
-run_suite "Agent preset M3 tool plane (all nineteen tools, real delivery)" \
+run_suite "Agent preset M3 tool plane (all twenty-one tools, real delivery)" \
   node deepblend/tests/composition/tool-plane-m3.e2e.mjs
 
 run_suite "M5 hardening: allowlist, deadline, capture cap, budgets, workspace boundary" \
@@ -241,6 +241,9 @@ run_suite "Review history: independent native Hosts, immutable image pairs and l
 
 run_suite "Fixed-view inspection workbench: real images, revision history and cancellation" \
   node deepblend/tests/e2e/inspection-ui.e2e.mjs
+
+run_suite "Selected poster delivery: dual products, dual entries, 8 verified ZIPs and relocated Blender reopen" \
+  node deepblend/tests/e2e/selected-poster-delivery.e2e.mjs
 
 echo ""
 echo "══════════════════════════════════════════"
