@@ -22,11 +22,12 @@
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { createReadStream } from 'node:fs'
-import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import net from 'node:net'
+import { tmpdir, userInfo } from 'node:os'
 import { readFile, copyFile } from 'node:fs/promises'
 import { GEOMETRY_INSPECTION_LIMITS, validateGeometrySelection, verifyGeometryReport } from './geometry-inspection.js'
-import { delimiter, isAbsolute, join, relative, resolve, sep } from 'node:path'
+import { basename, delimiter, dirname, isAbsolute, join, relative, resolve, sep, win32 as win32Path } from 'node:path'
 import { randomUUID } from 'node:crypto'
 
 import { Service } from '@deepseek-ai/cordis'
@@ -229,6 +230,171 @@ export const ProviderConfig = z.object({
 
 /** How long an attached Blender gets to say hello before the attach is called a failure. */
 const ATTACH_READY_MS = 10_000
+
+const BRIDGE_SOCKET_PATH_VERSION = 'deepblend.bridge.socket/v1'
+const BRIDGE_SOCKET_NAME_PREFIX = 's-'
+const BRIDGE_SOCKET_HASH_HEX_LEN = 32
+const BSD_PLATFORMS = ['darwin', 'freebsd', 'openbsd', 'netbsd', 'dragonfly']
+const LINUX_PLATFORMS = ['linux', 'android']
+
+/**
+ * Usable `AF_UNIX` `sun_path` byte limit on the given platform (reserving the trailing NUL byte).
+ * Matches `deepblend_bridge.py:unix_socket_path_max_bytes`.
+ * @param {string} [platform]
+ * @returns {number}
+ */
+export function unixSocketPathMaxBytes(platform = process.platform) {
+  const plat = String(platform ?? process.platform).toLowerCase()
+  if (plat.startsWith('win') || LINUX_PLATFORMS.some(prefix => plat.startsWith(prefix))) return 107
+  if (BSD_PLATFORMS.some(prefix => plat.startsWith(prefix))) return 103
+  return 103
+}
+
+function isWindowsNamedPipe(socketPath, platform) {
+  return platform.startsWith('win') && socketPath.toLowerCase().startsWith('\\\\.\\pipe\\')
+}
+
+function bridgeCurrentUid(uid) {
+  if (uid !== undefined) return uid
+  return typeof process.getuid === 'function' ? process.getuid() : null
+}
+
+function bridgeUserTag(env, uid) {
+  const resolvedUid = bridgeCurrentUid(uid)
+  if (resolvedUid !== null) return `uid:${resolvedUid}`
+  let username = env.USERNAME || env.USER || ''
+  if (!username) {
+    try { username = userInfo().username } catch { username = 'unknown' }
+  }
+  const digest = createHash('sha256').update(username.toLowerCase(), 'utf8').digest('hex').slice(0, 12)
+  return `user:${digest}`
+}
+
+function bridgeRuntimeDirLeaf(userTag) {
+  return userTag.startsWith('uid:') ? `db-${userTag.slice(4)}` : `db-${userTag.split(':')[1] ?? userTag}`
+}
+
+function checkSafeSocketDirectory(dirPath, expectedUid) {
+  let stats
+  try {
+    stats = lstatSync(dirPath)
+  } catch (error) {
+    return { ok: false, exists: error?.code !== 'ENOENT', reason: error?.message ?? 'stat failed' }
+  }
+  if (stats.isSymbolicLink()) return { ok: false, exists: true, reason: 'path is a symlink' }
+  if (!stats.isDirectory()) return { ok: false, exists: true, reason: 'path is not a directory' }
+  if (expectedUid !== null) {
+    if (stats.uid !== expectedUid) {
+      return { ok: false, exists: true, reason: `owned by uid ${stats.uid} instead of ${expectedUid}` }
+    }
+    const mode = stats.mode & 0o777
+    if ((mode & 0o077) !== 0) {
+      return { ok: false, exists: true, reason: `permissions 0o${mode.toString(8)} allow group/other access` }
+    }
+    if ((mode & 0o700) !== 0o700) {
+      return { ok: false, exists: true, reason: `permissions 0o${mode.toString(8)} do not grant owner rwx` }
+    }
+  }
+  return { ok: true, exists: true, reason: null }
+}
+
+function canonicalSocketKeyPath(socketPath, platform = process.platform) {
+  if (platform.startsWith('win') && process.platform !== 'win32') {
+    return win32Path.normalize(socketPath)
+  }
+  let current = resolve(socketPath)
+  const trailing = []
+  for (;;) {
+    try {
+      lstatSync(current)
+      // Use JS `realpathSync` (not `.native`) so macOS NFC/NFD spelling matches Python `os.path.realpath`.
+      const resolved = realpathSync(current)
+      return trailing.length === 0 ? resolved : join(resolved, ...trailing.reverse())
+    } catch (error) {
+      if (error?.code !== 'ENOENT') {
+        return trailing.length === 0 ? current : join(current, ...trailing.reverse())
+      }
+      const parent = dirname(current)
+      if (parent === current) {
+        return trailing.length === 0 ? current : join(current, ...trailing.reverse())
+      }
+      trailing.push(basename(current))
+      current = parent
+    }
+  }
+}
+
+function selectBridgeRuntimeDir({ platform, env, maxBytes, uid, runtimeDir }) {
+  if (runtimeDir !== undefined && runtimeDir !== null) return runtimeDir
+  const expectedUid = bridgeCurrentUid(uid)
+  const userTag = bridgeUserTag(env, uid)
+  const leaf = bridgeRuntimeDirLeaf(userTag)
+  const sampleName = `${BRIDGE_SOCKET_NAME_PREFIX}${'0'.repeat(BRIDGE_SOCKET_HASH_HEX_LEN)}.sock`
+
+  if (!platform.startsWith('darwin') && !platform.startsWith('win')) {
+    const xdg = env.XDG_RUNTIME_DIR ?? ''
+    if (typeof xdg === 'string' && xdg.length > 0 && isAbsolute(xdg)) {
+      const check = checkSafeSocketDirectory(xdg, expectedUid)
+      if (check.ok) {
+        const candidateDir = join(xdg, 'db')
+        if (Buffer.byteLength(join(candidateDir, sampleName), 'utf8') <= maxBytes) return candidateDir
+      }
+    }
+    return join('/tmp', leaf)
+  }
+
+  if (platform.startsWith('win')) {
+    const base = env.TEMP || env.TMP || tmpdir()
+    return win32Path.join(win32Path.normalize(base), leaf)
+  }
+
+  // On macOS, /tmp is shared across Finder-launched Blender GUI and shell/Node processes even
+  // when TMPDIR differs (e.g. /var/folders/... vs /tmp/...).
+  return join('/tmp', leaf)
+}
+
+/**
+ * Resolve a requested bridge socket path to the actual `AF_UNIX` path that fits the platform
+ * byte limit. Paths that already fit (and Windows named pipes) are returned untouched; longer
+ * paths (including multibyte UTF-8 paths whose character count looks short) hash deterministically
+ * into a per-user runtime directory matching `deepblend_bridge.py`.
+ *
+ * @param {string} socketPath
+ * @param {{ platform?: string, env?: Record<string, string|undefined>, uid?: number|null, runtimeDir?: string|null }} [options]
+ * @returns {{ requestedPath: string, resolvedPath: string, shortened: boolean, byteLength: number, maxBytes: number, runtimeDir: string|null }}
+ */
+export function resolveBridgeSocketPath(socketPath, options = {}) {
+  if (typeof socketPath !== 'string' || socketPath.length === 0 || socketPath.includes('\0')) {
+    throw new BlenderError(
+      BlenderErrorCode.RUNTIME_UNAVAILABLE,
+      'Attaching needs a non-empty socket path without NUL bytes.',
+    )
+  }
+  const platform = String(options.platform ?? process.platform).toLowerCase()
+  const env = options.env ?? process.env
+  const maxBytes = unixSocketPathMaxBytes(platform)
+  const byteLength = Buffer.byteLength(socketPath, 'utf8')
+  if (isWindowsNamedPipe(socketPath, platform) || byteLength <= maxBytes) {
+    return { requestedPath: socketPath, resolvedPath: socketPath, shortened: false, byteLength, maxBytes, runtimeDir: null }
+  }
+  const userTag = bridgeUserTag(env, options.uid)
+  const canonical = canonicalSocketKeyPath(socketPath, platform)
+  const payload = `${BRIDGE_SOCKET_PATH_VERSION}\n${userTag}\n${canonical}`
+  const digest = createHash('sha256').update(payload, 'utf8').digest('hex').slice(0, BRIDGE_SOCKET_HASH_HEX_LEN)
+  const targetDir = selectBridgeRuntimeDir({ platform, env, maxBytes, uid: options.uid, runtimeDir: options.runtimeDir })
+  const joinPath = platform.startsWith('win') ? win32Path.join : join
+  const resolvedPath = joinPath(targetDir, `${BRIDGE_SOCKET_NAME_PREFIX}${digest}.sock`)
+  const resolvedBytes = Buffer.byteLength(resolvedPath, 'utf8')
+  if (resolvedBytes > maxBytes) {
+    throw new BlenderError(
+      BlenderErrorCode.RUNTIME_UNAVAILABLE,
+      `Cannot shorten AF_UNIX socket path ${socketPath} (${byteLength} bytes > limit ${maxBytes}): ` +
+        `runtime path ${resolvedPath} is ${resolvedBytes} bytes. Set a shorter path with DEEPBLEND_BRIDGE_SOCKET / sessionSocket.`,
+      { detail: { socketPath, runtimeSocketPath: resolvedPath, requestedByteLength: byteLength, maxBytes } },
+    )
+  }
+  return { requestedPath: socketPath, resolvedPath, shortened: true, byteLength, maxBytes, runtimeDir: targetDir }
+}
 
 /**
  * Connect to a Unix socket, with a deadline.
@@ -1018,27 +1184,76 @@ export default class LocalBlenderRuntime extends Service {
         'A custom maxSceneImageMiB requires a managed Blender process. Clear sessionSocket, ' +
         'or use the default 1024 MiB when attaching to an existing Blender.')
     }
-    if (typeof socketPath !== 'string' || socketPath.length === 0) {
+    if (typeof socketPath !== 'string' || socketPath.length === 0 || socketPath.includes('\0')) {
       throw new BlenderError(
         BlenderErrorCode.RUNTIME_UNAVAILABLE,
         'Attaching needs the socket path the Blender add-on is listening on.',
       )
     }
-    if (!existsSync(socketPath)) {
+    const resolvedSocket = resolveBridgeSocketPath(socketPath)
+    const connectPath = resolvedSocket.resolvedPath
+    const socketDetail = resolvedSocket.shortened
+      ? {
+          socketPath,
+          runtimeSocketPath: connectPath,
+          requestedByteLength: resolvedSocket.byteLength,
+          maxBytes: resolvedSocket.maxBytes,
+        }
+      : { socketPath }
+    const displaySocket = resolvedSocket.shortened ? `${socketPath} (runtime socket ${connectPath})` : socketPath
+    if (resolvedSocket.shortened && resolvedSocket.runtimeDir !== null) {
+      const dirCheck = checkSafeSocketDirectory(resolvedSocket.runtimeDir, bridgeCurrentUid(undefined))
+      if (dirCheck.exists && !dirCheck.ok) {
+        throw new BlenderError(
+          BlenderErrorCode.RUNTIME_UNAVAILABLE,
+          `Unsafe DeepBlend runtime socket directory ${resolvedSocket.runtimeDir}: ${dirCheck.reason}. ` +
+            'Fix its ownership/permissions or point sessionSocket at an explicit short path.',
+          { detail: socketDetail },
+        )
+      }
+      try {
+        const entryStats = lstatSync(connectPath)
+        if (entryStats.isSymbolicLink() || entryStats.isDirectory()) {
+          throw new BlenderError(
+            BlenderErrorCode.RUNTIME_UNAVAILABLE,
+            `Refusing unsafe runtime socket entry at ${connectPath}.`,
+            { detail: socketDetail },
+          )
+        }
+        const expectedUid = bridgeCurrentUid(undefined)
+        if (expectedUid !== null && entryStats.uid !== expectedUid) {
+          throw new BlenderError(
+            BlenderErrorCode.RUNTIME_UNAVAILABLE,
+            `Refusing runtime socket ${connectPath} owned by uid ${entryStats.uid}.`,
+            { detail: socketDetail },
+          )
+        }
+      } catch (error) {
+        if (error instanceof BlenderError) throw error
+        if (error?.code !== 'ENOENT') {
+          throw new BlenderError(
+            BlenderErrorCode.RUNTIME_UNAVAILABLE,
+            `The Blender bridge at ${displaySocket} could not be inspected: ${error?.message ?? 'unknown failure'}.`,
+            { detail: socketDetail },
+          )
+        }
+      }
+    }
+    if (!existsSync(connectPath)) {
       throw new BlenderError(
         BlenderErrorCode.RUNTIME_UNAVAILABLE,
-        `Nothing is listening at ${socketPath}. Enable the DeepBlend bridge add-on in Blender ` +
+        `Nothing is listening at ${displaySocket}. Enable the DeepBlend bridge add-on in Blender ` +
           '(View3D > Sidebar > DeepBlend), or start one headless with ' +
           '`blender --background --python deepblend_bridge.py -- --socket <path>`.',
-        { detail: { socketPath } },
+        { detail: socketDetail },
       )
     }
 
-    const socket = await connect(socketPath, options.timeoutMs ?? this.config.timeoutMs).catch(cause => {
+    const socket = await connect(connectPath, options.timeoutMs ?? this.config.timeoutMs).catch(cause => {
       throw new BlenderError(
         BlenderErrorCode.RUNTIME_UNAVAILABLE,
-        `The Blender bridge at ${socketPath} could not be reached: ${cause?.message ?? 'unknown failure'}.`,
-        { detail: { socketPath } },
+        `The Blender bridge at ${displaySocket} could not be reached: ${cause?.message ?? 'unknown failure'}.`,
+        { detail: socketDetail },
       )
     })
 
@@ -1066,10 +1281,10 @@ export default class LocalBlenderRuntime extends Service {
       await session.close()
       throw new BlenderError(
         BlenderErrorCode.RUNTIME_UNAVAILABLE,
-        `The Blender at ${socketPath} serves the workspace ${stated}, and this deployment is ${this.workspaceRoot}. ` +
+        `The Blender at ${displaySocket} serves the workspace ${stated}, and this deployment is ${this.workspaceRoot}. ` +
           'Point this deployment at its own bridge (DEEPBLEND_BRIDGE_SOCKET / sessionSocket), or start that Blender ' +
           'with DEEPBLEND_BRIDGE_WORKSPACE set to this workspace.',
-        { detail: { socketPath, bridgeWorkspace: stated, workspaceRoot: this.workspaceRoot } },
+        { detail: { ...socketDetail, bridgeWorkspace: stated, workspaceRoot: this.workspaceRoot } },
       )
     }
 
@@ -1102,7 +1317,13 @@ export default class LocalBlenderRuntime extends Service {
     // exactly what happened before this existed. The wrong-blender check still applies to whatever is
     // found, so discovery cannot attach to another workspace's Blender.
     const conventional = join(this.workspaceRoot, '.deepblend', 'bridge.sock')
-    if (existsSync(conventional)) {
+    let resolvedConventional = null
+    try {
+      resolvedConventional = resolveBridgeSocketPath(conventional)
+    } catch {
+      resolvedConventional = null
+    }
+    if (resolvedConventional !== null && existsSync(resolvedConventional.resolvedPath)) {
       const found = await this.attachSession(conventional).then(
         session => session,
         () => null,
