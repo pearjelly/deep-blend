@@ -37,6 +37,7 @@ import { join } from 'node:path'
 import { UI_TOOL_CARD_KEYS } from '@deepblend/dsh-blender-contracts'
 
 import { declaredTools } from '../lib/tool-definitions.mjs'
+import { composeToolPlane } from '../lib/tool-plane-harness.mjs'
 import { ROOT } from '../../tools/workspace-layout.mjs'
 
 const results = []
@@ -78,6 +79,23 @@ check('every parameter a handler reads is DECLARED (an undeclared read can never
 check('every parsed tool both declares and reads at least one parameter (no tool passes by being unreadable)',
   tools.every(tool => parameterless.has(tool.name) ? tool.declared.length === 0 && tool.read.length === 0 : tool.declared.length > 0 && tool.read.length > 0),
   tools.filter(tool => !parameterless.has(tool.name) && (tool.declared.length === 0 || tool.read.length === 0)).map(tool => tool.name))
+
+// Verify nested strict schemas for selected-poster delivery and still delivery parameters.
+const plane = await composeToolPlane({ studio: {}, label: 'tool-parameter-schema-check', expectAtLeast: 21 })
+const schemas = new Map(plane.tools.schemas().map(entry => [entry.name, entry.parameters]))
+const finalRenderParams = schemas.get('blender_final_render')
+check('blender_final_render exposes deliveryKind and stillPreset enums',
+  finalRenderParams?.properties?.deliveryKind?.enum?.[0] === 'still'
+  && finalRenderParams?.properties?.stillPreset?.enum?.[0] === 'still-2560x1440',
+  finalRenderParams?.properties)
+const editableSchema = schemas.get('blender_export')?.properties?.editable
+const posterSelectionSchema = editableSchema?.properties?.posterSelection
+check('blender_export.editable declares strict posterSelection triple schema',
+  editableSchema?.additionalProperties === false
+  && posterSelectionSchema?.type === 'array'
+  && posterSelectionSchema?.items?.additionalProperties === false
+  && Object.keys(posterSelectionSchema?.items?.properties ?? {}).sort().join(',') === 'posterId,sha256,specDigest',
+  editableSchema)
 
 const passed = results.filter(entry => entry.ok).length
 console.log(`\nTool parameters: ${passed}/${results.length} check(s) passed`)

@@ -67,3 +67,18 @@
 2. **DSH 控制台语言**：控制台在默认测试配置下初始 `lang="zh-CN"`，本次英文完整验证在独立页 `/deepblend/workbench`（`Accept-Language: en-US`）通过真实 Chrome 完成，并额外验证了 DSH 控制台面板的挂载与模式显示。
 3. **验证边界**：本 PR 聚焦工作台入口（PR 3），未执行 PR 4 的双产品（台灯+音箱）双入口（DSH+工作台）8 包解压重开改光验收、`run-all.sh` 全套回归或人工美术审阅；`lighttable/` 与 `photography-reuse/` 复拍不替代较早的原生摄影回归测试。
 4. **工作区未跟踪文件**：工作区初始存在未跟踪的根目录 `package-lock.json`，本次未改动也未纳入提交。
+
+## 6. 集成 DSH #124 后复核
+
+- **合并基线**：已将含 DSH #124（`c214ca79d7194733ceb5591ba50353ba6baebc1a`）的最新 `origin/main` 合入本分支（原 head `5decd2d5dce8a3d76a4461c21c30db297780e7eb`），自动合并零冲突，未改动任何产品实现代码（`packages/deepblend/ui/lib/client.js` 字节未变，文档截图与摘要继续有效）。
+- **文档与计数同步**：
+  - [tool-contracts.md](../tool-contracts.md)：完整保留 #124 的静帧/选稿工具说明与 #125 的专用选稿路由表行；补齐缺失的 `### blender_poster_compose` 小节以对齐 [tool-contracts.en.md](../tool-contracts.en.md)；将「四条副本路由」修正为「五条副本路由」。
+  - [README.zh.md](../../../README.zh.md)：按组合 `npm run docs:counts` 实测快照更新契约层计数（`2171` → `2218` 项自计断言；`2517` → `2518` 个 `node:test` 用例，131 个文件）。
+- **组合回归结果**（隔离临时 `DSH_HOME`，`DEEPBLEND_DSH_ROOT=$PWD/.tools/dsh`，Blender `5.2.1 LTS`）：
+  - `setup:check`（18/18）/ `client:sync:check` / `presets:sync:check` / `recipes:check` / `quality:check` / `docs:counts` / `version:check` / `release:check` / `publish:check`：全部通过。
+  - DSH + UI + 文档专项 `node:test`（`tool-parameters`、`host-plane-staleness`、`render-job`、`poster-composition`、`editable-snapshot-ui`、`workbench-copy`、`third-party`、`docs-consistency`、`documented-counts`）：**117/117 通过**。
+  - `ui-api.test.mjs`：**90/90 通过**；`ui-plane.e2e.mjs`：**362/362 通过**。
+  - 全量 `npm test`：**165/165 文件通过**。
+  - `still-delivery-ui.e2e.mjs`（真实 Chrome + `dsh web` + Blender）：**18/18 通过**。
+  - `tool-plane-m3.e2e.mjs`（真实 Blender）：**82/83 通过**，全部真实渲染/取消/续渲/分镜交付均通过；唯一失败项为 `EXPECTED` 硬编码工具总数仍为 20（漏了既有第 21 个工具 `blender_poster_compose`，属主线既有问题，本次未顺带修改无关测试文件）。
+- **边界保护**：根目录未跟踪文件 `package-lock.json` 保持未动，未纳入提交；未自行合并 PR 或发版。

@@ -608,6 +608,41 @@ check('a recovery with no notes still says what happened, and prints no empty bu
   noRecoveryNotes.some(entry => entry.startsWith('recovery:')) &&
   !noRecoveryNotes.some(entry => entry.trim() === '-'), noRecoveryNotes)
 
+const verifiedStillLines = describeJobLines({
+  ...reportedJob,
+  status: 'completed',
+  frameStart: 1,
+  frameEnd: 1,
+  expectedFrames: 1,
+  completedFrames: 1,
+  percent: 100,
+  cameraId: 'hero',
+  delivery: {
+    kind: 'still',
+    status: 'published',
+    verified: true,
+    image: { frame: 1, width: 2560, height: 1440, bytes: 12345, sha256: 'a'.repeat(64) },
+  },
+})
+check('a verified still job echoes verification status, pixels, frame, camera, bytes, and sha256',
+  verifiedStillLines.some(entry => entry === 'delivery: still (published, verified: yes)')
+  && verifiedStillLines.some(entry => entry === `still:    2560x1440, frame 1, camera hero, 12345 bytes, sha256 ${'a'.repeat(64)}`),
+  verifiedStillLines)
+
+const unverifiedStillLines = describeJobLines({
+  ...reportedJob,
+  status: 'completed',
+  delivery: {
+    kind: 'still',
+    status: 'verifying',
+    verified: false,
+    image: { frame: 1, width: 2560, height: 1440, bytes: 12345, sha256: 'b'.repeat(64) },
+  },
+})
+check('an unverified still job explicitly prints verified: no',
+  unverifiedStillLines.some(entry => entry === 'delivery: still (verifying, verified: no)'),
+  unverifiedStillLines)
+
 // ---------------------------------------------------------------------------
 // 10. The host's ledger reads a real directory, and calls a torn frame missing
 // ---------------------------------------------------------------------------

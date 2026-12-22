@@ -256,6 +256,12 @@ M3 与前面三个里程碑的区别是**时间**。M0–M2 的每个工具都�
   消息里点名那个活跃 job 以及「续渲还是取消」。
 * 超过 `requireApprovalAboveFrames`（默认 900）时，未获授权的请求先拒绝；Agent通过Harness审批平面
   取得授权后绑定原修订重发，获批事实写入记录。恰好900帧不超过默认阈值。
+* **单张静帧交付**：传入 `deliveryKind:"still"`、明确单帧（`frameStart === frameEnd` 或单元素 `frames`）、
+  单相机 `cameraId`，可选 `stillPreset:"still-2560x1440"`。工具分别校验 Host 能力
+  `stillImageDeliverySupported` 与 `stillDeliveryPresetSupported`（缺失即返回 `BLENDER_RUNTIME_UNAVAILABLE`，
+  不调用 Host、不回退影片流程）。拒绝多帧、与 `useShotCameras:true` 混用、以及与 `resumeJobId` 混用。
+  未传入 `deliveryKind` / `stillPreset` 时影片渲染语义不变。在 `blender_job_status` 确认
+  `delivery.kind:"still"` 且 `delivery.verified:true` 后再用于海报合成与选稿导出。
 
 **`resumeJobId`**：续渲一个被打断的渲染。要渲的集合来自**帧账本**
 （`missing + corrupt`），不是记录里的缓存计数。实测：60 帧的渲染在第 6 帧被
@@ -275,7 +281,24 @@ M3 与前面三个里程碑的区别是**时间**。M0–M2 的每个工具都�
 * 视频的每一项属性都由 `ffprobe` **实测**（`-count_frames`，所以帧数是解码出来的），
   再与 job 自己的声明逐条比对；不一致就以 `ENCODE_VERIFY_FAILED` 失败并且**什么都不发布**。
 
-传入 `editable` 时准备可编辑 Blender ZIP。省略 `revision` 会绑定此时的当前保存版本。`editable.includePreview` 会附带该版本最近保存的 PNG，也可用 `editable.cameraId` 选择某个机位最近保存的 PNG。交付直接复用保存的工程和预览；重复相同请求可以继续准备或取回已有 ZIP。
+传入 `editable` 时准备可编辑 Blender ZIP（与 `jobId` 互斥）。省略 `revision` 时旧无海报 / 全量模式会绑定此时的当前保存版本。
+* `editable.includePreview` 附带该版本最近保存的 PNG；`editable.cameraId` 选择某个机位最近保存的 PNG。
+* `editable.includePosters:true` 维持全量海报语义（**提示：含全部旧稿，历史底图未逐张重验**）。
+* `editable.posterSelection`（1–16 项、ID 唯一、显式指定 `revision`）只打包确认过的海报：每项必须且只能包含
+  `posterId`、`specDigest`、`sha256`（全部取自已核验静帧的 `blender_poster_compose` 回执，64 位小写十六进制；
+  **切勿**将修订级 `posterDigest` 当作单张 `specDigest`）。工具严格检查 `exportAgentEditableSnapshot` 与
+  Host 能力 `snapshotPosterSelectionSupported === true`；能力缺失、字段非法、空选、超限、重复或与
+  `includePosters`（含 `false`）/ `posterDigest` 混传均直接拒绝，**绝不退回全量**。
+* 可与 `includePreview` / `cameraId` 组合；准备完成后按 `exportId` 用 `blender_job_status` 轮询。工具校验
+  `posterSelection`、`posterSelectionDigest` 与 `ready` 回执的 `includedPosters`（9 字段逐项对齐）及 `archive`/`downloadUrl`，
+  缺项、丢字段或不一致时返回 `SNAPSHOT_METADATA_INVALID` 且不展示下载链接；`preparing` 仅显示进度不展示链接。
+* 改稿时优先用新的 `posterId` 另存并保留旧稿与未改画幅；仅在明确覆盖时复用旧 ID（覆盖后旧单图链接可能返回 `POSTER_NOT_FOUND`，历史 ZIP 仍按原 `exportId` 取回）。多张合成部分失败时只补失败项，缺一张不得准备选稿包；缺回执时不凭标题猜 ID，应提示用户从工作台重选。
+
+### `blender_poster_compose`
+
+使用内置 `sharp` + SVG 合成商业或建筑海报 PNG，基于已保存的 3D 预览、已完成渲染帧或项目相对路径图片，无需重启 Blender。支持画幅预设 `poster-3x4`（`1800×2400`）、`poster-9x16`（`1440×2560`）、`poster-16x9`（`2560×1440`）和 `poster-1x1`（`2048×2048`），布局模板（`editorial-minimal`、`product-hero`、`architectural-split`、`social-vertical`），中英文排版、卖点徽章、规格表、页脚、自适应深浅主题与安全边距辅助线。产物持久化至 `revisions/<revision>/posters/<posterId>.png`、`<posterId>.json` 与 `poster-manifest.json`，返回校验后的下载链接，回显单张 `specDigest`、`sha256` 与来源详情（旧 Host 省略 `specDigest` 时附提示），并在可读时附带合成 PNG 供检查。
+
+用于选稿导出时，必须显式传入已核验静帧的 `renderJobId` 与 `frame`（不要只传 `cameraId`，它可能命中预览图）。使用同一套文案生成多画幅时，每张单独调用一次、仅改变 `sizePreset`（及 `posterId`）；部分失败时只补失败项，缺一张不得导出不完整选稿包。改稿优先使用新的 `posterId` 另存；仅在明确覆盖时复用旧 `posterId`（覆盖后旧单图下载链接可能返回 `POSTER_NOT_FOUND`，历史已导出 ZIP 不受影响）。回执缺失时不凭标题猜 `posterId`，应提示用户回工作台重选。
 
 ### `blender_job_status`
 
@@ -285,13 +308,14 @@ M3 与前面三个里程碑的区别是**时间**。M0–M2 的每个工具都�
   「发现有一个没渲完」的入口。
 * 带 `jobId`：状态、`completedFrames/expectedFrames`、`percent`、
   **实测的秒/帧与预计剩余**、缺失帧列表、不完整帧（带原因）、以及已有的交付包。
+  对单张静帧任务（`delivery.kind === "still"`），回显核验结果（`verified: yes/no`）、实际像素、帧号、机位、字节数和 PNG SHA-256。
 * 进度是按**帧文件本身**数的，不是按子进程的自述。
 * 记录上的 `warnings` **会逐条打出来**（`warning:  [CODE] …`）。它们一直是记录的一部分，
   却从来没有被显示过——`JOB_PROJECTION_UNAVAILABLE` 从 M3 起就写在 job 记录上，
   四个里程碑里没有任何东西读过它。现在这一行是它唯一的出口，
   也是 `JOURNAL_INCOMPLETE`（某次尝试的日志被截断，见 `recovery.md` §2）的出口。
 
-查询可编辑 ZIP 时传入 `blender_export` 返回的 `exportId`。状态为 `ready` 后，在已登录 DeepSeek Harness 的浏览器打开 `downloadUrl`。
+查询可编辑 ZIP 时传入 `blender_export` 返回的 `exportId`（与 `jobId`/`limit` 互斥）。选稿回执会校验 `posterSelection`、`posterSelectionDigest`，在 `ready` 状态下对照 `includedPosters`（含 `posterId`、标题、画幅、像素、来源任务与帧、`specDigest`、`sha256`）及 `archive`/`downloadUrl` 完整无误后才给出下载链接；`preparing` 仅给进度，`failed`/`cancelled` 给出失败原因且不影响用旧 `exportId` 找回历史包（如 A 包）。状态为 `ready` 后，在已登录 DeepSeek Harness 的浏览器打开 `downloadUrl`。
 
 ### `blender_job_cancel`
 
@@ -999,7 +1023,7 @@ M3 新增的：
 * **产物 URL 由内容决定**：客户端给工件 URL 加上 `?v=<sha256 前 12 位>`。预览是**产物**：
   当前/上一张预览拼图轮换时仍使用固定路径，摘要确保浏览器获取对应字节；单图、多视角图和评审图片各自保留独立路径。早期同路径缓存缺陷的回归断言在 `e2e/ui.e2e.mjs`。
 * **文件响应由 Host 读取**：工件路由调用 `blenderStudio.readArtifact`，配方预览调用 `readRecipePreview`，可编辑副本下载调用 `openEditableSnapshot`。工件读取仍用 `resolveInside` 把项目目录当作边界（SPEC §15.2）；路由器会**先解码** `*` 捕获的尾部，使路径守卫能识别 `%2e%2e%2f` 这样的编码穿越。
-* **可编辑副本下载只在本机直连访问中可用**：四条副本路由要求 loopback socket 与 Host，并核对 Origin/Fetch Metadata；POST 要求 JSON，不信任代理转发头。状态接口返回 `ready` 后，浏览器还会核对项目、固定请求、保存版本、可选影片、图片任务和 store identity，并只使用与该身份精确匹配的下载 URL。图片最多选择 16 个已完成单帧任务，规划时核对版本、原生工程摘要、帧与图片字节；不自动附带预览或视频帧。下载请求带 store identity，Host 校验就绪回执、冻结清单及完整 ZIP 摘要后，从同一 FD 流式发送；响应为 `application/zip`，含 `Content-Disposition: attachment`、精确 `Content-Length`、`Cache-Control: no-store`、`X-Content-Type-Options: nosniff` 和 `Accept-Ranges: none`。Range 请求返回 416；开始发送后的错误终止传输，不在 ZIP 后追加 JSON。下载中断保留就绪副本。详见[可编辑副本机制](development/editable-snapshots.md)。
+* **可编辑副本下载只在本机直连访问中可用**：五条副本路由要求 loopback socket 与 Host，并核对 Origin/Fetch Metadata；POST 要求 JSON，不信任代理转发头。状态接口返回 `ready` 后，浏览器还会核对项目、固定请求、保存版本、可选影片、图片任务和 store identity，并只使用与该身份精确匹配的下载 URL。图片最多选择 16 个已完成单帧任务，规划时核对版本、原生工程摘要、帧与图片字节；不自动附带预览或视频帧。下载请求带 store identity，Host 校验就绪回执、冻结清单及完整 ZIP 摘要后，从同一 FD 流式发送；响应为 `application/zip`，含 `Content-Disposition: attachment`、精确 `Content-Length`、`Cache-Control: no-store`、`X-Content-Type-Options: nosniff` 和 `Accept-Ranges: none`。Range 请求返回 416；开始发送后的错误终止传输，不在 ZIP 后追加 JSON。下载中断保留就绪副本。详见[可编辑副本机制](development/editable-snapshots.md)。
 * **`resumeJobId` → `jobId` 的映射在 UI 半边的 handler 里**（工具半边同样映射）。
   两个名字不同是有意的：调用方表达的是意图（续渲哪个 job），Host 读的是参数
   （`jobId`）。映射写在一处，并由套件断言。

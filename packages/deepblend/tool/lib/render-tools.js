@@ -72,6 +72,7 @@ import {
   POSTER_SIZE_PRESETS,
   POSTER_TEMPLATES,
   POSTER_THEME_MODES,
+  sha256Canonical,
   warning,
 } from '@deepblend/dsh-blender-contracts'
 
@@ -90,6 +91,93 @@ import {
 
 const MAX_POSTER_ATTACHMENT_BYTES = 32 * 1024 * 1024
 const PNG_SIGNATURE = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])
+const SHA256_RE = /^[a-f0-9]{64}$/
+const POSTER_ID_RE = /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$/
+const RESERVED_POSTER_NAME_RE = /^(con|prn|aux|nul|com[1-9¹²³]|lpt[1-9¹²³])(?:\.|$)/iu
+const REVISION_ID_RE = /^r[0-9]{4,}$/
+const EXPORT_ID_RE = /^snapshot-[a-f0-9]{40}$/
+const SNAPSHOT_POSTER_SELECTION_VERSION = 'deepblend.snapshot-poster-selection/v1'
+const SNAPSHOT_POSTER_SELECTION_LIMIT = 16
+const STILL_DELIVERY_PRESET = 'still-2560x1440'
+const EDITABLE_OPTION_KEYS = ['includePreview', 'cameraId', 'includePosters', 'posterSelection', 'posterDigest']
+const compareCodeUnits = (left, right) => (left < right ? -1 : left > right ? 1 : 0)
+const isPlainObject = value => value !== null && typeof value === 'object' && !Array.isArray(value)
+const isSavedRevisionId = value => typeof value === 'string' && REVISION_ID_RE.test(value) && Number(value.slice(1)) >= 1
+
+function validateToolPosterSelection(value) {
+  if (!Array.isArray(value) || value.length < 1 || value.length > SNAPSHOT_POSTER_SELECTION_LIMIT) {
+    throw new BlenderError(
+      'SNAPSHOT_REQUEST_INVALID',
+      `Select between 1 and ${SNAPSHOT_POSTER_SELECTION_LIMIT} distinct posters for posterSelection.`,
+    )
+  }
+  const seen = new Set()
+  const items = []
+  for (const item of value) {
+    if (!isPlainObject(item)) {
+      throw new BlenderError(
+        'SNAPSHOT_REQUEST_INVALID',
+        'Each selected poster must be an object with posterId, specDigest and sha256.',
+      )
+    }
+    const keys = Object.keys(item)
+    if (keys.length !== 3 || keys.some(key => !['posterId', 'specDigest', 'sha256'].includes(key))
+      || !Object.hasOwn(item, 'posterId') || !Object.hasOwn(item, 'specDigest') || !Object.hasOwn(item, 'sha256')) {
+      throw new BlenderError(
+        'SNAPSHOT_REQUEST_INVALID',
+        'Each selected poster must declare only posterId, specDigest and sha256.',
+      )
+    }
+    const { posterId, specDigest, sha256 } = item
+    if (typeof posterId !== 'string' || !POSTER_ID_RE.test(posterId) || RESERVED_POSTER_NAME_RE.test(posterId) || /[ .]$/.test(posterId)) {
+      throw new BlenderError('SNAPSHOT_REQUEST_INVALID', 'Invalid posterId in posterSelection.')
+    }
+    if (seen.has(posterId)) {
+      throw new BlenderError('SNAPSHOT_REQUEST_INVALID', `Duplicate posterId "${posterId}" in posterSelection.`)
+    }
+    if (typeof specDigest !== 'string' || !SHA256_RE.test(specDigest) || typeof sha256 !== 'string' || !SHA256_RE.test(sha256)) {
+      throw new BlenderError(
+        'SNAPSHOT_REQUEST_INVALID',
+        `Selected poster "${posterId}" requires 64-character lowercase SHA256 specDigest and sha256 values (do not substitute revision-level posterDigest).`,
+      )
+    }
+    seen.add(posterId)
+    items.push({ posterId, specDigest, sha256 })
+  }
+  return items.sort((left, right) => compareCodeUnits(left.posterId, right.posterId))
+}
+
+function expectedPosterSelectionDigest(projectId, revision, posterSelection) {
+  return sha256Canonical({
+    mode: SNAPSHOT_POSTER_SELECTION_VERSION,
+    projectId,
+    revision,
+    posterSelection,
+  })
+}
+
+function requireHostCapabilities(studio, capabilities, purpose) {
+  const missing = capabilities.filter(name => studio?.[name] !== true)
+  if (missing.length === 0) return null
+  const reported = Object.fromEntries(missing.map(name => [name, studio?.[name] ?? null]))
+  return {
+    text:
+      `DeepBlend host services are present but do NOT advertise the required capability for ${purpose}.\n` +
+      `errorCode: ${BlenderErrorCode.RUNTIME_UNAVAILABLE}\n` +
+      `message:   missing Host capability ${missing.join(', ')}. No fallback call was made.\n` +
+      'fix:       upgrade DeepBlend, restart the profile (`dsh web`), and open a new session.',
+    data: {
+      ok: false,
+      errorCode: BlenderErrorCode.RUNTIME_UNAVAILABLE,
+      message: `missing Host capability ${missing.join(', ')} for ${purpose}; upgrade and restart the profile`,
+      detail: {
+        missingCapabilities: missing,
+        reportedCapabilities: reported,
+        fix: 'restart the dsh profile',
+      },
+    },
+  }
+}
 
 /**
  * Register every M3 DeepBlend tool for the calling agent scope.
@@ -208,7 +296,23 @@ export function describeJobLines(job) {
   if (job.errorCode !== null && job.errorCode !== undefined) lines.push(`errorCode: ${job.errorCode}`)
   if (job.message !== null && job.message !== undefined) lines.push(`message:  ${job.message}`)
   if (job.delivery !== null && job.delivery !== undefined) {
-    lines.push(`delivery: ${job.delivery.status}${job.delivery.videoPath ? ` -> ${job.delivery.videoPath}` : ''}`)
+    if (job.delivery.kind === 'still') {
+      const image = job.delivery.image
+      const verified = job.delivery.verified === true
+      lines.push(`delivery: still (${job.delivery.status}, verified: ${verified ? 'yes' : 'no'})`)
+      if (image !== null && image !== undefined) {
+        const dims = Number.isFinite(image.width) && Number.isFinite(image.height)
+          ? `${image.width}x${image.height}`
+          : 'unknown size'
+        const frameText = Number.isSafeInteger(image.frame) ? `frame ${image.frame}` : 'frame unknown'
+        const cameraText = typeof job.cameraId === 'string' && job.cameraId.length > 0 ? `, camera ${job.cameraId}` : ''
+        const bytesText = Number.isSafeInteger(image.bytes) ? `, ${image.bytes} bytes` : ''
+        const shaText = typeof image.sha256 === 'string' && image.sha256.length > 0 ? `, sha256 ${image.sha256}` : ''
+        lines.push(`still:    ${dims}, ${frameText}${cameraText}${bytesText}${shaText}`)
+      }
+    } else {
+      lines.push(`delivery: ${job.delivery.status}${job.delivery.videoPath ? ` -> ${job.delivery.videoPath}` : ''}`)
+    }
   }
   if (job.recovery !== null && job.recovery !== undefined) {
     lines.push('recovery: this job was found unfinished when the host started; its ledger was rebuilt from the frames on disk')
@@ -245,7 +349,11 @@ function finalRender(ctx) {
       'the missing or incomplete ones, so resuming a 400-of-450 render costs 50 frames, not 450. Frames ' +
       'left half-written by a kill are detected and re-rendered rather than kept. ' +
       '\n\nA project may have only ONE delivery render at a time: a second start is refused with ' +
-      'RENDER_JOB_CONFLICT until the first is finished, cancelled, or resumed.',
+      'RENDER_JOB_CONFLICT until the first is finished, cancelled, or resumed.' +
+      '\n\nFor a single verified still image (suitable for selected-poster export), pass deliveryKind:"still", ' +
+      'an explicit single frame (frameStart===frameEnd or a 1-element frames array), a single cameraId, and ' +
+      'optionally stillPreset:"still-2560x1440". Do not combine still options with useShotCameras or resumeJobId; ' +
+      'wait for blender_job_status to report delivery.kind:"still" and delivery.verified:true before composing posters.',
     parameters: {
       projectId: { type: 'string', required: true, description: 'The project to render.' },
       resumeJobId: {
@@ -275,6 +383,18 @@ function finalRender(ctx) {
           'Override the profile\'s sample count. The profile\'s own maxSamplesBudget is the ceiling; the ' +
           'preview sample budget deliberately does not apply to a delivery render.',
       },
+      deliveryKind: {
+        type: 'string',
+        enum: ['still'],
+        description:
+          'Optional single-frame still image delivery ("still"). Requires Host capability stillImageDeliverySupported, exactly one frame, and a single camera. Cannot combine with useShotCameras or resumeJobId.',
+      },
+      stillPreset: {
+        type: 'string',
+        enum: [STILL_DELIVERY_PRESET],
+        description:
+          'Optional still image resolution preset ("still-2560x1440"). Requires Host capability stillDeliveryPresetSupported and exactly one frame. Cannot combine with useShotCameras or resumeJobId.',
+      },
     },
     output: TOOL_OUTPUT,
     async execute(args, exec) {
@@ -287,6 +407,27 @@ function finalRender(ctx) {
           BlenderErrorCode.SCENE_SPEC_INVALID, 'useShotCameras must be boolean.')
         if (args.useShotCameras === true && (args.cameraId !== undefined || args.resumeJobId !== undefined)) throw new BlenderError(
           BlenderErrorCode.SCENE_SPEC_INVALID, 'Saved-shot rendering cannot also select cameraId or resumeJobId; resume with the recorded selection instead.')
+        const hasDeliveryKind = args.deliveryKind !== undefined
+        const hasStillPreset = args.stillPreset !== undefined
+        if (hasDeliveryKind && args.deliveryKind !== 'still') throw new BlenderError(
+          BlenderErrorCode.RENDER_RANGE_INVALID, 'deliveryKind must be "still" when provided; nothing was started.')
+        if (hasStillPreset && args.stillPreset !== STILL_DELIVERY_PRESET) throw new BlenderError(
+          BlenderErrorCode.RENDER_RANGE_INVALID, `stillPreset must be "${STILL_DELIVERY_PRESET}" when provided; nothing was started.`)
+        if (hasDeliveryKind || hasStillPreset) {
+          if (args.resumeJobId !== undefined) throw new BlenderError(
+            BlenderErrorCode.SCENE_SPEC_INVALID, 'Still image delivery options cannot be combined with resumeJobId; resume with the recorded job selection instead.')
+          if (args.useShotCameras === true) throw new BlenderError(
+            BlenderErrorCode.SCENE_SPEC_INVALID, 'Still image delivery cannot be combined with useShotCameras; specify a single cameraId and one frame.')
+          if (Array.isArray(args.frames) && (args.frames.length !== 1 || !Number.isSafeInteger(args.frames[0]))) throw new BlenderError(
+            BlenderErrorCode.RENDER_RANGE_INVALID, 'A still image delivery requires exactly one integer frame; nothing was started.')
+          if (args.frameStart !== undefined && args.frameEnd !== undefined
+            && (!Number.isSafeInteger(args.frameStart) || !Number.isSafeInteger(args.frameEnd) || args.frameStart !== args.frameEnd)) throw new BlenderError(
+            BlenderErrorCode.RENDER_RANGE_INVALID, 'A still image delivery requires frameStart and frameEnd to name the same single integer frame; nothing was started.')
+          if (Array.isArray(args.frames)
+            && ((args.frameStart !== undefined && args.frames[0] !== args.frameStart)
+              || (args.frameEnd !== undefined && args.frames[0] !== args.frameEnd))) throw new BlenderError(
+            BlenderErrorCode.RENDER_RANGE_INVALID, 'A still image delivery frames entry must match frameStart/frameEnd; nothing was started.')
+        }
         if (typeof args?.resumeJobId === 'string' && args.resumeJobId.length > 0) {
           const stale = hostPlaneIsCurrent(resolved.studio, ['resumeRenderJob', 'getJob'])
           if (stale !== null) return { ok: false, ...stale }
@@ -323,6 +464,14 @@ function finalRender(ctx) {
         const startMethod = args.useShotCameras === true ? 'startShotSequenceRender' : 'startFinalRender'
         const stale = hostPlaneIsCurrent(resolved.studio, [startMethod, 'listJobs', 'getJob'])
         if (stale !== null) return { ok: false, ...stale }
+        if (hasDeliveryKind || hasStillPreset) {
+          const requiredCaps = [
+            ...(hasDeliveryKind ? ['stillImageDeliverySupported'] : []),
+            ...(hasStillPreset ? ['stillDeliveryPresetSupported'] : []),
+          ]
+          const missingCaps = requireHostCapabilities(resolved.studio, requiredCaps, 'still image delivery')
+          if (missingCaps !== null) return { ok: false, ...missingCaps }
+        }
         if (typeof resolved.studio[startMethod] !== 'function') throw new BlenderError(
           BlenderErrorCode.RUNTIME_UNAVAILABLE,
           'The running Host does not support explicit shot-camera rendering. Upgrade/restart the profile; no single-camera fallback was started.')
@@ -337,6 +486,8 @@ function finalRender(ctx) {
           cameraId: args.cameraId,
           profileName: args.profileName,
           samples: args.samples,
+          deliveryKind: args.deliveryKind,
+          stillPreset: args.stillPreset,
         }
 
         let started
@@ -405,18 +556,26 @@ function finalRender(ctx) {
           )
         }
         const { data, canonicalWarnings } = started
+        const isStill = args.deliveryKind === 'still'
         return {
           ok: true,
           text: renderSuccess(
-            `Delivery render started: ${data.jobId} (${data.frames} frame(s), ${data.frameStart}..${data.frameEnd}).`,
+            isStill
+              ? `Still delivery render started: ${data.jobId} (${data.frames} frame(s), frame ${data.frameStart}).`
+              : `Delivery render started: ${data.jobId} (${data.frames} frame(s), ${data.frameStart}..${data.frameEnd}).`,
             data,
             {
-              notes: [
-                'This call has already returned; the frames are rendering in the background.',
-                `Next: blender_job_status {projectId: "${data.projectId}", jobId: "${data.jobId}"} to watch it.`,
-                `If it is interrupted: blender_final_render {projectId: "${data.projectId}", resumeJobId: "${data.jobId}"} ` +
-                  'renders only the frames that are still missing.',
-              ],
+              notes: isStill
+                ? [
+                  'This call has already returned; the still image is rendering and will be verified in the background.',
+                  `Next: blender_job_status {projectId: "${data.projectId}", jobId: "${data.jobId}"} and confirm delivery.kind:"still" and delivery.verified:true before composing posters.`,
+                ]
+                : [
+                  'This call has already returned; the frames are rendering in the background.',
+                  `Next: blender_job_status {projectId: "${data.projectId}", jobId: "${data.jobId}"} to watch it.`,
+                  `If it is interrupted: blender_final_render {projectId: "${data.projectId}", resumeJobId: "${data.jobId}"} ` +
+                    'renders only the frames that are still missing.',
+                ],
               warnings: [...(data.warnings ?? []), ...canonicalWarnings],
             },
           ),
@@ -430,7 +589,9 @@ function finalRender(ctx) {
       card: 'generic',
       title: args?.resumeJobId !== undefined
         ? `Resume delivery render ${args.resumeJobId}`
-        : `Render delivery for "${args?.projectId ?? ''}"`,
+        : args?.deliveryKind === 'still'
+          ? `Render still for "${args?.projectId ?? ''}"`
+          : `Render delivery for "${args?.projectId ?? ''}"`,
       kind: 'edit',
     }),
   })
@@ -483,6 +644,7 @@ async function attachComposedPoster(ctx, exec, resolved, value, data) {
       exec?.signal,
     )
     cancelled()
+    const hasValidSpecDigest = typeof poster.specDigest === 'string' && SHA256_RE.test(poster.specDigest)
     return await imageForCallingModel(ctx, exec, {
       ...value,
       image: attached.image,
@@ -491,6 +653,7 @@ async function attachComposedPoster(ctx, exec, resolved, value, data) {
         projectId: data.projectId,
         revision: data.revision,
         posterId: poster.posterId,
+        ...(hasValidSpecDigest ? { specDigest: poster.specDigest } : {}),
         path,
         sha256: sha,
         bytes,
@@ -524,7 +687,15 @@ function posterCompose(ctx) {
       'theme colors, and safe margin guides. Source images resolve automatically from the named renderJobId, ' +
       'cameraId preview, explicit project-relative sourcePath, or the latest saved preview/render on the revision. ' +
       'The poster PNG and PosterSpec manifest are saved durably under revisions/<revision>/posters/ and the composed ' +
-      'PNG is attached so you can inspect typography contrast and layout before delivering.',
+      'PNG is attached so you can inspect typography contrast and layout before delivering. ' +
+      'For selected-poster editable ZIP delivery, pass an explicit verified still renderJobId and frame (not cameraId alone, ' +
+      'which may resolve to a preview). When producing multiple aspect ratios from shared copy, invoke this tool once per poster ' +
+      'changing only sizePreset (and posterId); if one fails, retry only the failed item and never export an incomplete set. ' +
+      'To revise a poster without losing earlier versions (save-as), prefer a new posterId; reuse an existing posterId only ' +
+      'when intentionally overwriting it (older single-poster download links for that ID may then return POSTER_NOT_FOUND, while ' +
+      'previously exported ZIPs stay intact). Record each receipt\'s {posterId, specDigest, sha256} for ' +
+      'blender_export.editable.posterSelection — do NOT substitute the revision-level posterDigest for specDigest, and do NOT ' +
+      'guess a posterId from its headline when a receipt is missing (ask the user to re-select in the workbench).',
     parameters: {
       projectId: { type: 'string', required: true, description: 'The project whose saved 3D render supplies the poster artwork.' },
       revision: { type: 'string', description: 'Saved revision id (defaults to the project current revision).' },
@@ -532,7 +703,12 @@ function posterCompose(ctx) {
       cameraId: { type: 'string', description: 'Optional camera id to choose a saved preview or camera still.' },
       frame: { type: 'integer', description: 'Optional frame number within a render job or preview (0 to 1000000).' },
       sourcePath: { type: 'string', description: 'Optional project-relative PNG path inside the revision.' },
-      posterId: { type: 'string', description: 'Optional stable identifier for updating or versioning a poster file.' },
+      posterId: {
+        type: 'string',
+        description:
+          'Optional stable identifier. Prefer a new unused ID when saving a revision (save-as) so earlier posters stay intact; ' +
+          'reuse an existing ID only to overwrite it (older single-poster download links may return POSTER_NOT_FOUND).',
+      },
       template: {
         type: 'string',
         enum: [...POSTER_TEMPLATES],
@@ -621,12 +797,35 @@ function posterCompose(ctx) {
           resolved.studio.composePoster(request, { signal: exec?.signal }),
           warning,
         )
+        const poster = data?.poster
+        const specDigest = poster?.specDigest
+        const hasValidSpecDigest = typeof specDigest === 'string' && SHA256_RE.test(specDigest)
+        const hasValidSha = typeof poster?.sha256 === 'string' && SHA256_RE.test(poster.sha256)
+        const composeNotes = []
+        if (poster?.posterId) composeNotes.push(`posterId: ${poster.posterId}`)
+        if (hasValidSpecDigest) {
+          composeNotes.push(`specDigest: ${specDigest}`)
+        } else if (specDigest !== undefined) {
+          composeNotes.push('warning: Host returned an invalid specDigest; do not pass this receipt to editable.posterSelection.')
+        } else {
+          composeNotes.push('note: Host did not return a per-poster specDigest; upgrade and restart the profile before using editable.posterSelection. Do not substitute posterDigest.')
+        }
+        if (hasValidSha) composeNotes.push(`sha256: ${poster.sha256}`)
+        const source = poster?.source
+        if (source?.kind === 'render-frame') {
+          composeNotes.push(`source: render-frame ${source.renderJobId ?? '?'} frame ${source.frame ?? '?'}${source.cameraId ? ` (camera ${source.cameraId})` : ''}`)
+        } else if (source?.kind) {
+          composeNotes.push(`source: ${source.kind}${source.path ? ` (${source.path})` : ''} — editable.posterSelection requires a verified still render-frame (deliveryKind:"still").`)
+        }
+        if (hasValidSpecDigest && hasValidSha && poster?.posterId) {
+          composeNotes.push(`selection triple: ${JSON.stringify({ posterId: poster.posterId, specDigest, sha256: poster.sha256 })}`)
+        }
         const base = {
           ok: true,
           text: renderSuccess(
-            `Composed ${data.poster?.sizePreset ?? 'poster'} (${data.poster?.width ?? '?'}×${data.poster?.height ?? '?'}) for ${data.projectId} @ ${data.revision}.`,
+            `Composed ${poster?.sizePreset ?? 'poster'} (${poster?.width ?? '?'}×${poster?.height ?? '?'}) for ${data.projectId} @ ${data.revision}.`,
             data,
-            { warnings: canonicalWarnings },
+            { notes: composeNotes, warnings: canonicalWarnings },
           ),
           data,
         }
@@ -644,16 +843,217 @@ function posterCompose(ctx) {
   })
 }
 
-function editableSnapshotResult(status) {
+function invalidSnapshotReceipt(status, expected, problems) {
+  const detail = {
+    projectId: status?.projectId ?? expected?.expectedProjectId ?? null,
+    revision: status?.revision ?? expected?.expectedRevision ?? null,
+    exportId: status?.exportId ?? expected?.expectedExportId ?? null,
+    state: status?.state ?? null,
+    problems,
+  }
+  const message =
+    'The Host returned an incomplete or mismatched editable snapshot receipt for a selected-poster request; ' +
+    'no download link was surfaced.'
+  return {
+    ok: false,
+    text: [
+      'DeepBlend call failed.',
+      'errorCode: SNAPSHOT_METADATA_INVALID',
+      `message:   ${message}`,
+      `problems:  ${problems.join('; ')}`,
+      'fix:       upgrade/restart the DSH profile if the Host dropped selection fields, and do not fall back to includePosters.',
+      `detail:    ${JSON.stringify(detail)}`,
+    ].join('\n'),
+    data: {
+      ok: false,
+      errorCode: 'SNAPSHOT_METADATA_INVALID',
+      message,
+      detail,
+    },
+  }
+}
+
+function validateSelectedPosterReceipt(status, expected = {}) {
+  const problems = []
+  if (!isPlainObject(status)) return { problems: ['snapshot status must be an object'], selection: null }
+  if (expected.expectedProjectId !== undefined && status.projectId !== expected.expectedProjectId) {
+    problems.push(`projectId mismatch (expected ${expected.expectedProjectId}, got ${String(status.projectId)})`)
+  }
+  if (expected.expectedExportId !== undefined && status.exportId !== expected.expectedExportId) {
+    problems.push(`exportId mismatch (expected ${expected.expectedExportId}, got ${String(status.exportId)})`)
+  }
+  if (expected.expectedRevision !== undefined && status.revision !== expected.expectedRevision) {
+    problems.push(`revision mismatch (expected ${expected.expectedRevision}, got ${String(status.revision)})`)
+  }
+  if (typeof status.exportId !== 'string' || !EXPORT_ID_RE.test(status.exportId)) {
+    problems.push('missing or invalid exportId')
+  }
+  if (typeof status.projectId !== 'string' || status.projectId.length === 0) {
+    problems.push('missing or invalid projectId')
+  }
+  if (!isSavedRevisionId(status.revision)) {
+    problems.push('missing or invalid revision')
+  }
+  if (status.includePosters === true) {
+    problems.push('includePosters must not be true for a selected-poster snapshot')
+  }
+  let selection = null
+  if (!Object.hasOwn(status, 'posterSelection')) {
+    problems.push('missing posterSelection')
+  } else {
+    try {
+      selection = validateToolPosterSelection(status.posterSelection)
+      if (JSON.stringify(status.posterSelection) !== JSON.stringify(selection)) {
+        problems.push('posterSelection is not normalized in sorted posterId order')
+      }
+      if (expected.expectedSelection !== undefined
+        && JSON.stringify(selection) !== JSON.stringify(expected.expectedSelection)) {
+        problems.push('posterSelection does not match the confirmed selection')
+      }
+    } catch (cause) {
+      problems.push(`invalid posterSelection: ${cause?.message ?? String(cause)}`)
+    }
+  }
+  if (typeof status.posterSelectionDigest !== 'string' || !SHA256_RE.test(status.posterSelectionDigest)) {
+    problems.push('missing or invalid posterSelectionDigest')
+  } else if (selection !== null && typeof status.projectId === 'string' && status.projectId.length > 0 && isSavedRevisionId(status.revision)) {
+    const expectedDigest = expectedPosterSelectionDigest(status.projectId, status.revision, selection)
+    if (status.posterSelectionDigest !== expectedDigest) {
+      problems.push('posterSelectionDigest does not match projectId, revision and posterSelection')
+    }
+  }
+  if (status.state === 'ready') {
+    if (!Array.isArray(status.includedPosters)) {
+      problems.push('ready receipt is missing includedPosters')
+    } else if (selection !== null) {
+      if (status.includedPosters.length !== selection.length) {
+        problems.push(`includedPosters count mismatch (expected ${selection.length}, got ${status.includedPosters.length})`)
+      } else {
+        for (let index = 0; index < selection.length; index++) {
+          const wanted = selection[index]
+          const item = status.includedPosters[index]
+          if (!isPlainObject(item)
+            || item.posterId !== wanted.posterId
+            || item.specDigest !== wanted.specDigest
+            || item.sha256 !== wanted.sha256
+            || typeof item.headline !== 'string' || item.headline.length === 0
+            || typeof item.sizePreset !== 'string' || item.sizePreset.length === 0
+            || !Number.isSafeInteger(item.width) || item.width <= 0
+            || !Number.isSafeInteger(item.height) || item.height <= 0
+            || typeof item.renderJobId !== 'string' || item.renderJobId.length === 0
+            || !Number.isSafeInteger(item.frame) || item.frame < 1) {
+            problems.push(`includedPosters[${index}] does not match the confirmed poster "${wanted.posterId}"`)
+          }
+        }
+      }
+    }
+    if (!isPlainObject(status.archive) || !SHA256_RE.test(status.archive.sha256 ?? '')
+      || !Number.isSafeInteger(status.archive.bytes) || status.archive.bytes < 1) {
+      problems.push('ready receipt is missing valid archive.sha256 or archive.bytes')
+    }
+    if (typeof status.downloadUrl !== 'string' || status.downloadUrl.length === 0) {
+      problems.push('ready receipt is missing downloadUrl')
+    }
+  }
+  return { problems, selection }
+}
+
+function editableSnapshotProgressLine(status) {
+  const parts = [status.phase ?? 'preparing']
+  if (Number.isSafeInteger(status.writtenBytes) && status.writtenBytes >= 0) {
+    parts.push(
+      Number.isSafeInteger(status.totalBytes) && status.totalBytes > 0
+        ? `${status.writtenBytes}/${status.totalBytes} bytes written`
+        : `${status.writtenBytes} bytes written`,
+    )
+  }
+  if (Number.isSafeInteger(status.verifiedBytes) && status.verifiedBytes >= 0) {
+    parts.push(`${status.verifiedBytes} bytes verified`)
+  }
+  return `progress: ${parts.join(', ')}`
+}
+
+function editableSnapshotResult(status, expected = {}) {
+  const isSelected = expected.expectedSelection !== undefined
+    || (isPlainObject(status) && (
+      Object.hasOwn(status, 'posterSelection')
+      || Object.hasOwn(status, 'posterSelectionDigest')
+      || Object.hasOwn(status, 'includedPosters')
+    ))
+  if (isSelected) {
+    const { problems, selection } = validateSelectedPosterReceipt(status, expected)
+    if (problems.length > 0) return invalidSnapshotReceipt(status, expected, problems)
+    const subject = `${status.projectId} @ ${status.revision}`
+    switch (status.state) {
+      case 'ready':
+        return {
+          ok: true,
+          text: renderSuccess(`Editable ZIP ready for ${subject}.`, status, {
+            notes: [
+              `exportId: ${status.exportId}`,
+              `posterSelectionDigest: ${status.posterSelectionDigest}`,
+              `archive: ${status.archive.bytes} bytes, sha256 ${status.archive.sha256}`,
+              `included posters (${status.includedPosters.length}):`,
+              ...status.includedPosters.map(item =>
+                `  - ${item.posterId} "${item.headline}" (${item.sizePreset}, ${item.width}x${item.height}, job ${item.renderJobId} frame ${item.frame}, specDigest ${item.specDigest}, sha256 ${item.sha256})`),
+              `[Download editable ZIP](${status.downloadUrl}) in the signed-in DeepSeek Harness browser.`,
+            ],
+          }),
+          data: status,
+        }
+      case 'preparing': {
+        const sanitized = { ...status }
+        delete sanitized.downloadUrl
+        delete sanitized.archive
+        delete sanitized.includedPosters
+        return {
+          ok: true,
+          text: renderSuccess(`Preparing an editable ZIP for ${subject}.`, sanitized, {
+            notes: [
+              `exportId: ${status.exportId}`,
+              editableSnapshotProgressLine(status),
+              `selected posters (${selection.length}): ${selection.map(item => item.posterId).join(', ')}`,
+              'Check blender_job_status with the returned exportId before offering a download.',
+            ],
+          }),
+          data: sanitized,
+        }
+      }
+      default: {
+        const sanitized = { ...status }
+        delete sanitized.downloadUrl
+        delete sanitized.archive
+        delete sanitized.includedPosters
+        const notes = [`exportId: ${status.exportId}`]
+        if (isPlainObject(status.error)) {
+          if (status.error.code) notes.push(`errorCode: ${status.error.code}`)
+          if (status.error.message) notes.push(`message: ${status.error.message}`)
+        }
+        notes.push('No download link is available for this attempt. Any previously ready package remains retrievable via its original exportId.')
+        return {
+          ok: false,
+          text: renderSuccess(`Editable ZIP preparation ended with state ${status.state}.`, sanitized, { notes }),
+          data: sanitized,
+        }
+      }
+    }
+  }
   const subject = `${status.projectId} @ ${status.revision}`
   switch (status.state) {
-    case 'ready':
-      return { ok: true, text: renderSuccess(`Editable ZIP ready for ${subject}.`, status, {
-        notes: [`[Download editable ZIP](${status.downloadUrl}) in the signed-in DeepSeek Harness browser.`],
-      }), data: status }
+    case 'ready': {
+      const notes = []
+      if (status.includePosters === true) {
+        notes.push('All-posters mode includes older drafts in this revision whose historical source frames were not re-verified per poster.')
+      }
+      notes.push(`[Download editable ZIP](${status.downloadUrl}) in the signed-in DeepSeek Harness browser.`)
+      return { ok: true, text: renderSuccess(`Editable ZIP ready for ${subject}.`, status, { notes }), data: status }
+    }
     case 'preparing':
       return { ok: true, text: renderSuccess(`Preparing an editable ZIP for ${subject}.`, status, {
-        notes: ['Check blender_job_status with the returned exportId before offering a download.'],
+        notes: [
+          ...(status.phase !== undefined || status.writtenBytes !== undefined ? [editableSnapshotProgressLine(status)] : []),
+          'Check blender_job_status with the returned exportId before offering a download.',
+        ],
       }), data: status }
     default:
       return { ok: false, text: renderSuccess(`Editable ZIP preparation ended with state ${status.state}.`, status), data: status }
@@ -682,23 +1082,45 @@ function exportDelivery(ctx) {
       'than shipping a video whose duration or frame count disagrees with its own manifest. ' +
       'To deliver an editable Blender ZIP, pass editable instead of jobId. It binds the requested or current saved revision. ' +
       'Pass editable.includePreview to include the latest saved PNG from that revision, editable.cameraId to choose a saved camera, ' +
-      'or editable.includePosters to include composed posters stored for that revision. ' +
-      'No new render is started. Check blender_job_status with the returned exportId until the ZIP is ready.',
+      'editable.includePosters to include ALL composed posters stored for that revision (warning: includes older drafts whose historical source frames were not re-verified per poster), ' +
+      'or editable.posterSelection (with an explicit saved revision) to include ONLY 1–16 confirmed posters from their verified still-frame compose receipts. ' +
+      'Never combine posterSelection with includePosters (even false). Requires Host capability snapshotPosterSelectionSupported === true; if missing or invalid, never fall back to includePosters. ' +
+      'No new render is started. Check blender_job_status with the returned exportId until the ZIP is ready; previous ready packages remain retrievable by their own exportId.',
     parameters: {
       projectId: { type: 'string', required: true, description: 'The project to package.' },
       jobId: {
         type: 'string',
         description: 'The render job whose frames to encode. Defaults to the newest job with a complete frame set.',
       },
-      revision: { type: 'string', description: 'Restrict the video job search or select the editable ZIP revision.' },
+      revision: { type: 'string', description: 'Restrict the video job search or select the editable ZIP revision (required for editable.posterSelection).' },
       editable: {
         type: 'object',
         additionalProperties: false,
-        description: 'Prepare an editable Blender ZIP instead of encoding a video. An empty selection includes the saved project.',
+        description:
+          'Prepare an editable Blender ZIP instead of encoding a video. An empty selection includes the saved project. ' +
+          'Use posterSelection (1–16 distinct entries, explicit revision required) to deliver only confirmed posters; do not combine with includePosters (even false).',
         properties: {
           includePreview: { type: 'boolean', description: 'Include the latest saved PNG from the selected revision.' },
           cameraId: { type: 'string', description: 'Include the latest saved PNG from this camera on the selected revision.' },
-          includePosters: { type: 'boolean', description: 'Include composed posters saved for the selected revision.' },
+          includePosters: {
+            type: 'boolean',
+            description:
+              'Include ALL composed posters saved for the selected revision (including older drafts whose historical source frames were not re-verified per poster). Cannot be combined with posterSelection (even false).',
+          },
+          posterSelection: {
+            type: 'array',
+            description:
+              'Include ONLY the exact 1–16 distinct composed posters listed here. Requires an explicit revision and Host capability snapshotPosterSelectionSupported === true. Cannot be combined with includePosters (even false). Never falls back to includePosters.',
+            items: {
+              type: 'object',
+              additionalProperties: false,
+              properties: {
+                posterId: { type: 'string', required: true, description: 'Exact posterId from the compose receipt.' },
+                specDigest: { type: 'string', required: true, description: '64-character lowercase hex specDigest from the compose receipt (NOT revision-level posterDigest).' },
+                sha256: { type: 'string', required: true, description: '64-character lowercase hex PNG sha256 from the compose receipt.' },
+              },
+            },
+          },
         },
       },
     },
@@ -712,6 +1134,55 @@ function exportDelivery(ctx) {
         if (args?.editable !== undefined) {
           if (args.jobId !== undefined) {
             throw new BlenderError('SNAPSHOT_REQUEST_INVALID', 'Choose an editable ZIP or a video render job.')
+          }
+          if (!isPlainObject(args.editable)) {
+            throw new BlenderError('SNAPSHOT_REQUEST_INVALID', 'editable must be an object.')
+          }
+          const unknownKeys = Object.keys(args.editable).filter(key => !EDITABLE_OPTION_KEYS.includes(key))
+          if (unknownKeys.length > 0) {
+            throw new BlenderError('SNAPSHOT_REQUEST_INVALID', `Unknown editable option(s): ${unknownKeys.join(', ')}.`)
+          }
+          if (Object.hasOwn(args.editable, 'posterDigest')) {
+            throw new BlenderError(
+              'SNAPSHOT_REQUEST_INVALID',
+              'posterDigest is managed by the Host and is not accepted on blender_export.editable.',
+            )
+          }
+          const hasPosterSelection = Object.hasOwn(args.editable, 'posterSelection')
+          const hasIncludePosters = Object.hasOwn(args.editable, 'includePosters')
+          if (hasPosterSelection) {
+            if (hasIncludePosters) {
+              throw new BlenderError(
+                'SNAPSHOT_REQUEST_INVALID',
+                'posterSelection cannot be combined with includePosters (even false).',
+              )
+            }
+            requireSnapshotMethod(resolved.studio, 'exportAgentEditableSnapshot')
+            const missingCaps = requireHostCapabilities(
+              resolved.studio,
+              ['snapshotPosterSelectionSupported'],
+              'selected-poster editable ZIP export',
+            )
+            if (missingCaps !== null) return { ok: false, ...missingCaps }
+            if (typeof args.projectId !== 'string' || args.projectId.length === 0) {
+              throw new BlenderError('SNAPSHOT_REQUEST_INVALID', 'projectId is required for posterSelection.')
+            }
+            if (!isSavedRevisionId(args.revision)) {
+              throw new BlenderError('SNAPSHOT_REQUEST_INVALID', 'Select an explicit saved revision for posterSelection.')
+            }
+            const posterSelection = validateToolPosterSelection(args.editable.posterSelection)
+            const status = await resolved.studio.exportAgentEditableSnapshot(definedFields({
+              projectId: args.projectId,
+              revision: args.revision,
+              includePreview: args.editable.includePreview,
+              cameraId: args.editable.cameraId,
+              posterSelection,
+            }))
+            return editableSnapshotResult(status, {
+              expectedProjectId: args.projectId,
+              expectedRevision: args.revision,
+              expectedSelection: posterSelection,
+            })
           }
           requireSnapshotMethod(resolved.studio, 'exportAgentEditableSnapshot')
           return editableSnapshotResult(await resolved.studio.exportAgentEditableSnapshot(definedFields({
@@ -793,7 +1264,10 @@ function jobStatus(ctx) {
           requireSnapshotMethod(resolved.studio, 'getEditableSnapshot')
           return editableSnapshotResult(await resolved.studio.getEditableSnapshot({
             projectId: args.projectId, exportId: args.exportId,
-          }))
+          }), {
+            expectedProjectId: args.projectId,
+            expectedExportId: args.exportId,
+          })
         }
         if (typeof args?.jobId === 'string' && args.jobId.length > 0) {
           const stale = hostPlaneIsCurrent(resolved.studio, ['getJob'])
