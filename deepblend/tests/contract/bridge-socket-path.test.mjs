@@ -17,6 +17,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readdirSync,
+  realpathSync,
   rmSync,
   statSync,
   symlinkSync,
@@ -283,13 +284,18 @@ test('byte-length shortening handles multibyte UTF-8, emoji, canonicalization, N
     const nfcPath = join(nfcDir, 'derived.sock')
     const nfdPath = join(base, 'cafe\u0301-' + '长'.repeat(24), 'derived.sock')
 
-    // Canonicalization: /tmp/... vs /private/tmp/... vs redundant /./ and /../
+    // Canonicalization: real symlink directory alias, /tmp vs /private/tmp (only when aliased), and /../
     const rawLong = padPathToBytes(base, 'derived.sock', 118)
+    const rawParent = dirname(rawLong)
+    mkdirSync(rawParent, { recursive: true })
+    const aliasDir = join(base, 'alias-' + 'a'.repeat(90))
+    symlinkSync(rawParent, aliasDir)
+    const aliasedLong = join(aliasDir, 'derived.sock')
     const privateLong = rawLong.replace(/^\/tmp\//, '/private/tmp/')
-    const dottedLong = join(dirname(rawLong), 'skip', '..', 'derived.sock')
+    const dottedLong = join(rawParent, 'skip', '..', 'derived.sock')
     const relativeLong = resolve(rawLong)
 
-    const paths = [cjkPath, emojiPath, nfcPath, nfdPath, rawLong, privateLong, dottedLong, relativeLong]
+    const paths = [cjkPath, emojiPath, nfcPath, nfdPath, rawLong, aliasedLong, dottedLong, relativeLong, privateLong]
     const pyOut = loadBridgePython(`
 print(json.dumps([bridge.resolve_socket_path(p, platform="darwin") for p in data["paths"]]))
 `, { paths })
@@ -301,8 +307,13 @@ print(json.dumps([bridge.resolve_socket_path(p, platform="darwin") for p in data
       assert.ok(Buffer.byteLength(jsOut[i].resolvedPath, 'utf8') <= 103)
     }
 
-    assert.equal(jsOut[4].resolvedPath, jsOut[5].resolvedPath, '/tmp and /private/tmp must share one socket')
+    assert.equal(jsOut[4].resolvedPath, jsOut[5].resolvedPath, 'symlink directory alias must share one socket')
     assert.equal(jsOut[4].resolvedPath, jsOut[6].resolvedPath, 'dot-dot path must canonicalize to the same socket')
+    if (realpathSync('/tmp') === '/private/tmp') {
+      assert.equal(jsOut[4].resolvedPath, jsOut[8].resolvedPath, '/tmp and /private/tmp must share one socket on macOS')
+    } else {
+      assert.notEqual(jsOut[4].resolvedPath, jsOut[8].resolvedPath, 'distinct /tmp and /private/tmp must stay isolated on this OS')
+    }
 
     // NUL byte rejected on both sides.
     assert.throws(() => resolveBridgeSocketPath('/tmp/bad\0.sock'), BlenderError)
