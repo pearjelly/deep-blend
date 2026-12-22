@@ -53,21 +53,19 @@ function check(name, ok, detail) {
 }
 
 async function openSettings(page) {
-  const direct = await page.evaluate(`Boolean(document.querySelector('button[aria-label="设置"]'))`)
+  const direct = await page.evaluate(`Boolean(document.querySelector('button[aria-label="设置"], button[aria-label="Settings"]'))`)
   if (!direct) {
+    await page.waitFor(`document.querySelector('button[aria-label="账号菜单"], button[aria-label="Account menu"]') !== null`, 15000)
+    await page.click('button[aria-label="账号菜单"], button[aria-label="Account menu"]')
+    await page.waitFor(`[...document.querySelectorAll('[role=menuitem]')].some(b => /^(设置|Settings)/.test(b.textContent.trim()))`, 15000)
     await page.evaluate(`(() => {
-      const button = [...document.querySelectorAll('button')].find(b => b.textContent.trim() === '更多')
-      if (!button) throw Error('Settings menu trigger not found')
-      button.setAttribute('data-db-test-more', '')
+      const item = [...document.querySelectorAll('[role=menuitem]')].find(b => /^(设置|Settings)/.test(b.textContent.trim()))
+      if (!item) throw Error('Settings action not found')
+      item.click()
     })()`)
-    await page.click('[data-db-test-more]')
-    await page.waitFor(`[...document.querySelectorAll('[role=menuitem]')].some(b => b.textContent.trim().startsWith('设置'))`, 15000)
+  } else {
+    await page.click('button[aria-label="设置"], button[aria-label="Settings"]')
   }
-  await page.evaluate(`(() => {
-    const button = document.querySelector('button[aria-label="设置"]') || [...document.querySelectorAll('[role=menuitem]')].find(b => b.textContent.trim().startsWith('设置'))
-    if (!button) throw Error('Settings action not found')
-    button.click()
-  })()`)
   await page.waitFor(`[...document.querySelectorAll('button')].filter(b => b.textContent.trim() === 'Blender').length >= 2`, 15000)
 }
 
