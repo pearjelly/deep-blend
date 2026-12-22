@@ -4960,36 +4960,43 @@ export default class BlenderStudio extends Service {
     // reported, never silent: a caller that asked for a background job and got an
     // unprojected one must be able to see why.
     if (jobs !== null) {
-      live.done = new Promise((resolveDone) => { live.settle = resolveDone })
+      live.jobHandle = null
+      live.jobSettled = false
+      live.done = new Promise((resolveDone) => {
+        live.settle = (outcome) => {
+          if (live.jobSettled) return
+          live.jobSettled = true
+          resolveDone(outcome)
+        }
+      })
       try {
         live.dshJobId = jobs.start({
           kind: 'blender-render',
           label: `render ${projectId}/${record.revisionId} frames ${record.frameStart}..${record.frameEnd}`,
-          run: () => ({
-            cancel: (reason) => {
-              if (live.cancelled) return
-              live.cancelled = true
-              live.cancelReason = typeof reason === 'string' && reason.length > 0 ? reason : 'cancelled'
-              this._deliveriesInFlight.get(`${projectId}/${jobId}`)?.controller.abort(live.cancelReason)
-              try {
-                live.handle?.terminate()
-              } catch {
-                /* the settle path records what happened */
-              }
-            },
-            done: live.done,
-            readOutput: () => {
-              const text = live.output
-              live.output = ''
-              return text
-            },
-          }),
+          run: (handle) => {
+            live.jobHandle = handle ?? null
+            return {
+              cancel: (reason) => {
+                if (live.cancelled) return
+                live.cancelled = true
+                live.cancelReason = typeof reason === 'string' && reason.length > 0 ? reason : 'cancelled'
+                this._deliveriesInFlight.get(`${projectId}/${jobId}`)?.controller.abort(live.cancelReason)
+                try {
+                  live.handle?.terminate()
+                } catch {
+                  /* the settle path records what happened */
+                }
+              },
+              done: live.done,
+            }
+          },
         })
         next = this.renderJobs.write({ ...next, dshJobId: live.dshJobId }, { previous: next })
       } catch (cause) {
         // jobs.start may already have handed its registry our done promise. A
         // later record write failure must keep that promise reachable for cleanup.
         if (live.dshJobId !== null) throw cause
+        live.jobHandle = null
         live.settle?.({ status: 'failed', detail: String(cause) })
         live.settle = null
         live.done = null
@@ -5064,7 +5071,7 @@ export default class BlenderStudio extends Service {
   _launchDelivery({ record, ledger }) {
     const { projectId, jobId } = record
     const live = { jobId, cancelled: false, cancelReason: null, handle: null, dshJobId: null,
-      output: '', settle: null, done: null, lifecycleDone: null }
+      jobHandle: null, jobSettled: false, output: '', settle: null, done: null, lifecycleDone: null }
     let next = this.renderJobs.write({
       ...record, status: 'running', pid: null, processGroupId: null, dshJobId: null,
       completedFrames: ledger.present.map(entry => entry.frame), missingFrames: [], corruptFrames: [],
@@ -5119,6 +5126,8 @@ export default class BlenderStudio extends Service {
       handle: null,
       run: null,
       dshJobId: null,
+      jobHandle: null,
+      jobSettled: false,
       output: '',
       verified: new Set(record.completedFrames ?? []),
       // Filled in below, from the profile actually being applied. Taking it from
@@ -5572,10 +5581,26 @@ export default class BlenderStudio extends Service {
         estimatedRemainingMs: estimate.estimatedRemainingMs,
       }
       this.renderJobs.write(next, { previous: latest })
+      if (!live.jobSettled && typeof live.jobHandle?.updateProgress === 'function') {
+        try {
+          live.jobHandle.updateProgress(`${completed.length}/${expectedCount}`)
+        } catch (cause) {
+          this.ctx.logger?.warn(`${LOG_SCOPE}: job progress update for ${jobId} failed: ${String(cause)}`)
+        }
+      }
     }
   }
 
   _appendOutput(live, text) {
+    if (typeof text !== 'string' || text.length === 0 || live.jobSettled) return
+    if (live.jobHandle !== null && live.jobHandle !== undefined && typeof live.jobHandle.append === 'function') {
+      try {
+        live.jobHandle.append(text, { channel: 'stdout' })
+      } catch (cause) {
+        this.ctx.logger?.warn(`${LOG_SCOPE}: job output append for ${live.jobId} failed: ${String(cause)}`)
+      }
+      return
+    }
     live.output += text
     // Bounded: a 450-frame render produces one line per frame, and an unbounded
     // buffer in a process that lives for hours is a leak with a friendly name.
