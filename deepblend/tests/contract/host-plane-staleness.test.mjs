@@ -35,7 +35,7 @@
  * Run all:        `node deepblend/tests/run.mjs`
  */
 
-import { HOST_API_VERSION } from '@deepblend/dsh-blender-contracts'
+import { HOST_API_VERSION, sha256Canonical } from '@deepblend/dsh-blender-contracts'
 
 import { composeToolPlane } from '../lib/tool-plane-harness.mjs'
 
@@ -188,6 +188,272 @@ for (const version of [undefined, 5, Number.NaN, '6']) {
   }
   const legacy = await execute({ projectId: 'p', useShotCameras: false })
   check('false preserves the established single-camera tool route', legacy.value?.ok === true && legacyCalls === 1 && shotCalls === 1)
+}
+
+// ---------------------------------------------------------------------------
+// Still image delivery capability checks and request validation
+// ---------------------------------------------------------------------------
+{
+  let startCalls = 0
+  let shotCalls = 0
+  let lastRequest = null
+  const host = {
+    ...olderStudio(),
+    hostApiVersion: () => HOST_API_VERSION,
+    startFinalRender: async request => {
+      startCalls++
+      lastRequest = request
+      return {
+        jobId: 'render-0002',
+        projectId: request.projectId,
+        revision: request.revision ?? 'r0002',
+        frameStart: request.frameStart ?? 1,
+        frameEnd: request.frameEnd ?? 1,
+        frames: 1,
+        warnings: [],
+      }
+    },
+    startShotSequenceRender: async () => {
+      shotCalls++
+      return { jobId: 'render-shot', projectId: 'p', frames: 1, frameStart: 1, frameEnd: 1, warnings: [] }
+    },
+  }
+  const plane = await composeToolPlane({ studio: host, label: 'still-capability-gate', expectAtLeast: 21 })
+  const run = args => plane.tools.execute({ name: 'blender_final_render', arguments: args })
+
+  const noStillCap = await run({
+    projectId: 'lamp-dsh', revision: 'r0002', cameraId: 'hero',
+    frameStart: 1, frameEnd: 1, deliveryKind: 'still',
+  })
+  check('still delivery rejects Host without stillImageDeliverySupported with zero calls',
+    noStillCap.value?.ok === false && noStillCap.value?.data?.errorCode === 'BLENDER_RUNTIME_UNAVAILABLE'
+    && noStillCap.value?.data?.detail?.missingCapabilities?.includes('stillImageDeliverySupported')
+    && startCalls === 0 && shotCalls === 0, noStillCap.value?.data)
+
+  host.stillImageDeliverySupported = true
+  host.stillDeliveryPresetSupported = false
+  const noPresetCap = await run({
+    projectId: 'lamp-dsh', revision: 'r0002', cameraId: 'hero',
+    frameStart: 1, frameEnd: 1, deliveryKind: 'still', stillPreset: 'still-2560x1440',
+  })
+  check('still preset rejects Host with stillDeliveryPresetSupported=false and zero calls',
+    noPresetCap.value?.ok === false && noPresetCap.value?.data?.errorCode === 'BLENDER_RUNTIME_UNAVAILABLE'
+    && noPresetCap.value?.data?.detail?.missingCapabilities?.includes('stillDeliveryPresetSupported')
+    && startCalls === 0 && shotCalls === 0, noPresetCap.value?.data)
+
+  host.stillDeliveryPresetSupported = true
+  const validStill = await run({
+    projectId: 'lamp-dsh', revision: 'r0002', cameraId: 'hero',
+    frameStart: 1, frameEnd: 1, deliveryKind: 'still', stillPreset: 'still-2560x1440',
+  })
+  check('still delivery forwards deliveryKind and stillPreset when both capabilities are true',
+    validStill.value?.ok === true && startCalls === 1 && shotCalls === 0
+    && lastRequest?.deliveryKind === 'still' && lastRequest?.stillPreset === 'still-2560x1440'
+    && lastRequest?.cameraId === 'hero' && lastRequest?.revision === 'r0002'
+    && lastRequest?.frameStart === 1 && lastRequest?.frameEnd === 1
+    && /delivery\.verified:true/.test(validStill.value?.text ?? ''), validStill.value?.data)
+
+  const legacyVideo = await run({ projectId: 'lamp-dsh', revision: 'r0002', frameStart: 1, frameEnd: 12 })
+  check('legacy video render omits deliveryKind and stillPreset',
+    legacyVideo.value?.ok === true && startCalls === 2
+    && !Object.hasOwn(lastRequest, 'deliveryKind') && !Object.hasOwn(lastRequest, 'stillPreset'), lastRequest)
+
+  const directExec = async args => {
+    try {
+      return await plane.registered.get('blender_final_render').execute(args, {})
+    } catch (error) {
+      return { ok: false, data: { errorCode: error?.code ?? 'THROWN', message: error?.message ?? String(error) } }
+    }
+  }
+  const invalidStillCases = [
+    ['multi-frame range', { projectId: 'lamp-dsh', frameStart: 1, frameEnd: 2, deliveryKind: 'still' }, 'RENDER_RANGE_INVALID'],
+    ['multi-frame array', { projectId: 'lamp-dsh', frames: [1, 2], deliveryKind: 'still' }, 'RENDER_RANGE_INVALID'],
+    ['empty frames array', { projectId: 'lamp-dsh', frames: [], deliveryKind: 'still' }, 'RENDER_RANGE_INVALID'],
+    ['mismatched frames and range', { projectId: 'lamp-dsh', frameStart: 1, frameEnd: 1, frames: [2], deliveryKind: 'still' }, 'RENDER_RANGE_INVALID'],
+    ['unknown deliveryKind', { projectId: 'lamp-dsh', frameStart: 1, frameEnd: 1, deliveryKind: 'video' }, 'INVALID_ARGS'],
+    ['unknown stillPreset', { projectId: 'lamp-dsh', frameStart: 1, frameEnd: 1, deliveryKind: 'still', stillPreset: 'still-8k' }, 'INVALID_ARGS'],
+    ['mixed with useShotCameras', { projectId: 'lamp-dsh', frameStart: 1, frameEnd: 1, deliveryKind: 'still', useShotCameras: true }, 'SCENE_SPEC_INVALID'],
+    ['mixed with resumeJobId', { projectId: 'lamp-dsh', resumeJobId: 'render-0001', stillPreset: 'still-2560x1440' }, 'SCENE_SPEC_INVALID'],
+  ]
+  for (const [label, args, code] of invalidStillCases) {
+    const refused = await directExec(args)
+    check(`still validation rejects ${label} before calling Host`,
+      refused.ok === false && refused.data?.errorCode === code && startCalls === 2 && shotCalls === 0,
+      refused.data)
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Selected-poster snapshot capability gate, dropped fields, and legacy modes
+// ---------------------------------------------------------------------------
+{
+  const posterA = { posterId: 'v2', specDigest: '1'.repeat(64), sha256: '2'.repeat(64) }
+  const posterB = { posterId: 'w', specDigest: '3'.repeat(64), sha256: '4'.repeat(64) }
+  const sorted = [posterA, posterB]
+  const exportId = `snapshot-${'a'.repeat(40)}`
+  const expectedDigest = sha256Canonical({
+    mode: 'deepblend.snapshot-poster-selection/v1',
+    projectId: 'lamp-dsh',
+    revision: 'r0002',
+    posterSelection: sorted,
+  })
+  const fullIncluded = [
+    { posterId: 'v2', headline: '夜读', sizePreset: 'poster-3x4', width: 1800, height: 2400,
+      sha256: posterA.sha256, specDigest: posterA.specDigest, renderJobId: 'render-0002', frame: 1 },
+    { posterId: 'w', headline: '暖光', sizePreset: 'poster-16x9', width: 2560, height: 1440,
+      sha256: posterB.sha256, specDigest: posterB.specDigest, renderJobId: 'render-0002', frame: 1 },
+  ]
+  let exportAgentCalls = 0
+  let exportProjectCalls = 0
+  let statusCalls = 0
+  let nextExportResponse = null
+  let nextStatusResponse = null
+  let lastAgentRequest = null
+  const host = {
+    ...olderStudio(),
+    hostApiVersion: () => HOST_API_VERSION,
+    exportProject: async () => { exportProjectCalls++; return { verified: true, projectId: 'lamp-dsh', revision: 'r0002' } },
+    exportAgentEditableSnapshot: async request => {
+      exportAgentCalls++
+      lastAgentRequest = request
+      return nextExportResponse
+    },
+    getEditableSnapshot: async () => {
+      statusCalls++
+      return nextStatusResponse
+    },
+  }
+  const plane = await composeToolPlane({ studio: host, label: 'selected-poster-stale-host', expectAtLeast: 21 })
+  const runExport = args => plane.tools.execute({ name: 'blender_export', arguments: args })
+  const runStatus = args => plane.tools.execute({ name: 'blender_job_status', arguments: args })
+  const directExport = async args => {
+    try {
+      return await plane.registered.get('blender_export').execute(args, {})
+    } catch (error) {
+      return { ok: false, data: { errorCode: error?.code ?? 'THROWN', message: error?.message ?? String(error) } }
+    }
+  }
+
+  for (const flag of [undefined, false, 'true', 1]) {
+    if (flag === undefined) delete host.snapshotPosterSelectionSupported
+    else host.snapshotPosterSelectionSupported = flag
+    const refused = await runExport({
+      projectId: 'lamp-dsh',
+      revision: 'r0002',
+      editable: { posterSelection: [posterB, posterA] },
+    })
+    check(`posterSelection refuses Host with snapshotPosterSelectionSupported=${String(flag)} (zero fallback calls)`,
+      refused.value?.ok === false
+      && refused.value?.data?.errorCode === 'BLENDER_RUNTIME_UNAVAILABLE'
+      && exportAgentCalls === 0 && exportProjectCalls === 0,
+      refused.value?.data)
+  }
+
+  // Legacy no-poster and full-poster requests continue to work without snapshotPosterSelectionSupported.
+  delete host.snapshotPosterSelectionSupported
+  nextExportResponse = {
+    projectId: 'lamp-dsh', revision: 'r0002', exportId, state: 'ready',
+    downloadUrl: `/deepblend/projects/lamp-dsh/editable-snapshots/${exportId}/download`,
+  }
+  const legacyNoPoster = await runExport({ projectId: 'lamp-dsh', revision: 'r0002', editable: {} })
+  check('legacy no-poster editable export still works on Host without snapshotPosterSelectionSupported',
+    legacyNoPoster.value?.ok === true && exportAgentCalls === 1 && exportProjectCalls === 0
+    && !Object.hasOwn(lastAgentRequest, 'posterSelection') && !Object.hasOwn(lastAgentRequest, 'includePosters'))
+
+  nextExportResponse = {
+    projectId: 'lamp-dsh', revision: 'r0002', exportId, state: 'ready', includePosters: true,
+    downloadUrl: `/deepblend/projects/lamp-dsh/editable-snapshots/${exportId}/download`,
+  }
+  const legacyAll = await runExport({ projectId: 'lamp-dsh', revision: 'r0002', editable: { includePosters: true } })
+  check('legacy full-poster editable export still works and warns about unverified historical drafts',
+    legacyAll.value?.ok === true && exportAgentCalls === 2 && exportProjectCalls === 0
+    && lastAgentRequest?.includePosters === true
+    && /not re-verified per poster/.test(legacyAll.value?.text ?? ''))
+
+  // Missing exportAgentEditableSnapshot even when capability flag is true must fail closed.
+  const noMethodHost = { ...host, snapshotPosterSelectionSupported: true }
+  delete noMethodHost.exportAgentEditableSnapshot
+  const noMethodPlane = await composeToolPlane({ studio: noMethodHost, label: 'missing-snapshot-method', expectAtLeast: 21 })
+  const noMethodResult = await noMethodPlane.tools.execute({
+    name: 'blender_export',
+    arguments: { projectId: 'lamp-dsh', revision: 'r0002', editable: { posterSelection: sorted } },
+  })
+  check('posterSelection refuses Host missing exportAgentEditableSnapshot even when capability flag is true',
+    noMethodResult.value?.ok === false && noMethodResult.value?.data?.errorCode === 'BLENDER_RUNTIME_UNAVAILABLE'
+    && exportProjectCalls === 0)
+
+  // Now simulate a Host that claims support but drops/corrupts fields or mixes terminal states.
+  host.snapshotPosterSelectionSupported = true
+  const baselineCalls = exportAgentCalls
+  const badExportResponses = [
+    ['dropped posterSelection', { projectId: 'lamp-dsh', revision: 'r0002', exportId, state: 'preparing', posterSelectionDigest: expectedDigest }],
+    ['dropped posterSelectionDigest', { projectId: 'lamp-dsh', revision: 'r0002', exportId, state: 'preparing', posterSelection: sorted }],
+    ['flipped includePosters:true', { projectId: 'lamp-dsh', revision: 'r0002', exportId, state: 'ready', includePosters: true, posterSelection: sorted, posterSelectionDigest: expectedDigest, includedPosters: fullIncluded, archive: { bytes: 100, sha256: '5'.repeat(64) }, downloadUrl: '/dl' }],
+    ['wrong posterSelectionDigest', { projectId: 'lamp-dsh', revision: 'r0002', exportId, state: 'preparing', posterSelection: sorted, posterSelectionDigest: '9'.repeat(64) }],
+    ['ready missing includedPosters', { projectId: 'lamp-dsh', revision: 'r0002', exportId, state: 'ready', posterSelection: sorted, posterSelectionDigest: expectedDigest, archive: { bytes: 100, sha256: '5'.repeat(64) }, downloadUrl: '/dl' }],
+    ['ready wrong includedPosters specDigest', { projectId: 'lamp-dsh', revision: 'r0002', exportId, state: 'ready', posterSelection: sorted, posterSelectionDigest: expectedDigest, includedPosters: [{ ...fullIncluded[0], specDigest: '9'.repeat(64) }, fullIncluded[1]], archive: { bytes: 100, sha256: '5'.repeat(64) }, downloadUrl: '/dl' }],
+    ['ready missing archive sha256', { projectId: 'lamp-dsh', revision: 'r0002', exportId, state: 'ready', posterSelection: sorted, posterSelectionDigest: expectedDigest, includedPosters: fullIncluded, archive: { bytes: 100 }, downloadUrl: '/dl' }],
+    ['ready missing downloadUrl', { projectId: 'lamp-dsh', revision: 'r0002', exportId, state: 'ready', posterSelection: sorted, posterSelectionDigest: expectedDigest, includedPosters: fullIncluded, archive: { bytes: 100, sha256: '5'.repeat(64) } }],
+  ]
+  for (const [label, payload] of badExportResponses) {
+    nextExportResponse = payload
+    const out = await runExport({ projectId: 'lamp-dsh', revision: 'r0002', editable: { posterSelection: [posterB, posterA] } })
+    check(`blender_export rejects defective Host receipt (${label}) and hides download link`,
+      out.value?.ok === false && out.value?.data?.errorCode === 'SNAPSHOT_METADATA_INVALID'
+      && !/Download editable ZIP/.test(out.value?.text ?? ''), out.value?.data)
+  }
+
+  // Preparing hides stray downloadUrl; failed/cancelled report error without download link.
+  nextStatusResponse = {
+    projectId: 'lamp-dsh', revision: 'r0002', exportId, state: 'preparing', phase: 'archiving',
+    writtenBytes: 50, totalBytes: 100, verifiedBytes: 25,
+    posterSelection: sorted, posterSelectionDigest: expectedDigest,
+    downloadUrl: '/should-not-appear',
+  }
+  const prepPoll = await runStatus({ projectId: 'lamp-dsh', exportId })
+  check('blender_job_status preparing shows progress only and hides any stray download link',
+    prepPoll.value?.ok === true && /archiving/.test(prepPoll.value?.text ?? '')
+    && !/Download editable ZIP/.test(prepPoll.value?.text ?? '')
+    && !prepPoll.value?.text?.includes('/should-not-appear'), prepPoll.value?.text)
+
+  nextStatusResponse = {
+    projectId: 'lamp-dsh', revision: 'r0002', exportId, state: 'failed',
+    posterSelection: sorted, posterSelectionDigest: expectedDigest,
+    error: { code: 'SNAPSHOT_SOURCE_CHANGED', message: 'Selected poster changed on disk.' },
+  }
+  const failedPoll = await runStatus({ projectId: 'lamp-dsh', exportId })
+  check('blender_job_status failed surfaces errorCode and preserves guidance for old exportId',
+    failedPoll.value?.ok === false && /SNAPSHOT_SOURCE_CHANGED/.test(failedPoll.value?.text ?? '')
+    && !/Download editable ZIP/.test(failedPoll.value?.text ?? '')
+    && statusCalls === 2)
+
+  // Strict invalid inputs never call Host.
+  const callsBeforeInvalid = exportAgentCalls
+  const tooMany = Array.from({ length: 17 }, (_, i) => ({ posterId: `p${i}`, specDigest: '1'.repeat(64), sha256: '2'.repeat(64) }))
+  const invalidExports = [
+    ['missing revision', { projectId: 'lamp-dsh', editable: { posterSelection: [posterA] } }, ['SNAPSHOT_REQUEST_INVALID']],
+    ['empty posterSelection', { projectId: 'lamp-dsh', revision: 'r0002', editable: { posterSelection: [] } }, ['SNAPSHOT_REQUEST_INVALID']],
+    ['null posterSelection', { projectId: 'lamp-dsh', revision: 'r0002', editable: { posterSelection: null } }, ['INVALID_ARGS', 'SNAPSHOT_REQUEST_INVALID']],
+    ['explicit undefined posterSelection', { projectId: 'lamp-dsh', revision: 'r0002', editable: { posterSelection: undefined } }, ['INVALID_ARGS', 'SNAPSHOT_REQUEST_INVALID']],
+    ['17 posters', { projectId: 'lamp-dsh', revision: 'r0002', editable: { posterSelection: tooMany } }, ['SNAPSHOT_REQUEST_INVALID']],
+    ['duplicate posterId', { projectId: 'lamp-dsh', revision: 'r0002', editable: { posterSelection: [posterA, posterA] } }, ['SNAPSHOT_REQUEST_INVALID']],
+    ['reserved posterId', { projectId: 'lamp-dsh', revision: 'r0002', editable: { posterSelection: [{ ...posterA, posterId: 'con' }] } }, ['SNAPSHOT_REQUEST_INVALID']],
+    ['trailing dot posterId', { projectId: 'lamp-dsh', revision: 'r0002', editable: { posterSelection: [{ ...posterA, posterId: 'v2.' }] } }, ['SNAPSHOT_REQUEST_INVALID']],
+    ['extra forged field', { projectId: 'lamp-dsh', revision: 'r0002', editable: { posterSelection: [{ ...posterA, path: '../x.png' }] } }, ['INVALID_ARGS', 'SNAPSHOT_REQUEST_INVALID']],
+    ['mixed includePosters:false', { projectId: 'lamp-dsh', revision: 'r0002', editable: { posterSelection: [posterA], includePosters: false } }, ['SNAPSHOT_REQUEST_INVALID']],
+    ['mixed includePosters:true', { projectId: 'lamp-dsh', revision: 'r0002', editable: { posterSelection: [posterA], includePosters: true } }, ['SNAPSHOT_REQUEST_INVALID']],
+    ['posterDigest supplied', { projectId: 'lamp-dsh', revision: 'r0002', editable: { posterSelection: [posterA], posterDigest: 'a'.repeat(64) } }, ['INVALID_ARGS', 'SNAPSHOT_REQUEST_INVALID']],
+    ['jobId mixed with editable', { projectId: 'lamp-dsh', jobId: 'render-0001', revision: 'r0002', editable: { posterSelection: [posterA] } }, ['SNAPSHOT_REQUEST_INVALID']],
+  ]
+  for (const [label, args, expectedCodes] of invalidExports) {
+    const refused = await directExport(args)
+    check(`blender_export rejects invalid selection (${label}) with zero Host calls`,
+      refused.ok === false && expectedCodes.includes(refused.data?.errorCode)
+      && exportAgentCalls === callsBeforeInvalid && exportProjectCalls === 0,
+      refused.data)
+  }
+  check('defective Host receipt checks ran against the expected call count',
+    exportAgentCalls === baselineCalls + badExportResponses.length)
 }
 
 const passed = results.filter(entry => entry.ok).length
