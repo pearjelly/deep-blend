@@ -371,11 +371,9 @@ sessionActions: [get_capabilities, compile_scene]
 而这是**先看再退** ✓。所以**你不需要把这个路径写进配置** ✓；
 写了 `sessionSocket` 的话 ✓，**你写的那个永远优先** ✓。
 
-**一个平台限制要知道** ✓：Unix socket 路径有长度上限 ✓（macOS 上约 104 字节 ✓）。
-**工作区路径太深时** ✓，`<工作区>/.deepblend/bridge.sock` 可能超限 ✓，
-于是桥会拒绝（`AF_UNIX path too long` ✓），而产品**退回去自己起一个** ✓——
-**它照样能用** ✓，只是不会驱动你那个窗口 ✓。遇到这种情况 ✓，
-用一个浅一点的工作区路径 ✓，或者显式设一个短的 `DEEPBLEND_BRIDGE_SOCKET` ✓。
+**一个平台限制要知道** ✓：Unix socket 路径按**实际字节长度**受限 ✓（macOS / BSD 上为 `103` 字节，Linux / Windows `AF_UNIX` 上为 `107` 字节；中文、Emoji 等多字节字符会占更多字节）✓。
+路径未超限时，`<工作区>/.deepblend/bridge.sock` 与显式短路径保持原样不变 ✓。
+路径超限时，桥与产品会按当前用户、完整规范化路径的 SHA-256 哈希，自动映射到当前用户私有运行目录下的短 `.sock` 路径（Linux 优先使用安全校验通过的 `$XDG_RUNTIME_DIR/db`，其余 POSIX 使用 `/tmp/db-<uid>`，目录 `0700`、socket `0600`）✓，并在握手 `ready` 事件与报错详情中同时保留原请求路径与实际运行路径 ✓。若仍需固定物理路径，可显式设一个短的 `DEEPBLEND_BRIDGE_SOCKET` / `sessionSocket` ✓。
 
 **它通常自己就知道服务哪个工作区** ✓：如果你在这个 Blender 里**打开着这个产品写的 checkpoint** ✓
 （`<工作区>/.deepblend/projects/…/scene.blend` ✓），它从**那个路径**读出工作区 ✓，

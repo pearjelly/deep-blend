@@ -130,8 +130,9 @@ def main():
     # connection inside `ask` and then drew, so the panel reported "listening" and only said "attached"
     # when the serve thread had not yet noticed the close — the assertion was reading a race. Both
     # states are honest; holding the connection makes the one under test deterministic.
+    actual_socket = bridge._BRIDGE.socket_path
     connection = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-    connection.connect(socket_path)
+    connection.connect(actual_socket)
     connection.sendall((json.dumps({'protocolVersion': 'deepblend.blender/v1', 'jobId': 'panel-probe', 'action': 'get_capabilities'}) + '\n').encode('utf-8'))
     connection.settimeout(0.05)
     deadline = time.monotonic() + 30
@@ -153,7 +154,7 @@ def main():
 
     bridge.unregister()
     readings['afterUnregister'] = draw_panel()
-    readings['socketRemovedOnUnregister'] = not os.path.exists(socket_path)
+    readings['socketRemovedOnUnregister'] = not os.path.exists(actual_socket)
 
     print(json.dumps(readings))
     return 0
