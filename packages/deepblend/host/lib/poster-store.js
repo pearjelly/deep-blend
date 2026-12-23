@@ -293,7 +293,7 @@ export async function composeAndPersistPoster({ store, renderJobs, snapshots, st
       bytes: composed.bytes,
       downloadUrl,
     },
-    warnings: [],
+    warnings: composed.warnings ?? [],
   }
 }
 
