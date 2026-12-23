@@ -65,6 +65,7 @@ The robot uses the source asset’s static frame-1 pose; the film demonstrates t
   existing cameras and lights, or add an area fill light, directly in the workbench. Reuse camera settings and the light rig from a saved work and version, check the draft, then explicitly save.
 - **Judge the actual change.** Compare saved revisions, inspect a fixed camera and frame in
   beauty or clay mode, save reference images with your design goal, and compare saved renders side by side against reference photos.
+- **Deliver selected posters.** Save a new layout alongside the original. Include 1–16 posters based on verified stills from the same revision in an editable ZIP. Use the previous receipt to retrieve the earlier ZIP.
 - **Finish or pick up later.** Render PNG frames and an MP4, compose multi-size PNG posters in Poster Studio, inspect job progress, cancel work
   or resume missing frames. Completed frames can continue straight to encoding; delivery records
   retain frame sources and actual render settings.
