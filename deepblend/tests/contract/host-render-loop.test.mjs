@@ -251,34 +251,99 @@ async function fixture(plan) {
 // A working projection: the handle the harness gets, and what it can do
 // ---------------------------------------------------------------------------
 
+/** Minimal stand-in matching DSH 0.3.0-rc.2 JobHandle / JobRead semantics. */
+function makeJobsStub(id, { onStart, extra = {} } = {}) {
+  let cursor = 0
+  let total = 0
+  let settled = false
+  let settlement = null
+  let progress = undefined
+  let postSettlementAppends = 0
+  const chunks = []
+  let hooks = null
+  const handle = {
+    id,
+    append(text, options = {}) {
+      if (typeof text !== 'string' || text.length === 0) return
+      if (settled) { postSettlementAppends += 1; return }
+      const at = total
+      total += Buffer.byteLength(text, 'utf8')
+      chunks.push({ at, text, ...(options.channel === undefined ? {} : { channel: options.channel }) })
+    },
+    updateProgress(line) {
+      if (settled) return
+      progress = line
+    },
+  }
+  const read = () => {
+    const unread = chunks.filter(chunk => chunk.at >= cursor)
+    cursor = total
+    return {
+      chunks: unread,
+      lossy: false,
+      job: { id, status: settlement?.status ?? 'running', progress: settled ? undefined : progress, output: { total, earliest: 0 } },
+    }
+  }
+  const readText = () => read().chunks.map(chunk => chunk.text).join('')
+  const services = {
+    attachController: () => () => {},
+    start(request) {
+      hooks = request.run(handle)
+      hooks.done.then(outcome => {
+        if (settled) return
+        settled = true
+        settlement = outcome
+        progress = undefined
+      })
+      onStart?.(hooks)
+      return id
+    },
+    ...extra,
+  }
+  return {
+    services,
+    get hooks() { return hooks },
+    get chunks() { return chunks },
+    get progress() { return progress },
+    get settled() { return settled },
+    get settlement() { return settlement },
+    get postSettlementAppends() { return postSettlementAppends },
+    read,
+    readText,
+  }
+}
+
 {
-  let cancelEarly = false
-  let runHandle = null
-  let dshJobId = null
+  const jobStub = makeJobsStub('dsh-job-1')
   const world = await fixture({
     journal: '{"type":"frame","frame":1,"ms":5}\n{"type":"frame","frame":2,"ms":7}\n',
-    jobs: {
-      attachController: () => () => {},
-      start(request) {
-        runHandle = request.run()
-        dshJobId = 'dsh-job-1'
-        if (cancelEarly) runHandle.cancel('the operator changed their mind')
-        return dshJobId
-      },
-    },
+    jobs: jobStub.services,
   })
   const started = await world.studio.startFinalRender({ projectId: world.projectId, revision: world.revision, frames: [1, 2] })
   await waitFor(() => ['completed', 'failed', 'cancelled'].includes(world.studio.renderJobs.readSafe(world.projectId, started.jobId)?.status))
+  await jobStub.hooks?.done
+  await new Promise(resolve => setImmediate(resolve))
   const record = world.studio.renderJobs.read(world.projectId, started.jobId)
-  const output = runHandle?.readOutput() ?? ''
+  const firstRead = jobStub.read()
+  const output = firstRead.chunks.map(chunk => chunk.text).join('')
+  const lines = output.split('\n').filter(Boolean)
+  const secondRead = jobStub.read()
   check('with a `jobs` service the render is projected, and the id lands on the durable record',
     started.dshJobId === 'dsh-job-1' && record.dshJobId === 'dsh-job-1' && record.status === 'completed',
     { started: started.dshJobId, record: record.dshJobId, status: record.status })
-  check('the harness can read the render\'s output, and reading it DRAINS it (one reader, one delivery)',
+  check('the harness can read the render\'s output via JobHandle chunks, and reading drains without duplicating',
+    typeof jobStub.hooks?.readOutput === 'undefined' &&
+    firstRead.chunks.length > 0 &&
+    firstRead.chunks.every(chunk => chunk.channel === 'stdout' && typeof chunk.text === 'string' && chunk.text.length > 0) &&
     output.includes('frame 1 rendered (5 ms)') && output.includes('frame 2 rendered (7 ms)') &&
     output.includes('all 2 frame(s) rendered; encoding the delivery') &&
-    runHandle.readOutput() === '',
-    output.split('\n').filter(Boolean).slice(0, 3))
+    lines.length === new Set(lines).size &&
+    secondRead.chunks.length === 0 &&
+    jobStub.postSettlementAppends === 0 &&
+    jobStub.settled === true &&
+    jobStub.settlement?.status === 'completed' &&
+    jobStub.progress === undefined,
+    { lines, secondCount: secondRead.chunks.length, postSettlementAppends: jobStub.postSettlementAppends, settlement: jobStub.settlement, hasLegacyReadOutput: typeof jobStub.hooks?.readOutput })
   world.dispose()
 }
 
@@ -287,18 +352,16 @@ async function fixture(plan) {
 // ---------------------------------------------------------------------------
 
 {
-  let cancelEarly = true
   let runHandle = null
+  const jobStub = makeJobsStub('dsh-job-2', {
+    onStart(hooks) {
+      runHandle = hooks
+      runHandle.cancel('cancelled before the renderer existed')
+    },
+  })
   const world = await fixture({
     terminateThrows: true,
-    jobs: {
-      attachController: () => () => {},
-      start(request) {
-        runHandle = request.run()
-        runHandle.cancel('cancelled before the renderer existed')
-        return 'dsh-job-2'
-      },
-    },
+    jobs: jobStub.services,
   })
   const world2 = world
   const started2 = await world2.studio.startFinalRender({ projectId: world2.projectId, revision: world2.revision, frames: [1, 2] })
@@ -317,16 +380,17 @@ async function fixture(plan) {
 // ---------------------------------------------------------------------------
 
 {
+  const jobStub = makeJobsStub('dsh-job-3')
   const world = await fixture({
     journal: '{"type":"frame","frame":1,"ms":5}\n' +
       '{"type":"frame_failed","frame":2,"error":"the frame was truncated"}\n' +
       'this line is not json at all\n' +
       '{"type":"frame","frame":2,"ms":9}\n',
-    jobs: { attachController: () => () => {}, start: request => { world.runHandle = request.run(); return 'dsh-job-3' } },
+    jobs: jobStub.services,
   })
   const started = await world.studio.startFinalRender({ projectId: world.projectId, revision: world.revision, frames: [1, 2] })
   await waitFor(() => ['completed', 'failed'].includes(world.studio.renderJobs.readSafe(world.projectId, started.jobId)?.status))
-  const output = world.runHandle?.readOutput() ?? ''
+  const output = jobStub.readText()
   check('the journal is folded into the render\'s output, including a frame that FAILED',
     output.includes('frame 1 rendered (5 ms)') &&
     output.includes('frame 2 FAILED: the frame was truncated'),
@@ -511,9 +575,10 @@ async function fixture(plan) {
   // account. Which one arrives second is a race, so it is ARRANGED here instead of gambled: the record
   // is settled as `cancelJob` settles it and the live flag is set as `cancelJob` sets it, and only then
   // does the renderer report success.
+  const jobStub = makeJobsStub('dsh-job-cancel')
   const world = await fixture({
     holdUntilCancel: true,
-    jobs: { attachController: () => () => {}, start: request => { world.runHandle = request.run(); return 'dsh-job-cancel' } },
+    jobs: jobStub.services,
   })
   const started = await world.studio.startFinalRender({ projectId: world.projectId, revision: world.revision, frames: [1, 2] })
   const live = world.studio._liveRenders.get(`${world.projectId}/${started.jobId}`)
@@ -527,9 +592,10 @@ async function fixture(plan) {
   world.resolveOutcome({ envelope: { status: 'success' }, exitCode: 0, signal: null, durationMs: 40 })
   let output = ''
   await waitFor(() => {
-    output += world.runHandle?.readOutput() ?? ''
+    output += jobStub.readText()
     return world.studio._liveRenders.has(`${world.projectId}/${started.jobId}`) === false
   })
+  output += jobStub.readText()
   const after = world.studio.renderJobs.read(world.projectId, started.jobId)
   check('a cancellation that already settled the record is not rewritten when the renderer then reports success',
     after.status === 'cancelled' && after.message === preSettled.message &&
@@ -606,6 +672,7 @@ async function fixture(plan) {
   // indistinguishable from a tick with nothing to do, and one line per tick would bury the render.
   // Two failures are arranged (a second journal line, so the second tick has something to write) and the
   // count of failed writes is measured, so "reported once" is a claim with evidence rather than a hope.
+  const jobStub = makeJobsStub('dsh-job-progress')
   const plan = {
     progressPollMs: 20,
     holdUntilCancel: true,
@@ -616,7 +683,7 @@ async function fixture(plan) {
     writeProcessIdentity: false,
     config: { reconcileOnStart: false },
     journal: '{"type":"frame","frame":1,"ms":5}\n',
-    jobs: { attachController: () => () => {}, start: request => { world.runHandle = request.run(); return 'dsh-job-progress' } },
+    jobs: jobStub.services,
   }
   const world = await fixture(plan)
   // The render is parked inside `awaitFrameSequence`, so the poller is the only thing running and its
@@ -640,7 +707,7 @@ async function fixture(plan) {
   }
   let output = ''
   const sawFirstFailure = await waitFor(() => {
-    output += world.runHandle?.readOutput() ?? ''
+    output += jobStub.readText()
     return output.includes('progress reporting failed:')
   })
   appendFileSync(join(plan.jobDirectory, 'events.jsonl'), '{"type":"frame","frame":2,"ms":7}\n')
@@ -657,7 +724,7 @@ async function fixture(plan) {
   failing = false
   world.resolveOutcome({ envelope: { status: 'success' }, exitCode: 0, signal: null, durationMs: 12 })
   const finished = await waitFor(() => ['completed', 'failed'].includes(world.studio.renderJobs.readSafe(world.projectId, started.jobId)?.status))
-  world.output = (world.output ?? '') + (world.runHandle?.readOutput() ?? '')
+  world.output = (world.output ?? '') + jobStub.readText()
   check('and two failed writes are reported ONCE, because one line per tick would bury the render',
     progressWritesFailed === 2 && (world.output.match(/progress reporting failed:/g) ?? []).length === 1,
     { progressWritesFailed, lines: world.output.split('\n').filter(line => line.includes('progress reporting')) })
@@ -672,12 +739,13 @@ async function fixture(plan) {
   // be written, so the record must not be the thing that fails: the renderer is stopped, the failure is
   // said out loud on the job's output, and the live job is settled. The record keeps its previous status,
   // which is the honest state — nothing here can record an answer.
+  const jobStub = makeJobsStub('dsh-job-unwritable')
   const world = await fixture({
     progressPollMs: 10_000,
     holdUntilCancel: true,
     journal: '{"type":"frame","frame":1,"ms":5}\n',
     renderFrames: [1],
-    jobs: { attachController: () => () => {}, start: request => { world.runHandle = request.run(); return 'dsh-job-unwritable' } },
+    jobs: jobStub.services,
   })
   const started = await world.studio.startFinalRender({ projectId: world.projectId, revision: world.revision, frames: [1, 2] })
   const store = world.studio.renderJobs
@@ -685,7 +753,7 @@ async function fixture(plan) {
   store.write = () => { throw new Error('ENOSPC: no space left on device') }
   world.resolveOutcome({ envelope: { status: 'error', error: { code: 'BLENDER_SCRIPT_ERROR', message: 'killed' } }, exitCode: 137, signal: null, durationMs: 30 })
   const said = await waitFor(() => {
-    world.output = (world.output ?? '') + (world.runHandle?.readOutput() ?? '')
+    world.output = (world.output ?? '') + jobStub.readText()
     return world.output.includes(`render job ${started.jobId} failed:`)
   })
   const left = world.studio.renderJobs.readSafe(world.projectId, started.jobId)
@@ -707,13 +775,12 @@ async function fixture(plan) {
 {
   // `cancelJob` kills the DSH projection FIRST, and a projection that refuses to be killed (already
   // settled, or gone with a previous Host) must not stop the process cancellation.
+  const jobStub = makeJobsStub('dsh-job-kill-refused', {
+    extra: { kill() { throw new Error('the projection is already gone') } },
+  })
   const world = await fixture({
     holdUntilCancel: true,
-    jobs: {
-      attachController: () => () => {},
-      start: request => { world.runHandle = request.run(); return 'dsh-job-kill-refused' },
-      kill() { throw new Error('the projection is already gone') },
-    },
+    jobs: jobStub.services,
   })
   const started = await world.studio.startFinalRender({ projectId: world.projectId, revision: world.revision, frames: [1, 2] })
   const cancelling = world.studio.cancelJob({ projectId: world.projectId, jobId: started.jobId, reason: 'the operator went home' })
@@ -946,10 +1013,11 @@ async function fixture(plan) {
   // The harness cancels the run AFTER the renderer exists, and the handle refuses to be terminated. The cancel
   // is still a cancel: the record settles, the output says so, and nothing is thrown at the caller.
   let lateHandle = null
+  const jobStub = makeJobsStub('dsh-job-late-cancel', { onStart(hooks) { lateHandle = hooks } })
   const world = await fixture({
     terminateThrows: true,
     holdUntilCancel: true,
-    jobs: { attachController: () => () => {}, start: request => { lateHandle = request.run(); return 'dsh-job-late-cancel' } },
+    jobs: jobStub.services,
   })
   const started = await world.studio.startFinalRender({ projectId: world.projectId, revision: world.revision, frames: [1, 2] })
   lateHandle.cancel('the operator stopped it from the harness')
@@ -986,9 +1054,10 @@ async function fixture(plan) {
 
 {
   let projected = null
+  const jobStub = makeJobsStub('dsh-render-delivery-cancel', { onStart(hooks) { projected = hooks } })
   const world = await fixture({
     holdTool: 'encode', writeProcessIdentity: false, config: { reconcileOnStart: false },
-    jobs: { attachController: () => () => {}, start(request) { projected = request.run(); return 'dsh-render-delivery-cancel' } },
+    jobs: jobStub.services,
   })
   const started = await world.studio.startFinalRender({ projectId: world.projectId, revision: world.revision, frames: [1, 2] })
   if (!await waitFor(() => world.spawned.length === 1)) throw new Error('renderer did not reach its delivery encoder')

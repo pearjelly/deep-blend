@@ -287,8 +287,28 @@ check('the delivery used the profile\'s own resolution and sample ceiling',
   midway.renderConfig?.samples === 24, midway.renderConfig)
 check('a delivery render is NOT capped by maxPreviewSamples',
   midway.renderConfig?.samples === 24, { maxPreviewSamples: 512, used: midway.renderConfig?.samples })
+const jobRead = host.ctx.get('jobs').read(started.dshJobId)
+const jobText = Array.isArray(jobRead?.chunks) ? jobRead.chunks.map(chunk => chunk.text).join('') : ''
 check('the harness job carries a readable progress stream for the model',
-  typeof host.ctx.get('jobs').read(started.dshJobId).text === 'string')
+  Array.isArray(jobRead?.chunks) &&
+  jobRead.chunks.length > 0 &&
+  jobRead.chunks.every(chunk => typeof chunk.text === 'string' && chunk.text.length > 0 && chunk.channel === 'stdout' && Number.isSafeInteger(chunk.at)) &&
+  jobRead.lossy === false &&
+  /frame \d+ rendered \(/.test(jobText) &&
+  jobRead.job?.id === started.dshJobId &&
+  jobRead.job?.output?.total > 0 &&
+  /^\d+\/\d+$/.test(jobRead.job?.progress ?? '') &&
+  Number(jobRead.job.progress.split('/')[0]) >= midway.completedFrames &&
+  Number(jobRead.job.progress.split('/')[1]) === DELIVERY_FRAMES,
+  { chunkCount: jobRead?.chunks?.length, lossy: jobRead?.lossy, total: jobRead?.job?.output?.total, progress: jobRead?.job?.progress, sample: jobText.slice(0, 160) })
+const drainedRead = host.ctx.get('jobs').read(started.dshJobId)
+check('reading the harness job stream drains it without duplicating already-read chunks',
+  Array.isArray(drainedRead?.chunks) &&
+  drainedRead.chunks.every(chunk => chunk.at >= jobRead.job.output.total) &&
+  drainedRead.lossy === false &&
+  drainedRead.job?.id === started.dshJobId,
+  { drainedCount: drainedRead?.chunks?.length, firstTotal: jobRead?.job?.output?.total, firstOffset: drainedRead?.chunks?.[0]?.at })
+const progressBeforeCrashTotal = drainedRead?.job?.output?.total ?? 0
 
 // ---------------------------------------------------------------------------
 // 2. Blender dies while the Host lives — the Host must notice, and keep the frames
@@ -318,6 +338,24 @@ check('the failure tells the caller how to continue rather than only that it bro
   typeof crashedJob.message === 'string' && crashedJob.message.includes('resumeJobId'), crashedJob.message)
 check('the frames already rendered were KEPT — a crash must not discard hours of work',
   framesIn(deliveryFramesDirectory(started.jobId)).length >= beforeCrash.length)
+const crashedProjection = host.ctx.get('jobs').read(started.dshJobId)
+const crashedProjectionText = Array.isArray(crashedProjection?.chunks) ? crashedProjection.chunks.map(chunk => chunk.text).join('') : ''
+check('the harness job settles as failed with its failure line and clears live progress',
+  crashedProjection?.job?.status === 'failed' &&
+  crashedProjection?.job?.progress === undefined &&
+  Number.isFinite(crashedProjection?.job?.finishedAt) &&
+  typeof crashedProjection?.job?.detail === 'string' &&
+  crashedProjection.job.detail.length > 0 &&
+  crashedProjection.chunks.every(chunk => chunk.at >= progressBeforeCrashTotal) &&
+  crashedProjectionText.includes(`render job ${started.jobId} failed:`),
+  {
+    status: crashedProjection?.job?.status,
+    progress: crashedProjection?.job?.progress,
+    detail: crashedProjection?.job?.detail?.slice(0, 120),
+    chunkCount: crashedProjection?.chunks?.length,
+    firstOffset: crashedProjection?.chunks?.[0]?.at,
+    previousTotal: progressBeforeCrashTotal,
+  })
 
 // ---------------------------------------------------------------------------
 // 2b. The journal's tail — settled against the FILE, because only the file knows

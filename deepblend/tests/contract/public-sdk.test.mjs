@@ -17,14 +17,17 @@ const toolchain = resolveSdkToolchain(root)
 const packageRequire = createRequire(join(toolchain, 'package.json'))
 const example = join(root, 'deepblend/examples/content-author')
 const load = path => JSON.parse(readFileSync(path, 'utf8'))
-function run(command, args, cwd, expected = 0) {
-  const env = { ...process.env, NODE_PATH: '', npm_config_audit: 'false', npm_config_fund: 'false', npm_config_ignore_scripts: 'true' }
+function runResult(command, args, cwd, expected = 0, extraEnv = {}) {
+  const env = { ...process.env, ...extraEnv, NODE_PATH: '', npm_config_audit: 'false', npm_config_fund: 'false', npm_config_ignore_scripts: 'true' }
   const result = spawnSync(command, args, { cwd, env, encoding: 'utf8', timeout: 90_000,
     shell: process.platform === 'win32' && command === 'npm' })
   assert.equal(result.error, undefined, result.error?.message)
   if (expected === 0) assert.equal(result.status, 0, `${result.stdout}\n${result.stderr}`)
   else assert.notEqual(result.status, 0, 'Expected a rejected consumer, but command succeeded')
-  return `${result.stdout}${result.stderr}`
+  return result
+}
+function run(command, args, cwd, expected = 0, extraEnv = {}) {
+  return runResult(command, args, cwd, expected, extraEnv).stdout
 }
 
 test('parsers validate unknown values and return independent scene and patch documents', () => {
@@ -78,7 +81,12 @@ test('packed package works in a real external strict TS and JS consumer without 
   const output = mkdtempSync(join(tmpdir(), 'deepblend-public-sdk-'))
   const keep = process.env.DEEPBLEND_KEEP_SDK_CONSUMER === '1'
   try {
-    const pack = JSON.parse(run('npm', ['pack', join(root,'packages/deepblend/contracts'), '--pack-destination',output,'--ignore-scripts','--json'], output))
+    const packResult = runResult('npm', ['pack', join(root,'packages/deepblend/contracts'), '--pack-destination',output,'--ignore-scripts','--json'], output, 0, {
+      npm_config_ignore_workspace_root_check: 'true',
+      npm_config_auto_install_peers: 'true',
+    })
+    assert.match(packResult.stderr, /npm warn Unknown env config/i, 'Expected npm stderr warning so stdout-only JSON parsing is exercised')
+    const pack = JSON.parse(packResult.stdout)
     const archive = join(output,pack[0].filename)
     for (const file of ['lib/sdk.js','lib/sdk.d.ts','lib/schema-types.d.ts','lib/runtime-types.d.ts','lib/schemas/recipe.schema.json']) {
       assert.ok(pack[0].files.some(entry => entry.path === file), `tarball missing ${file}`)
