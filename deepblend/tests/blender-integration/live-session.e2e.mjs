@@ -36,7 +36,7 @@ import LocalSubprocess from '@deepseek-ai/dsh-subprocess-local'
 import { execFileSync, spawn } from 'node:child_process'
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 
 const HERE = import.meta.dirname
 const ROOT = resolve(HERE, '..', '..', '..')
@@ -66,7 +66,12 @@ function check(label, condition, detail) {
 const workspace = mkdtempSync(join(tmpdir(), 'deepblend-live-'))
 const ctx = new Context()
 ctx.plugin(LocalSubprocess)
-const { default: Provider, ProviderConfig } = await import('@deepblend/dsh-blender-provider-local')
+const {
+  default: Provider,
+  ProviderConfig,
+  resolveBridgeSocketPath,
+  unixSocketPathMaxBytes,
+} = await import('@deepblend/dsh-blender-provider-local')
 ctx.plugin(Provider, ProviderConfig({
   blenderPath: BLENDER,
   bootstrapPath: join(ROOT, 'packages', 'deepblend', 'provider-local', 'python', 'bootstrap.py'),
@@ -349,8 +354,15 @@ try {
   // `OSError: AF_UNIX path too long`, and the product then fell back to spawning, which is exactly
   // what discovery is designed to do with a bridge that is not there. The limit is the platform's, so
   // the case is exercised from a path that fits, and the fallback is asserted separately below.
+  const maxSocketBytes = unixSocketPathMaxBytes()
   const discoveryWorkspace = mkdtempSync(join('/tmp', 'dbd-'))
   const conventionalPath = join(discoveryWorkspace, '.deepblend', 'bridge.sock')
+  const resolvedConventional = resolveBridgeSocketPath(conventionalPath)
+  check('a short conventional socket path stays within the platform byte limit without shortening',
+    Buffer.byteLength(conventionalPath, 'utf8') <= maxSocketBytes &&
+    resolvedConventional.shortened === false &&
+    resolvedConventional.resolvedPath === conventionalPath,
+    { pathBytes: Buffer.byteLength(conventionalPath, 'utf8'), maxSocketBytes, shortened: resolvedConventional.shortened })
 
   const makeRuntime = async (config) => {
     const runtimeContext = new Context()
@@ -375,18 +387,28 @@ try {
     spawned._sessionOrigin)
   await spawned.closeSession()
 
-  // AND THE PLATFORM'S OWN LIMIT IS A FALLBACK, NOT A FAILURE. MEASURED, by accident: a workspace path
-  // deep enough that `<workspace>/.deepblend/bridge.sock` exceeds the Unix socket cap makes the bridge
-  // refuse with `AF_UNIX path too long` — and a deployment there must still work, by spawning. That is
-  // the whole point of discovery checking rather than asserting.
-  const deepWorkspace = mkdtempSync(join(workspace, 'deep-'))
+  // AND THE PLATFORM'S OWN LIMIT IS HANDLED SAFELY, NOT A FAILURE. Construct the deep workspace
+  // by UTF-8 byte length so this case actually crosses the platform AF_UNIX limit even under a
+  // short TMPDIR: when no bridge listens at the shortened runtime path, discovery still falls back
+  // to spawning.
+  const deepRoot = mkdtempSync(join(workspace, 'deep-'))
+  const deepBaseBytes = Buffer.byteLength(join(deepRoot, '.deepblend', 'bridge.sock'), 'utf8')
+  const padBytes = Math.max(0, maxSocketBytes + 16 - deepBaseBytes)
+  const deepWorkspace = padBytes > 0 ? join(deepRoot, 'd'.repeat(padBytes)) : deepRoot
   mkdirSync(join(deepWorkspace, '.deepblend'), { recursive: true })
   const tooLong = join(deepWorkspace, '.deepblend', 'bridge.sock')
+  const tooLongBytes = Buffer.byteLength(tooLong, 'utf8')
+  const resolvedTooLong = resolveBridgeSocketPath(tooLong)
   const deepRuntime = await makeRuntime({ workspaceRoot: deepWorkspace })
   const deepRun = await deepRuntime.runBootstrap({ action: 'get_capabilities' })
   check('a workspace path too deep for a socket still works, by falling back to spawning',
-    tooLong.length > 100 && deepRun.envelope.status === 'success' && deepRuntime._sessionOrigin === 'spawned',
-    { pathLength: tooLong.length, origin: deepRuntime._sessionOrigin })
+    tooLongBytes > maxSocketBytes &&
+    tooLong.length > 100 &&
+    resolvedTooLong.shortened === true &&
+    Buffer.byteLength(resolvedTooLong.resolvedPath, 'utf8') <= maxSocketBytes &&
+    deepRun.envelope.status === 'success' &&
+    deepRuntime._sessionOrigin === 'spawned',
+    { pathBytes: tooLongBytes, maxSocketBytes, shortened: resolvedTooLong.shortened, resolvedBytes: Buffer.byteLength(resolvedTooLong.resolvedPath, 'utf8'), origin: deepRuntime._sessionOrigin })
   await deepRuntime.closeSession()
 
   // AND THE CASE THE FALLBACK ACTUALLY EXISTS FOR: the conventional path EXISTS and nothing answers on
@@ -577,7 +599,7 @@ try {
     return { child, said: () => said }
   }
   const askBridge = path => new Promise(resolve => {
-    const socket = net.connect(path)
+    const socket = net.connect(resolveBridgeSocketPath(path).resolvedPath)
     let buffer = ''
     let pid = null
     socket.setTimeout(3000)
@@ -633,8 +655,12 @@ try {
   // The path still holds a socket inode from the bridge just killed, and writing to it fails — so it
   // is removed and replaced with a plain file, which is the same state a crash leaves: a path that
   // exists and that nothing answers on.
-  rmSync(sharedPath, { force: true })
-  writeFileSync(sharedPath, 'not a socket')
+  const sharedRuntimePath = resolveBridgeSocketPath(sharedPath).resolvedPath
+  if (sharedRuntimePath !== sharedPath) {
+    mkdirSync(dirname(sharedRuntimePath), { recursive: true, mode: 0o700 })
+  }
+  rmSync(sharedRuntimePath, { force: true })
+  writeFileSync(sharedRuntimePath, 'not a socket')
   const afterStale = startBridge(sharedPath)
   let staleServed = null
   for (let attempt = 0; attempt < 40 && staleServed === null; attempt += 1) {
@@ -809,7 +835,7 @@ try {
     // removed from the bridge, attachSession connected successfully and then waited forever — a socket
     // that stays open and never speaks has no failure of its own. A hang is worse than either outcome,
     // so the opening of the conversation has the same deadline as a request.
-    const silentPath = join(workspace, 'silent.sock')
+    const silentPath = join(discoveryWorkspace, 'silent.sock')
     const silent = net.createServer(socket => { /* accept, and never speak */ })
     await new Promise(resolve => silent.listen(silentPath, resolve))
     try {

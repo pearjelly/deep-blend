@@ -28,12 +28,23 @@ THE PROTOCOL is the session protocol, one JSON document per line: the product se
 Owner: DeepBlend Studio — SPEC §20 M6
 """
 
+import errno
+import hashlib
 import json
+import ntpath
 import os
 import queue
+import signal
 import socket
+import stat
 import sys
+import tempfile
 import threading
+
+try:
+    import fcntl
+except ImportError:
+    fcntl = None
 
 import bpy  # noqa: F401  — present in Blender; the import is what makes this an add-on module
 
@@ -100,6 +111,187 @@ DEFAULT_SOCKET = os.path.join(os.path.expanduser("~"), ".deepblend-bridge.sock")
 # not a source file, and it must never be committable.
 WORKSPACE_SOCKET_RELATIVE = os.path.join(".deepblend", "bridge.sock")
 
+# Shortening contract shared byte-for-byte with packages/deepblend/provider-local/lib/index.js.
+# Keep this self-contained here because Blender copies deepblend_bridge.py alone into its add-ons dir.
+SOCKET_PATH_VERSION = "deepblend.bridge.socket/v1"
+SOCKET_NAME_PREFIX = "s-"
+SOCKET_HASH_HEX_LEN = 32
+_BSD_PLATFORMS = ("darwin", "freebsd", "openbsd", "netbsd", "dragonfly")
+_LINUX_PLATFORMS = ("linux", "android")
+
+
+def unix_socket_path_max_bytes(platform=None):
+    """Usable AF_UNIX sun_path byte limit (reserving the trailing NUL byte)."""
+    plat = (platform or sys.platform).lower()
+    if plat.startswith("win") or any(plat.startswith(prefix) for prefix in _LINUX_PLATFORMS):
+        return 107
+    if any(plat.startswith(prefix) for prefix in _BSD_PLATFORMS):
+        return 103
+    return 103
+
+
+def socket_path_byte_length(path):
+    """Encoded filesystem byte length, not Python/UTF-16 character count."""
+    return len(os.fsencode(path))
+
+
+def _is_windows_named_pipe(path, platform=None):
+    plat = (platform or sys.platform).lower()
+    return plat.startswith("win") and path.lower().startswith("\\\\.\\pipe\\")
+
+
+def _current_uid(uid=None):
+    if uid is not None:
+        return uid
+    return os.getuid() if hasattr(os, "getuid") else None
+
+
+def _user_tag(env=None, uid=None):
+    environ = os.environ if env is None else env
+    resolved_uid = _current_uid(uid)
+    if resolved_uid is not None:
+        return "uid:%d" % (resolved_uid,)
+    username = (environ.get("USERNAME") or environ.get("USER") or "unknown").lower()
+    return "user:%s" % (hashlib.sha256(username.encode("utf-8")).hexdigest()[:12],)
+
+
+def _runtime_dir_leaf(user_tag):
+    if user_tag.startswith("uid:"):
+        return "db-%s" % (user_tag[4:],)
+    return "db-%s" % (user_tag.split(":", 1)[-1],)
+
+
+def _check_safe_directory(path, expected_uid=None, require_private=True):
+    try:
+        st = os.lstat(path)
+    except OSError as exc:
+        return False, str(exc)
+    if stat.S_ISLNK(st.st_mode):
+        return False, "path is a symlink"
+    if not stat.S_ISDIR(st.st_mode):
+        return False, "path is not a directory"
+    if expected_uid is not None:
+        if st.st_uid != expected_uid:
+            return False, "owned by uid %d instead of %d" % (st.st_uid, expected_uid)
+        mode = stat.S_IMODE(st.st_mode)
+        if require_private and (mode & 0o077) != 0:
+            return False, "permissions %s allow group/other access" % (oct(mode),)
+        if (mode & 0o700) != 0o700:
+            return False, "permissions %s do not grant owner rwx" % (oct(mode),)
+    return True, None
+
+
+def _ensure_safe_runtime_dir(path, expected_uid=None):
+    resolved_uid = _current_uid(expected_uid)
+    if resolved_uid is None:
+        os.makedirs(path, exist_ok=True)
+        return path
+    created = False
+    try:
+        os.lstat(path)
+    except FileNotFoundError:
+        try:
+            os.mkdir(path, 0o700)
+            created = True
+        except FileExistsError:
+            pass
+    if created:
+        # Ensure owner rwx even under a restrictive process umask (e.g. 0700).
+        os.chmod(path, 0o700)
+    ok, reason = _check_safe_directory(path, expected_uid=resolved_uid, require_private=True)
+    if not ok:
+        raise RuntimeError(
+            "unsafe DeepBlend runtime socket directory %s: %s. "
+            "Fix its ownership/permissions or pass an explicit short path with DEEPBLEND_BRIDGE_SOCKET."
+            % (path, reason)
+        )
+    return path
+
+
+def _select_runtime_dir(platform=None, env=None, max_bytes=None, uid=None, runtime_dir=None):
+    if runtime_dir is not None:
+        return runtime_dir
+    plat = (platform or sys.platform).lower()
+    environ = os.environ if env is None else env
+    limit = unix_socket_path_max_bytes(plat) if max_bytes is None else max_bytes
+    expected_uid = _current_uid(uid)
+    user_tag = _user_tag(env=environ, uid=uid)
+    leaf = _runtime_dir_leaf(user_tag)
+    sample_name = "%s%s.sock" % (SOCKET_NAME_PREFIX, "0" * SOCKET_HASH_HEX_LEN)
+
+    if not plat.startswith("darwin") and not plat.startswith("win"):
+        xdg = environ.get("XDG_RUNTIME_DIR", "")
+        if isinstance(xdg, str) and xdg and os.path.isabs(xdg):
+            xdg_ok, _ = _check_safe_directory(xdg, expected_uid=expected_uid, require_private=True)
+            if xdg_ok:
+                candidate_dir = os.path.join(xdg, "db")
+                if socket_path_byte_length(os.path.join(candidate_dir, sample_name)) <= limit:
+                    return candidate_dir
+        return os.path.join("/tmp", leaf)
+
+    if plat.startswith("win"):
+        base = environ.get("TEMP") or environ.get("TMP") or tempfile.gettempdir()
+        return ntpath.join(ntpath.normpath(base), leaf)
+
+    # On macOS, /tmp is shared across Finder-launched Blender GUI and shell/Node processes even
+    # when TMPDIR differs (e.g. /var/folders/... vs /tmp/...).
+    return os.path.join("/tmp", leaf)
+
+
+def _canonical_socket_key_path(socket_path, platform=None):
+    plat = (platform or sys.platform).lower()
+    if plat.startswith("win") and not sys.platform.startswith("win"):
+        return ntpath.normpath(socket_path)
+    return os.path.realpath(os.path.abspath(socket_path))
+
+
+def _resolve_socket_info(socket_path, platform=None, env=None, uid=None, runtime_dir=None):
+    if not isinstance(socket_path, str) or socket_path == "" or "\0" in socket_path:
+        raise ValueError("socket path must be a non-empty string without NUL bytes")
+    plat = (platform or sys.platform).lower()
+    limit = unix_socket_path_max_bytes(plat)
+    byte_length = socket_path_byte_length(socket_path)
+    if _is_windows_named_pipe(socket_path, plat) or byte_length <= limit:
+        return {
+            "requested_path": socket_path,
+            "resolved_path": socket_path,
+            "shortened": False,
+            "byte_length": byte_length,
+            "max_bytes": limit,
+            "runtime_dir": None,
+        }
+    user_tag = _user_tag(env=env, uid=uid)
+    canonical = _canonical_socket_key_path(socket_path, platform=plat)
+    payload = "%s\n%s\n%s" % (SOCKET_PATH_VERSION, user_tag, canonical)
+    digest = hashlib.sha256(os.fsencode(payload)).hexdigest()[:SOCKET_HASH_HEX_LEN]
+    target_dir = _select_runtime_dir(
+        platform=plat, env=env, max_bytes=limit, uid=uid, runtime_dir=runtime_dir
+    )
+    join_fn = ntpath.join if plat.startswith("win") else os.path.join
+    resolved = join_fn(target_dir, "%s%s.sock" % (SOCKET_NAME_PREFIX, digest))
+    resolved_bytes = socket_path_byte_length(resolved)
+    if resolved_bytes > limit:
+        raise RuntimeError(
+            "cannot shorten AF_UNIX socket path %s (%d bytes > limit %d bytes): runtime path %s is %d bytes. "
+            "Set a shorter path with DEEPBLEND_BRIDGE_SOCKET."
+            % (socket_path, byte_length, limit, resolved, resolved_bytes)
+        )
+    return {
+        "requested_path": socket_path,
+        "resolved_path": resolved,
+        "shortened": True,
+        "byte_length": byte_length,
+        "max_bytes": limit,
+        "runtime_dir": target_dir,
+    }
+
+
+def resolve_socket_path(socket_path, platform=None, env=None, uid=None, runtime_dir=None):
+    """Return socket_path unchanged when it fits the platform byte cap, else a per-user short path."""
+    return _resolve_socket_info(
+        socket_path, platform=platform, env=env, uid=uid, runtime_dir=runtime_dir
+    )["resolved_path"]
+
 
 def default_socket_for(workspace):
     """Where a bridge should listen, given what it knows.
@@ -108,16 +300,28 @@ def default_socket_for(workspace):
     gives the machine-wide default, which is what every deployment had before this convention.
     """
     if isinstance(workspace, str) and workspace != "":
-        return os.path.join(workspace, WORKSPACE_SOCKET_RELATIVE)
-    return DEFAULT_SOCKET
+        return resolve_socket_path(os.path.join(workspace, WORKSPACE_SOCKET_RELATIVE))
+    return resolve_socket_path(DEFAULT_SOCKET)
 
 
 class _Bridge:
     """The serving state: one socket, one thread, and the last thing that happened."""
 
     def __init__(self, socket_path, options=None):
-        self.socket_path = socket_path
         self.options = options or {}
+        self.requested_socket_path = socket_path
+        info = _resolve_socket_info(
+            socket_path,
+            runtime_dir=self.options.get("runtime_dir"),
+        )
+        self.socket_path = info["resolved_path"]
+        default_runtime_dir = _select_runtime_dir(runtime_dir=self.options.get("runtime_dir"))
+        self._runtime_dir = info["runtime_dir"] or default_runtime_dir
+        self._uses_runtime_dir = info["shortened"] or (
+            os.path.dirname(self.socket_path) == self._runtime_dir
+        )
+        self._owns_socket = False
+        self._socket_identity = None
         # WHICH WORKSPACE THIS BLENDER SERVES, when it was told. Empty means "not stated", which is
         # what every deployment did before this existed — and the product treats "not stated" as
         # "serves anything" rather than as a mismatch, so nothing that worked before stops working.
@@ -139,6 +343,84 @@ class _Bridge:
 
     # -- lifecycle ---------------------------------------------------------
 
+    def _lock_path(self):
+        candidate = self.socket_path + ".lock"
+        if socket_path_byte_length(os.path.basename(candidate)) <= 250:
+            return candidate
+        digest = hashlib.sha256(os.fsencode(self.socket_path)).hexdigest()[:SOCKET_HASH_HEX_LEN]
+        lock_dir = _ensure_safe_runtime_dir(self._runtime_dir)
+        return os.path.join(lock_dir, "l-%s.lock" % (digest,))
+
+    def _acquire_start_lock(self):
+        """Serialize stale-check/unlink/bind across concurrent starters without leaking lock files."""
+        if fcntl is None:
+            return None
+        lock_path = self._lock_path()
+        expected_uid = _current_uid()
+        open_flags = os.O_CREAT | os.O_RDWR | getattr(os, "O_NOFOLLOW", 0)
+        for _ in range(20):
+            fd = os.open(lock_path, open_flags, 0o600)
+            try:
+                st_fd = os.fstat(fd)
+                if expected_uid is not None and st_fd.st_uid != expected_uid:
+                    raise RuntimeError("unsafe lock file %s owned by uid %d" % (lock_path, st_fd.st_uid))
+                fcntl.flock(fd, fcntl.LOCK_EX)
+                try:
+                    st_path = os.lstat(lock_path)
+                except FileNotFoundError:
+                    os.close(fd)
+                    continue
+                if (st_path.st_dev, st_path.st_ino) != (st_fd.st_dev, st_fd.st_ino):
+                    os.close(fd)
+                    continue
+                return (fd, lock_path, (st_fd.st_dev, st_fd.st_ino))
+            except Exception:
+                os.close(fd)
+                raise
+        raise RuntimeError("could not acquire startup lock for %s" % (self.socket_path,))
+
+    @staticmethod
+    def _release_start_lock(handle):
+        if handle is None:
+            return
+        fd, lock_path, identity = handle
+        try:
+            try:
+                st_path = os.lstat(lock_path)
+                if (st_path.st_dev, st_path.st_ino) == identity:
+                    os.unlink(lock_path)
+            except OSError:
+                pass
+        finally:
+            try:
+                os.close(fd)
+            except OSError:
+                pass
+
+    def _already_serving_message(self):
+        if self.socket_path != self.requested_socket_path:
+            return (
+                "another Blender is already serving %s (runtime socket %s). Give this one its own path with "
+                "DEEPBLEND_BRIDGE_SOCKET (or the add-on's preferences), or stop the other bridge."
+                % (self.requested_socket_path, self.socket_path)
+            )
+        return (
+            "another Blender is already serving %s. Give this one its own path with "
+            "DEEPBLEND_BRIDGE_SOCKET (or the add-on's preferences), or stop the other bridge."
+            % (self.socket_path,)
+        )
+
+    def _ready_payload(self):
+        payload = {
+            "kind": "ready",
+            "pid": os.getpid(),
+            "socket": self.socket_path,
+            "workspace": self.workspace,
+        }
+        if self.socket_path != self.requested_socket_path:
+            payload["requestedSocket"] = self.requested_socket_path
+        return payload
+
     def start(self):
         # THREE STATES, NOT TWO. A socket path that exists is either a LIVE bridge or the file a dead
         # one left behind, and the difference decides everything.
@@ -148,24 +430,81 @@ class _Bridge:
         # first Blender became unreachable while still believing it was listening, and the second
         # reported success. That is the failure this repository keeps paying for: something other than
         # what was asked, reported as fine.
-        if os.path.exists(self.socket_path):
-            if self._someone_is_listening():
-                raise RuntimeError(
-                    "another Blender is already serving %s. Give this one its own path with "
-                    "DEEPBLEND_BRIDGE_SOCKET (or the add-on's preferences), or stop the other bridge."
-                    % (self.socket_path,)
-                )
-            # Nothing answers, so it is the file a process that died left behind. Refusing here would
-            # leave the user with no way forward except deleting a file they cannot see.
-            os.unlink(self.socket_path)
-        # A workspace-derived path lives inside `.deepblend/`, which may not exist yet on a machine
-        # where the product has never run — and `bind` does not create directories.
-        parent = os.path.dirname(self.socket_path)
-        if parent and not os.path.isdir(parent):
-            os.makedirs(parent, exist_ok=True)
-        self.server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-        self.server.bind(self.socket_path)
-        self.server.listen(4)
+        limit = unix_socket_path_max_bytes()
+        byte_len = socket_path_byte_length(self.socket_path)
+        if byte_len > limit:
+            raise RuntimeError(
+                "AF_UNIX path %s is %d bytes (limit %d). Set a shorter path with DEEPBLEND_BRIDGE_SOCKET."
+                % (self.socket_path, byte_len, limit)
+            )
+        if self._uses_runtime_dir:
+            _ensure_safe_runtime_dir(os.path.dirname(self.socket_path))
+        else:
+            # A workspace-derived path lives inside `.deepblend/`, which may not exist yet on a machine
+            # where the product has never run — and `bind` does not create directories.
+            parent = os.path.dirname(self.socket_path)
+            if parent and not os.path.isdir(parent):
+                os.makedirs(parent, exist_ok=True)
+
+        lock_handle = self._acquire_start_lock()
+        try:
+            if self.server is not None:
+                raise RuntimeError(self._already_serving_message())
+            if os.path.lexists(self.socket_path):
+                st = os.lstat(self.socket_path)
+                if stat.S_ISDIR(st.st_mode):
+                    raise RuntimeError("socket path %s is a directory, not a socket." % (self.socket_path,))
+                if self._uses_runtime_dir and stat.S_ISLNK(st.st_mode):
+                    raise RuntimeError(
+                        "refusing symlink at runtime socket path %s." % (self.socket_path,)
+                    )
+                expected_uid = _current_uid()
+                if self._uses_runtime_dir and expected_uid is not None and st.st_uid != expected_uid:
+                    raise RuntimeError(
+                        "refusing runtime socket %s owned by uid %d." % (self.socket_path, st.st_uid)
+                    )
+                if self._someone_is_listening():
+                    raise RuntimeError(self._already_serving_message())
+                # Nothing answers, so it is the file a process that died left behind. Refusing here would
+                # leave the user with no way forward except deleting a file they cannot see.
+                os.unlink(self.socket_path)
+
+            server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            bound = False
+            bound_identity = None
+            try:
+                try:
+                    server.bind(self.socket_path)
+                except OSError as exc:
+                    if exc.errno == errno.EADDRINUSE:
+                        raise RuntimeError(self._already_serving_message()) from exc
+                    raise
+                bound = True
+                st_bound = os.lstat(self.socket_path)
+                bound_identity = (st_bound.st_dev, st_bound.st_ino)
+                if hasattr(os, "getuid"):
+                    os.chmod(self.socket_path, 0o600)
+                server.listen(4)
+            except Exception:
+                try:
+                    server.close()
+                except Exception:
+                    pass
+                if bound and bound_identity is not None:
+                    try:
+                        st_now = os.lstat(self.socket_path)
+                        if (st_now.st_dev, st_now.st_ino) == bound_identity:
+                            os.unlink(self.socket_path)
+                    except OSError:
+                        pass
+                raise
+
+            self.server = server
+            self._socket_identity = bound_identity
+            self._owns_socket = True
+        finally:
+            self._release_start_lock(lock_handle)
+
         self.thread = threading.Thread(target=self._serve, name="deepblend-bridge", daemon=True)
         self.thread.start()
         if not bpy.app.background:
@@ -217,13 +556,26 @@ class _Bridge:
 
     def _someone_is_listening(self):
         """Whether a live bridge is behind this path, rather than a file left by a dead one."""
+        try:
+            st = os.lstat(self.socket_path)
+        except FileNotFoundError:
+            return False
+        if not stat.S_ISSOCK(st.st_mode) and not stat.S_ISLNK(st.st_mode):
+            return False
         probe = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         probe.settimeout(1.0)
         try:
             probe.connect(self.socket_path)
             return True
-        except Exception:
+        except (ConnectionRefusedError, FileNotFoundError):
             return False
+        except OSError as exc:
+            if exc.errno in (errno.ECONNREFUSED, errno.ENOENT, getattr(errno, "ENOTSOCK", -1)):
+                return False
+            # Busy backlog, timeout, or permission errors fail closed so a live bridge is not unlinked.
+            return True
+        except Exception:
+            return True
         finally:
             try:
                 probe.close()
@@ -244,11 +596,18 @@ class _Bridge:
         except Exception:
             pass
         self.server = None
-        try:
-            if os.path.exists(self.socket_path):
-                os.unlink(self.socket_path)
-        except Exception:
-            pass
+        if self.thread is not None and self.thread is not threading.current_thread():
+            self.thread.join(timeout=1.0)
+        self.thread = None
+        if self._owns_socket:
+            try:
+                st = os.lstat(self.socket_path)
+                if self._socket_identity is None or (st.st_dev, st.st_ino) == self._socket_identity:
+                    os.unlink(self.socket_path)
+            except OSError:
+                pass
+            self._owns_socket = False
+            self._socket_identity = None
 
     # -- serving -----------------------------------------------------------
 
@@ -280,12 +639,7 @@ class _Bridge:
         nothing — so the product's `BlenderSession.ready()` waited forever on a peer that was already
         serving. A transport that answers the same conversation has to open it the same way.
         """
-        connection.sendall((json.dumps({
-            "kind": "ready",
-            "pid": os.getpid(),
-            "socket": self.socket_path,
-            "workspace": self.workspace,
-        }) + "\n").encode("utf-8"))
+        connection.sendall((json.dumps(self._ready_payload()) + "\n").encode("utf-8"))
         buffer = b""
         while True:
             chunk = connection.recv(65536)
@@ -384,7 +738,11 @@ def register():
     if workspace == "":
         # In a GUI the user has a file open, and if the product wrote it, it names the workspace.
         workspace = _Bridge.derive_workspace(getattr(bpy.data, "filepath", ""))
-    socket_path = os.environ.get("DEEPBLEND_BRIDGE_SOCKET") or default_socket_for(workspace)
+    socket_path = os.environ.get("DEEPBLEND_BRIDGE_SOCKET") or (
+        os.path.join(workspace, WORKSPACE_SOCKET_RELATIVE)
+        if isinstance(workspace, str) and workspace != ""
+        else DEFAULT_SOCKET
+    )
     _BRIDGE = _Bridge(socket_path, {"workspace": workspace})
     try:
         _BRIDGE.start()
@@ -429,15 +787,20 @@ def main():
         workspace = _Bridge.derive_workspace(getattr(bpy.data, "filepath", ""))
     # THE SOCKET FOLLOWS THE WORKSPACE, so two workspaces with a Blender each do not collide at all.
     # An explicit DEEPBLEND_BRIDGE_SOCKET still wins, exactly as an explicit workspace does.
-    socket_path = options.get("socket") or os.environ.get("DEEPBLEND_BRIDGE_SOCKET") or default_socket_for(workspace)
+    raw_workspace_socket = (
+        os.path.join(workspace, WORKSPACE_SOCKET_RELATIVE)
+        if isinstance(workspace, str) and workspace != ""
+        else DEFAULT_SOCKET
+    )
+    socket_path = options.get("socket") or os.environ.get("DEEPBLEND_BRIDGE_SOCKET") or raw_workspace_socket
 
     if bootstrap is None:
         print(json.dumps({"kind": "error", "message": BOOTSTRAP_PROBLEM}), flush=True)
         return 2
 
     global _BRIDGE
-    _BRIDGE = _Bridge(socket_path, {"proc": None, "workspace": workspace})
     try:
+        _BRIDGE = _Bridge(socket_path, {"proc": None, "workspace": workspace})
         _BRIDGE.start()
     except Exception as exc:
         # A REFUSAL IS A RESULT, NOT A TRACEBACK. The one thing that can go wrong here is a named,
@@ -446,16 +809,24 @@ def main():
         # reports this in its panel; this is the same sentence for the headless one.
         print(json.dumps({"kind": "error", "message": bootstrap.error_text(exc)}), flush=True)
         return 2
-    print(json.dumps({"kind": "ready", "pid": os.getpid(), "socket": socket_path, "workspace": workspace}), flush=True)
+    stop_event = threading.Event()
+    previous_sigterm = None
+    if threading.current_thread() is threading.main_thread() and hasattr(signal, "SIGTERM"):
+        def _handle_sigterm(_signum, _frame):
+            stop_event.set()
+        previous_sigterm = signal.signal(signal.SIGTERM, _handle_sigterm)
+    print(json.dumps(_BRIDGE._ready_payload()), flush=True)
     try:
         # Headless Blender has no UI timer loop. Pump on this main thread instead
         # of joining the socket worker, which would run bpy from the wrong thread.
-        while _BRIDGE.thread.is_alive():
+        while not stop_event.is_set() and _BRIDGE.thread.is_alive():
             _BRIDGE._dispatch_pending(timeout=0.1)
     except KeyboardInterrupt:
         pass
     finally:
         _BRIDGE.stop()
+        if previous_sigterm is not None:
+            signal.signal(signal.SIGTERM, previous_sigterm)
     return 0
 
 
